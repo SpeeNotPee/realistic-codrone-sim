@@ -79,6 +79,20 @@ The library's receive thread dies on enum values it doesn't know, a reply with a
 - **Elevation check:** "1600 m is about 15% thinner" is tested with the standard atmosphere (14.5%, which also cools with height). A room held at 15 °C at the same elevation is 17.6% thinner, and the environment model supports both.
 - **Dependencies:** `serde` (derive) and `toml` (default features off) were added for loading the profile. Math, the PRNG and everything else are std-only.
 
+## 2026-12-08: M2 bridge decisions
+
+- **Close-packet limit is 2.5 ms (assumed), not the first guess of 3.5 ms.** The real library's `land()` sends the Landing command 3 ms after a zero Control, every time it resends. At 3.5 ms the emulator dropped every Landing and the drone never landed, but the real drone does land, so the real limit is under 3 ms. Measured: 0 to 2 ms lost, 5 ms fine. It's `link.min_packet_gap` in the profile, and `tests/flight.rs::the_library_land_sequence_lands_the_drone` pins it. Hardware check: requests 3.0 and 4.0 ms after a Control.
+- **Emulator threads:** one physics thread at 1 kHz locked to the wall clock, plus one reader, scheduler and accept thread per drone. Packet handling is pure functions; all timing lives in the scheduler. `serde_json` is added for the control port and the ready line.
+- **Buttons are pushed in any controller mode.** The real controller only pushed them to the PC in LINK mode, but the desktop library never switches to LINK. Gating them would make `*_pressed()` useless in the simulator, and on hardware those helpers only work if something else put the controller in LINK. Only the ModeController command to the controller is acked.
+- **Sticks aren't cleared when a script disconnects;** the drone keeps flying, as with a real USB unplug. What the real drone does on link loss isn't emulated yet (check 10).
+- **Motor and MotorSingle packets drive the motors (assumed):** value / 1000 becomes the duty, only while the drone sits landed and isn't arming. Stop, e-stop and takeoff end it, and in the air the packet is ignored with a notice. Check on hardware with the props off.
+- **`codrone-sim run` runs the script in-process** and never falls back to the real controller (exit 3: no simulator; 4: a simulator port never opened). Child Pythons get the same simulator through `CODRONE_SIM_CHILD` plus a `sitecustomize.py` on `PYTHONPATH`, and they block the real controller if that fails.
+- **Simulator mode lists only `SIM-DRONE-n` (VID 1155)** and refuses every other port name. `enable --strict` also blocks the real controller when no simulator is running.
+- **`enable` uses a lazy `.pth` hook:** `zz_codrone_sim_hook.pth` only arms a finder that fires on `import codrone_edu`, before `codrone_edu.drone` binds `comports`. Other programs in the environment see nothing; any error changes nothing and prints one stderr line.
+- **The conformance suite runs real scripts in subprocesses,** with a fresh headless simulator per test, so `pytest -n` is safe. A coverage gate introspects `Drone` and fails if a public method has no test and no listed reason.
+- **Expected call durations come from the library source** plus `docs/hardware-notes.md`, each cited in the test. Reads a test depends on wait for the reply timestamp to move, because the library returns cached values when a reply is lost, which is faithful to the hardware.
+- **CI runs the conformance suite** on Ubuntu and Windows, Python 3.9 to 3.13, `codrone-edu` 2.10 and 2.11, with `CODRONE_SIM_REQUIRE=1` so a missing binary fails instead of skipping. `pytest-xdist` is in the `test` extras.
+
 ## System packages for later milestones (Linux)
 
 From M3 on, the machine that builds the app needs (Debian/Ubuntu names):

@@ -6,9 +6,7 @@ mod common;
 
 use common::*;
 use sim_core::environment::STANDARD_GRAVITY as G;
-use sim_core::{
-    Command, Environment, FlightState, FlipDirection, MovementState, Notice, PositionMove, Sim,
-};
+use sim_core::{Command, Environment, FlightState, MovementState, Notice, PositionMove, Sim};
 
 #[test]
 fn starts_ready_and_resting_on_the_floor() {
@@ -182,21 +180,6 @@ fn ideal_mode_flies_in_standard_air_whatever_the_weather() {
     let sim = Sim::new(&p, env, 1);
     let s = sim.snapshot();
     assert!((s.air_density - sim_core::environment::standard_air_density()).abs() < 1e-12);
-}
-
-#[test]
-fn flips_reverse_and_return_home_are_not_emulated_yet() {
-    let mut sim = ideal();
-    take_off(&mut sim, 1.0);
-    sim.drain_notices();
-    sim.apply(Command::Flip(FlipDirection::Front));
-    sim.apply(Command::Reverse);
-    sim.apply(Command::ReturnHome);
-    sim.step();
-    let notices: Vec<Notice> = sim.drain_notices().into_iter().map(|(_, n)| n).collect();
-    assert_eq!(notices.len(), 3);
-    assert!(notices.iter().all(|n| matches!(n, Notice::NotEmulated(_))));
-    assert_eq!(sim.snapshot().flight_state, FlightState::Flight);
 }
 
 #[test]

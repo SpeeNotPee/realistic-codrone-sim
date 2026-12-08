@@ -134,6 +134,20 @@ These would replace `assumed` parameters in `profiles/cde-default.toml`.
 - **Low hover near the floor:** how steady the height is at 3 to 5 cm. This shows whether ground effect is stronger than the formula's (very small) 0.4% motor-speed change.
 - **E-stop drop:** only when the team uses one naturally, low over a soft surface, as the spec's safety rules require. Note how quickly the props stop.
 
+## Checks proposed during M2
+
+- **Close-packet limit:** a request sent 3.0 and 4.0 ms after a Control, 40 times each (the emulator assumes 2.5 ms).
+- **Acks:** does the drone push an Ack after commands?
+- **`reset_gyro()`:** how long `Motion_Calibrating` stays set.
+- **Joystick requests addressed to the drone:** who answers them when the drone is on?
+- **Button packets outside LINK mode** (the spike only saw them in LINK).
+- **Flips:** how deep and how long a real flip is (high and over a soft surface only).
+- **LostConnection:** the real defaults (the library can't read them back).
+- **Colour sensor:** what it reports in the air.
+- **Turns with no rotation speed:** with rotational velocity 0, does the drone turn at all? (The emulator clamps to 10 °/s.)
+- **Motor packets:** with the **props off**, what `set_motor_speed` values do, whether they work in the air, and whether they time out.
+- **Edition:** which model number a JROTC drone reports (P1 0x000C1002 or P3 0x000C1003). codrone-edu 2.10 crashes on P3.
+
 ## Hardware checks for this project
 
 Status of the checks listed in `docs/SPEC.md`. Paste the raw output under each check when it runs.

@@ -1,34 +1,51 @@
 //! the firmware model: what the real drone's flight controller does with
-//! commands, in Position mode (the default, and the mode codrone_edu selects).
+//! commands. Position mode (the default, and the mode codrone_edu selects) and
+//! Attitude mode are emulated; Rate, Manual and the rest are kept and reported
+//! but fly like Position mode (with a NotEmulated notice).
 //!
 //! flight states (ModeFlight): Ready -> TakeOff -> Flight -> Landing -> Ready,
-//! plus Stop after a motor cut. timings come from the profile (measured on our
-//! drone, hardware-notes.md):
+//! Flight -> Flip -> Flight, plus Stop after a motor cut. timings come from the
+//! profile (measured on our drone where we have it, hardware-notes.md):
 //! - takeoff: stays Ready for takeoff_arm_delay (motors idling), then TakeOff
 //!   for takeoff_time while it climbs to takeoff_height, then Flight
 //! - land: Landing at once, descend at land_speed, motors off at touchdown,
 //!   Ready land_time after the command
+//! - flip: Flip for flip_time (see `flip`), refused below flip_min_height
 //! - stop / emergency stop: motors off at once from any state, Stop while it
 //!   falls, Ready once it rests on the floor
-//! - Start, Flip, Reverse, Accident, Error exist but nothing enters them yet
-//!   (flips, reverse and return home give a NotEmulated notice)
+//! - Start, Reverse, Accident, Error exist but nothing enters them yet
+//!   (reverse and return home give a NotEmulated notice)
+//!
+//! repeated TakeOff / Land commands (the library resends them for up to 4 s)
+//! never restart a takeoff or a landing.
 //!
 //! movement states (ModeMovement): Ready on the ground and during takeoff and
-//! landing, Moving during a position move, Hovering otherwise in Flight
-//! (assumed: what the real drone reports while flown on sticks is unknown).
+//! landing, Moving during a position move, Hovering otherwise in Flight and
+//! Flip (assumed: what the real drone reports while flown on sticks or
+//! flipping is unknown).
 //!
-//! in Flight, sticks command velocities and the yaw rate; centred sticks brake
-//! and then hold position, height and heading. the firmware only reads the
-//! `Estimate`, never the true state.
+//! in Flight, Position mode sticks command velocities and the yaw rate;
+//! centred sticks brake and then hold position, height and heading. Attitude
+//! mode roll/pitch sticks command tilt angles (nothing holds the position),
+//! throttle and yaw still command rates. headless flies the sticks in the
+//! telemetry frame instead of the drone's own heading. trim tilts the
+//! attitude setpoint. the firmware only reads the `Estimate`, never the truth.
 
 mod control;
+mod flip;
 mod moves;
+mod records;
 
 pub use control::{AttitudeCmd, NominalModel};
+pub use flip::{FlipPhase, FlipPlan, flip_axis};
 pub use moves::{MovePlan, MoveRef, Trapezoid};
+pub use records::{Counters, Counts, TelemetryFrame, clamp_trim};
 
-use crate::clock::{DT, ticks};
-use crate::command::{Command, Notice, PositionMove, STICK_MAX, Sticks};
+use crate::clock::{self, DT, ticks};
+use crate::command::{
+    Command, ControlMode, FlipDirection, Led, Notice, PositionMove, STICK_MAX, Sticks, Trim,
+};
+use crate::environment::STANDARD_GRAVITY;
 use crate::estimator::Estimate;
 use crate::frames;
 use crate::math::{Vec3, wrap_angle};
@@ -44,7 +61,6 @@ pub enum FlightState {
     TakeOff,
     Flight,
     Landing,
-    /// not emulated yet
     Flip,
     /// not emulated yet
     Reverse,
@@ -132,6 +148,17 @@ pub struct Firmware {
     /// acceleration feed forward while tracking a move (world)
     accel_ff: Vec3,
     velocity_loop: VelocityLoop,
+    control_mode: ControlMode,
+    headless: bool,
+    trim: Trim,
+    counters: Counters,
+    /// Motion_Calibrating is set until this tick
+    calibrating_until: u64,
+    led: Option<Led>,
+    frame: TelemetryFrame,
+    flip: Option<FlipPlan>,
+    /// duties set straight from Motor/MotorSingle packets while landed
+    direct: Option<[f64; 4]>,
 }
 
 impl Firmware {
@@ -159,6 +186,15 @@ impl Firmware {
             v_sp: Vec3::ZERO,
             accel_ff: Vec3::ZERO,
             velocity_loop: VelocityLoop::default(),
+            control_mode: ControlMode::Position,
+            headless: false,
+            trim: Trim::default(),
+            counters: Counters::default(),
+            calibrating_until: 0,
+            led: None,
+            frame: TelemetryFrame::default(),
+            flip: None,
+            direct: None,
         }
     }
 
@@ -169,13 +205,42 @@ impl Firmware {
     pub fn movement_state(&self) -> MovementState {
         match (self.flight, self.plan) {
             (FlightState::Flight, Some(_)) => MovementState::Moving,
-            (FlightState::Flight, None) => MovementState::Hovering,
+            (FlightState::Flight | FlightState::Flip, _) => MovementState::Hovering,
             _ => MovementState::Ready,
         }
     }
 
     pub fn speed_level(&self) -> u8 {
         self.speed_level
+    }
+
+    pub fn control_mode(&self) -> ControlMode {
+        self.control_mode
+    }
+
+    pub fn headless(&self) -> bool {
+        self.headless
+    }
+
+    pub fn trim(&self) -> Trim {
+        self.trim
+    }
+
+    pub fn counts(&self) -> Counts {
+        self.counters.counts()
+    }
+
+    /// the gyro calibration started by ClearBias is still running at `tick`
+    pub fn gyro_calibrating(&self, tick: u64) -> bool {
+        tick < self.calibrating_until
+    }
+
+    pub fn led(&self) -> Option<Led> {
+        self.led
+    }
+
+    pub fn telemetry_frame(&self) -> TelemetryFrame {
+        self.frame
     }
 
     /// act on a command at `tick`
@@ -187,20 +252,69 @@ impl Firmware {
             Command::Control(s) => self.sticks = s.clamped(),
             Command::SetSpeedLevel(level) => self.speed_level = level.clamp(1, 3),
             Command::PositionMove(m) => self.on_move(&m, est, tick, notices),
-            Command::Flip(_) => notices.push(Notice::NotEmulated("flip")),
+            Command::Flip(d) => self.on_flip(d, est, tick, notices),
             Command::Reverse => notices.push(Notice::NotEmulated("reverse")),
             Command::ReturnHome => notices.push(Notice::NotEmulated("return home")),
+            Command::SetControlMode(m) => self.on_control_mode(m, notices),
+            Command::SetHeadless(on) => self.headless = on,
+            Command::ResetHeading => self.frame.heading = est.heading,
+            Command::ClearBias => self.on_clear_bias(est, tick),
+            Command::SetTrim(t) => self.trim = clamp_trim(t, self.p.trim_range),
+            Command::ClearTrim => self.trim = Trim::default(),
+            Command::SetLed(led) => self.led = Some(led),
+            Command::SetMotors(values) => self.on_direct(values.map(Some), notices),
+            Command::SetMotorSingle { motor, value } => {
+                let mut values = [None; 4];
+                if let Some(v) = values.get_mut(motor as usize) {
+                    *v = Some(value);
+                }
+                self.on_direct(values, notices)
+            }
         }
+    }
+
+    /// raw motor values from the pc. only while sitting on the ground (assumed),
+    /// None keeps that motor's current value
+    fn on_direct(&mut self, values: [Option<i16>; 4], notices: &mut Vec<Notice>) {
+        if self.flight != FlightState::Ready || self.arming.is_some() {
+            notices.push(self.ignored("motor"));
+            return;
+        }
+        let mut duty = self.direct.unwrap_or([0.0; 4]);
+        for (d, v) in duty.iter_mut().zip(values) {
+            if let Some(v) = v {
+                *d = (f64::from(v) / self.p.direct_motor_max).clamp(0.0, 1.0);
+            }
+        }
+        self.direct = if duty.iter().all(|d| *d == 0.0) {
+            None
+        } else {
+            Some(duty)
+        };
     }
 
     /// one control step: advance the state machine, return the motor duties
     pub fn update(&mut self, est: &Estimate, tick: u64) -> [f64; 4] {
         self.advance(est, tick);
+        if self.flying() {
+            self.counters.flight_ticks += 1;
+        }
         match self.flight {
             FlightState::TakeOff | FlightState::Flight => self.fly(est, tick),
+            FlightState::Flip => self.fly_flip(est, tick),
             FlightState::Landing if !self.touched_down => self.fly(est, tick),
             FlightState::Ready if self.arming.is_some() => [self.idle_duty; 4],
+            FlightState::Ready => self.direct.unwrap_or([0.0; 4]),
             _ => [0.0; 4],
+        }
+    }
+
+    /// in the air under power (what the flight time counter counts)
+    fn flying(&self) -> bool {
+        match self.flight {
+            FlightState::TakeOff | FlightState::Flight | FlightState::Flip => true,
+            FlightState::Landing => !self.touched_down,
+            _ => false,
         }
     }
 
@@ -210,6 +324,7 @@ impl Firmware {
         } else if self.arming.is_none() {
             // the library resends TakeOff until it sees TakeOff; repeats change nothing
             self.arming = Some(tick);
+            self.direct = None;
         }
     }
 
@@ -231,6 +346,45 @@ impl Firmware {
         self.plan = Some(MovePlan::new(m, &self.p, here, est.heading, tick));
     }
 
+    fn on_flip(
+        &mut self,
+        direction: FlipDirection,
+        est: &Estimate,
+        tick: u64,
+        notices: &mut Vec<Notice>,
+    ) {
+        if self.flight != FlightState::Flight || est.height < self.p.flip_min_height {
+            notices.push(self.ignored("flip"));
+            return;
+        }
+        self.plan = None;
+        self.flip = Some(FlipPlan::new(direction, est, tick));
+        self.set_state(FlightState::Flip, tick);
+        // the recover phase and the Flight after it hold where the flip began
+        self.hold_here(est);
+        self.vertical = Vertical::Hold(est.height);
+        self.v_sp = Vec3::ZERO;
+    }
+
+    fn on_control_mode(&mut self, mode: ControlMode, notices: &mut Vec<Notice>) {
+        self.control_mode = mode;
+        let name = match mode {
+            ControlMode::Position | ControlMode::Attitude => return,
+            ControlMode::Manual => "manual control mode",
+            ControlMode::Rate => "rate control mode",
+            ControlMode::Function => "function control mode",
+            ControlMode::BirdWing => "bird wing control mode",
+            ControlMode::FixedWing => "fixed wing control mode",
+        };
+        notices.push(Notice::NotEmulated(name));
+    }
+
+    /// ClearBias recalibrates the gyro; the heading reads 0 afterwards (assumed)
+    fn on_clear_bias(&mut self, est: &Estimate, tick: u64) {
+        self.calibrating_until = tick + ticks(self.p.gyro_calibration_time);
+        self.frame.heading = est.heading;
+    }
+
     fn ignored(&self, command: &'static str) -> Notice {
         Notice::Ignored {
             command,
@@ -241,7 +395,9 @@ impl Firmware {
     /// stop and emergency stop: motors off now, whatever the state
     fn cut_motors(&mut self, tick: u64) {
         self.arming = None;
+        self.direct = None;
         self.plan = None;
+        self.flip = None;
         if self.flight != FlightState::Ready {
             self.set_state(FlightState::Stop, tick);
         }
@@ -264,6 +420,10 @@ impl Firmware {
                 self.set_state(FlightState::Flight, tick)
             }
             FlightState::Landing => self.advance_landing(est, tick),
+            FlightState::Flip if self.elapsed(tick) >= ticks(self.p.flip_time) => {
+                self.flip = None;
+                self.set_state(FlightState::Flight, tick);
+            }
             FlightState::Stop if self.resting(est) => self.set_state(FlightState::Ready, tick),
             _ => {}
         }
@@ -281,6 +441,7 @@ impl Firmware {
             self.touched_down = true;
         }
         if self.touched_down && self.elapsed(tick) >= self.timers.land {
+            self.counters.landings += 1;
             self.set_state(FlightState::Ready, tick);
         }
     }
@@ -291,6 +452,8 @@ impl Firmware {
 
     fn start_takeoff(&mut self, est: &Estimate, tick: u64) {
         self.arming = None;
+        self.counters.takeoffs += 1;
+        self.frame = TelemetryFrame::here(est);
         self.set_state(FlightState::TakeOff, tick);
         self.hold_here(est);
         self.vertical = Vertical::Climb;
@@ -322,17 +485,73 @@ impl Firmware {
             self.follow_sticks(est);
         }
         let level = self.level();
+        let stick_angles = self.attitude_sticks();
+        if stick_angles {
+            // nothing holds the position in attitude mode; resume from here later
+            self.horizontal = Horizontal::Hold(est.position.horizontal());
+            self.v_sp = est.velocity.horizontal();
+            self.velocity_loop.reset_side();
+        }
         self.accel_ff = Vec3::ZERO;
         let (v_side, v_up, yaw_rate) = self.setpoints(est, tick, level);
         let v_sp = Vec3::new(v_side.x, v_side.y, v_up);
         let accel = self.velocity_loop.update(&self.p, v_sp, est, DT) + self.accel_ff;
-        let cmd =
-            control::accel_to_attitude(&self.model, accel, yaw_rate, self.p.max_tilt * level, est);
+        let max_tilt = self.p.max_tilt * level;
+        let mut cmd = control::accel_to_attitude(&self.model, accel, yaw_rate, max_tilt, est);
+        if stick_angles {
+            cmd.roll = self.sticks.roll / STICK_MAX * max_tilt;
+            cmd.pitch = self.sticks.pitch / STICK_MAX * max_tilt;
+        }
+        cmd.roll += f64::from(self.trim.roll) * self.p.trim_angle_per_step;
+        cmd.pitch += f64::from(self.trim.pitch) * self.p.trim_angle_per_step;
         let rate_sp = control::attitude_to_rates(&self.p, &cmd, est.attitude);
+        self.drive(cmd.thrust, rate_sp, est)
+    }
+
+    /// Attitude mode with the sticks in charge (not during a position move)
+    fn attitude_sticks(&self) -> bool {
+        self.control_mode == ControlMode::Attitude
+            && self.flight == FlightState::Flight
+            && self.plan.is_none()
+    }
+
+    /// body rate setpoint and total thrust -> motor duties
+    fn drive(&self, thrust: f64, rate_sp: Vec3, est: &Estimate) -> [f64; 4] {
         let torque = control::rates_to_torque(&self.p, &self.model, rate_sp, est.body_rates);
         let max_motor = self.model.max_motor_thrust(est.battery_voltage);
-        let thrusts = control::mix(&self.model, cmd.thrust, torque, max_motor);
+        let thrusts = control::mix(&self.model, thrust, torque, max_motor);
         control::duties(&self.model, thrusts, est.battery_voltage)
+    }
+
+    /// one tick of a flip: boost, roll over, then the normal cascade to recover
+    fn fly_flip(&mut self, est: &Estimate, tick: u64) -> [f64; 4] {
+        let Some(mut plan) = self.flip else {
+            return self.fly(est, tick);
+        };
+        let elapsed = clock::seconds(tick.saturating_sub(plan.start_tick));
+        plan.update(&self.p, elapsed, est.body_rates, DT);
+        self.flip = Some(plan);
+        match plan.phase() {
+            FlipPhase::Boost => {
+                let level = control::AttitudeCmd {
+                    roll: 0.0,
+                    pitch: 0.0,
+                    yaw_rate: 0.0,
+                    thrust: 4.0 * self.model.max_motor_thrust(est.battery_voltage),
+                };
+                let rate_sp = control::attitude_to_rates(&self.p, &level, est.attitude);
+                self.drive(level.thrust, rate_sp, est)
+            }
+            FlipPhase::RollOver => {
+                let hover = self.model.mass * STANDARD_GRAVITY;
+                self.drive(
+                    hover * self.p.flip_rotate_thrust,
+                    plan.roll_rate(&self.p),
+                    est,
+                )
+            }
+            FlipPhase::Recover => self.fly(est, tick),
+        }
     }
 
     /// stick changes switch the guidance modes; any stick cancels a move
@@ -415,7 +634,12 @@ impl Firmware {
             Horizontal::Sticks => {
                 let s = self.sticks;
                 let local = Vec3::new(s.pitch, -s.roll, 0.0) * (top / STICK_MAX);
-                let want = frames::heading_to_world(local, est.heading);
+                let heading = if self.headless {
+                    self.frame.heading
+                } else {
+                    est.heading
+                };
+                let want = frames::heading_to_world(local, heading);
                 ramp(self.v_sp, want, self.p.stick_accel * DT)
             }
             Horizontal::Brake => {

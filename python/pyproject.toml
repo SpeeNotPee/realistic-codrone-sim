@@ -12,7 +12,7 @@ requires-python = ">=3.9"
 dependencies = ["pyserial>=3.5"]
 
 [project.optional-dependencies]
-test = ["pytest>=7"]
+test = ["pytest>=7", "pytest-xdist>=3"]
 
 [project.scripts]
 codrone-sim = "codrone_sim.cli:main"

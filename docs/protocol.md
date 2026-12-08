@@ -502,7 +502,7 @@ All of these come from the desktop functions in `drone.py`:
 | --- | --- |
 | `pair()` / `_open_desktop` | up to 10 × (State request + 0.01 s), with 0.1 s between misses; then Information (2 × 0.05 s); then speed, mode and headless commands with 0.2 s after each group; then a zero Control and 0.2 s. About 1.1 s of setup after Ready |
 | `takeoff` | 3 zero Controls (`reset_move_values`), then `sendTakeOff`. For up to 4 s: `get_state_data()`; if modeFlight *is* TakeOff stop, otherwise resend TakeOff and sleep 0.01 s. **Then sleep 4 s regardless** |
-| `land` | 3 zero Controls; read position and angle (3 requests); `sendLanding` (a zero Control, then the Landing command); then the same 4 s loop waiting for Landing, resending; then **sleep 4 s** |
+| `land` | 3 zero Controls; read position and angle (3 requests); `sendLanding` (a zero Control, then the Landing command **3 ms later**, every time it resends); then the same 4 s loop waiting for Landing, resending; then **sleep 4 s**. Because the real drone does land, its close-packet limit must be under 3 ms |
 | `emergency_stop` / `stop_motors` | 3 zero Controls, then `Command(Stop)`. No wait |
 | `hover(duration)` | one zero Control, sleep `duration` (default 0.01 s) |
 | `move(duration)` / `go` / `sendControlWhile` | resend the sticks every 3 ms for `duration`, then nothing. With no duration, `move()` sends once and sleeps 3 ms |
@@ -520,7 +520,9 @@ All of these come from the desktop functions in `drone.py`:
 | `drone_buzzer(note, ms)` / `controller_buzzer` | one `Buzzer`, sleep ms/1000 |
 | `start_drone_buzzer` | `Buzzer` with time 65535, sleep 0.07 s |
 | `set_drone_LED*` / `set_controller_LED*` | one `LightDefault`, sleep 0.005 s |
-| `controller_draw_image` / `controller_draw_canvas` | clear screen, then one `DisplayDrawPoint` per dark pixel with 1 ms sleeps |
+| `controller_draw_image` / `controller_draw_canvas` | clear screen, then one `DisplayDrawPoint` per dark pixel with 1 ms sleeps. `controller_draw_image` indexes pixels as `127*k + i` and stops at 8001, so its picture comes out skewed and cut short; the emulator draws whatever points arrive, so it shows the same |
+| `get_lostconnection_data` / `update_lostconnection_data` | sends the request, but `storage.Parser` has no LostConnection parser, so the reply is thrown away and the getter always returns `[0, 0]`, on real hardware too |
+| `set_motor_speed(fr, rr, rl, fl)` | one `Motor` packet (docstring: 0 to 1000 per motor), sleep 0.001 s. Floats make `sendMotor` return None without sending |
 
 **Emulation consequences:**
 

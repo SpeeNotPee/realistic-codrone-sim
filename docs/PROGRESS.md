@@ -6,7 +6,7 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 
 - [x] **M0: Groundwork and hardware spike** (done 2026-12-08)
 - [x] M1: Flight core, headless (done 2026-12-08)
-- [ ] M2: The real library flies the headless simulator
+- [x] M2: The real library flies the headless simulator (done 2026-12-08, CI pending)
 - [ ] M3: Playable app with the real controller
 - [ ] M4: Sensor and environment realism
 - [ ] M5: Courses and scoring
@@ -62,6 +62,30 @@ Acceptance: in Ideal mode, hover holds height within ±2 cm for 60 s; takeoff se
 - **Move:** a 1 m move ends 4.3 mm from the target, reporting Moving then Hovering.
 - **Coast:** 0.55 s and 13 cm from 0.35 m/s.
 - **Speed:** 0.31 to 0.35 µs per step in release (`cargo run --release -p sim-core --example bench`).
+
+## M2 checklist
+
+Acceptance: the conformance suite (Testing and validation) passes on both operating systems in CI.
+
+- [x] `device-emulator` + `codrone-sim-headless`:
+  - TCP per drone; the controller replies in about 0.5 ms
+  - drone replies over the emulated radio in 6.5 ms (ideal) or with jitter plus about 1-in-8 losses (realistic)
+  - close packets under 2.5 ms dropped
+  - control port (snapshot, sticks, buttons, screen, sounds, walls, floor colour, reset, battery, stats)
+  - ready line, discovery file
+- [x] sim-core additions: flips, trim, headless, reset heading and clear bias with the calibrating flag, attitude mode, counts, LEDs, planar walls for the front range sensor, direct motor packets
+- [x] `codrone-sim`:
+  - hook (only `SIM-DRONE-n`, real ports refused, TCP_NODELAY)
+  - `run` (no fallback, child processes kept in the simulator), `enable`/`disable` (lazy `.pth`, `--strict`), `doctor`
+  - `docs/scripts.md`
+- [x] Conformance suite (`tests/conformance`): 259 of 263 public `Drone` methods covered, 4 skipped with reasons, in ideal mode plus a realistic pass for flight
+- [ ] CI green with the conformance matrix (Ubuntu and Windows, Python 3.9 to 3.13, codrone-edu 2.10 and 2.11)
+
+**Local results (2026-12-08):**
+- `cargo test --workspace`: 269 passed
+- `pytest python/tests tools/tests tools/fixtures tests/conformance -n auto` with `CODRONE_SIM_REQUIRE=1`: 450 passed, 0 failed, 0 xfail, in 52 s
+- **Smoke run with the real library:** `pair()` 1.07 s, `takeoff()` 4.55 s (ends at 0.747 m), `move_forward(30)` 1.71 s (ends at x = 0.291 m), `land()` 4.10 s, `close()` 1.30 s
+- **Drone request round trip over TCP:** median 6.9 ms; controller 0.58 ms
 
 ## Session log
 

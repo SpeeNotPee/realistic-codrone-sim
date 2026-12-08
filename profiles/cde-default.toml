@@ -464,6 +464,202 @@ unit = "deg/s"
 source = "published"
 note = "position move rotation speed limits (SPEC, library docs). clamped"
 
+# ---------------------------------------------------------------- firmware (M2 additions)
+
+[firmware.flip_time]
+value = 1.5
+unit = "s"
+source = "assumed"
+note = "how long the drone reports Flip. the Codrone-TUI notes say flip() returns at once and the flip itself takes about 1.5 s; that isn't in hardware-notes.md yet, so it stays assumed until a state log shows it"
+
+[firmware.flip_boost_time]
+value = 0.12
+unit = "s"
+source = "assumed"
+note = "the flip starts with this long at full collective, level, so the roll over doesn't lose too much height"
+
+[firmware.flip_handover_angle]
+value = 300.0
+unit = "deg"
+source = "assumed"
+note = "the roll over is a body rate command until the drone has turned this far, then the level attitude loop finishes it (that loop works in euler angles, which are fine 60 deg from level)"
+
+[firmware.flip_rotate_time]
+value = 0.3
+unit = "s"
+source = "assumed"
+note = "the roll over is commanded at 360 deg per this long. after it the drone levels out and holds the height, spot and heading it flipped at until flip_time is up"
+
+[firmware.flip_rotate_thrust]
+value = 0.5
+unit = "1"
+source = "assumed"
+note = "collective thrust during the roll over, as a share of the hover thrust (the mixer still raises it when the turn needs more)"
+
+[firmware.flip_min_height]
+value = 0.5
+unit = "m"
+source = "assumed"
+note = "a flip below this estimated height is refused (stays in Flight). the real limit, if any, is a hardware check"
+
+[firmware.trim_range]
+value = 100
+unit = "trim"
+source = "published"
+note = "set_trim takes roll and pitch from -100 to 100 (codrone_edu docstring); values outside are clamped (assumed)"
+
+[firmware.trim_angle_per_step]
+value = 0.05
+unit = "deg"
+source = "assumed"
+note = "roll/pitch attitude offset per trim step (trim 100 = 5 deg). position hold soaks a steady offset up after a short drift, attitude mode drifts for good. the real step is a hardware check (SPEC: measure the trim step)"
+
+[firmware.gyro_calibration_time]
+value = 1.0
+unit = "s"
+source = "assumed"
+note = "Motion_Calibrating stays set this long after ClearBias (reset_gyro waits on it). protocol.md open question 7"
+
+[firmware.direct_motor_max]
+value = 1000
+unit = "1"
+source = "assumed"
+note = "Motor/MotorSingle value for full duty. codrone_edu set_motor_speed docstring says 0-1000; the mapping to duty is linear here and unverified. the sim only obeys motor packets while landed and not arming, stop/e-stop/takeoff end them, in the air theyre ignored (all assumed). check with PROPS OFF before anything else"
+
+[firmware.lost_connection_times]
+value = [1000, 3000, 6000]
+unit = "ms"
+source = "assumed"
+note = "LostConnection timeNeutral, timeLanding, timeStop reported before a script sets them. placeholders, the real defaults are unknown; the lost signal behaviour itself is not emulated yet (hardware check 10)"
+
+# ---------------------------------------------------------------- radio link and usb (device emulator)
+
+[link.controller_reply_time]
+value = 0.0003
+unit = "s"
+source = "measured"
+note = "requests addressed to the controller are answered in 0.2-0.7 ms, median 0.3 ms (hw spike 2026-12-08, hardware-notes.md). the usb hop never drops close packets"
+
+[link.drone_round_trip]
+value = 0.0065
+unit = "s"
+source = "measured"
+note = "requests addressed to the drone are answered in about 6-7 ms or never (Codrone-TUI, hardware-notes.md). Ideal mode always takes this long"
+
+[link.drone_round_trip_jitter]
+value = 0.0005
+unit = "s"
+source = "measured"
+note = "Realistic mode draws the round trip uniformly within +- this, which covers the measured 6-7 ms and is never faster than the real drone"
+
+[link.request_loss]
+value = 0.125
+unit = "1"
+source = "measured"
+note = "about 1 in 8 drone requests is never answered, and a retry gets it (hardware-notes.md). Realistic mode only. commands are not lost at random (assumed)"
+
+[link.min_packet_gap]
+value = 0.0025
+unit = "s"
+source = "assumed"
+note = "a drone packet less than this after the last accepted drone packet is lost on the radio, in both modes. measured: 0 and 2 ms gaps lost, 5 ms fine. codrone_edu land() sends every Landing time.sleep(0.003) after a zero Control (also on each resend) and lands the real drone, so the limit must be under 3 ms. with 3.5 ms the real library's land() never lands (M2 smoke check)"
+
+[link.command_delay_share]
+value = 0.5
+unit = "1"
+source = "assumed"
+note = "commands reach the firmware after this share of the drone round trip (half the trip each way)"
+
+# ---------------------------------------------------------------- controller (device emulator)
+
+[controller.button_first_press]
+value = 0.04
+unit = "s"
+source = "measured"
+note = "a held button sends Down, then the first Press 40 ms later (hw spike 2026-12-08)"
+
+[controller.button_repeat]
+value = 0.08
+unit = "s"
+source = "measured"
+note = "then Press every 80 ms while held, then Up (52 Press events in a 4.16 s hold)"
+
+[controller.button_tap]
+value = 0.1
+unit = "s"
+source = "measured"
+note = "a quick tap is Down, one Press, Up, held 80 to 120 ms"
+
+[controller.joystick_push_interval]
+value = 0.04
+unit = "s"
+source = "measured"
+note = "in LINK mode the controller pushes Joystick to the pc about 25 times a second, unrequested"
+
+[controller.stick_middle_limit]
+value = 29
+unit = "stick"
+source = "measured"
+note = "Joystick direction byte: an axis up to +-29 counts as the middle (hw spike sticks capture)"
+
+[controller.stick_edge_limit]
+value = 51
+unit = "stick"
+source = "measured"
+note = "an axis from +-51 counts as an edge. in between the controller reports no direction (0) and event None (or Out on the first sample)"
+
+# ---------------------------------------------------------------- sensors
+
+[sensors.range_max]
+value = 1.5
+unit = "m"
+source = "published"
+note = "range sensors are good to about 1.5 m, beyond that they time out (Sensor Guide, SPEC)"
+
+[sensors.range_timeout_reading]
+value = 9999
+unit = "mm"
+source = "measured"
+note = "the front range reads 999.9 cm with nothing in view (hardware-notes.md); the Range packet is in mm"
+
+[sensors.range_min_reading]
+value = 9
+unit = "mm"
+source = "published"
+note = "lowest reading is about 0.9 cm when covered, never exactly 0 (SPEC sensors table). the bottom sensor still reads exactly 0 while landed"
+
+[sensors.front_range_offset]
+value = 0.07
+unit = "m"
+source = "assumed"
+note = "the front sensor sits at the nose, about half the 138.8 mm length ahead of the centre of mass"
+
+[sensors.imu_accel_counts_per_g]
+value = 4096.0
+unit = "count/g"
+source = "assumed"
+note = "RawMotion accelerometer scale, a typical +-8 g imu setting. nothing in codrone_edu converts these counts"
+
+[sensors.imu_gyro_counts_per_dps]
+value = 16.4
+unit = "count/(deg/s)"
+source = "assumed"
+note = "RawMotion gyro scale, a typical +-2000 deg/s imu setting"
+
+# ---------------------------------------------------------------- identity (Information packet)
+
+[identity.firmware_version]
+value = [25, 2, 1]
+unit = "version"
+source = "measured"
+note = "drone and controller firmware 25.2.1 (hardware-notes.md), major.minor.build"
+
+[identity.firmware_date]
+value = [2025, 2, 21]
+unit = "date"
+source = "measured"
+note = "release date in the controller's Information reply (hw spike 2026-12-08). the drone is assumed to report the same date"
+
 # ---------------------------------------------------------------- targets
 # behaviour the model must reproduce. read by the tests, not by the model.
 

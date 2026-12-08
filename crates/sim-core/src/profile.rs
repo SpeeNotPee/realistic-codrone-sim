@@ -215,6 +215,82 @@ pub struct FirmwareParams {
     pub move_max_distance: f64,
     pub move_speed_range: [f64; 2],
     pub move_rotation_range: [f64; 2],
+    /// s, how long Flip is reported
+    pub flip_time: f64,
+    /// s at full collective before the roll over
+    pub flip_boost_time: f64,
+    /// rad turned before the level attitude loop takes over
+    pub flip_handover_angle: f64,
+    /// s per 360 deg of commanded roll over
+    pub flip_rotate_time: f64,
+    /// share of the hover thrust during the roll over
+    pub flip_rotate_thrust: f64,
+    pub flip_min_height: f64,
+    /// trim values are clamped to +- this
+    pub trim_range: f64,
+    /// rad of roll/pitch offset per trim step
+    pub trim_angle_per_step: f64,
+    /// s that Motion_Calibrating stays set after ClearBias
+    pub gyro_calibration_time: f64,
+    /// Motor packet value that means full duty
+    pub direct_motor_max: f64,
+    /// ms: timeNeutral, timeLanding, timeStop before a script sets them
+    pub lost_connection_times: [f64; 3],
+}
+
+/// the radio between controller and drone, and the usb hop to the pc (seconds)
+#[derive(Clone, Debug, PartialEq)]
+pub struct LinkParams {
+    pub controller_reply_time: f64,
+    pub drone_round_trip: f64,
+    pub drone_round_trip_jitter: f64,
+    /// share of drone requests never answered (Realistic mode)
+    pub request_loss: f64,
+    /// drone packets closer than this to the last accepted one are lost
+    pub min_packet_gap: f64,
+    /// commands reach the firmware after this share of the round trip
+    pub command_delay_share: f64,
+}
+
+/// the physical controller as the pc sees it
+#[derive(Clone, Debug, PartialEq)]
+pub struct ControllerParams {
+    /// s from Down to the first Press
+    pub button_first_press: f64,
+    /// s between Press repeats while held
+    pub button_repeat: f64,
+    /// s a quick tap is held
+    pub button_tap: f64,
+    /// s between unrequested Joystick packets in LINK mode
+    pub joystick_push_interval: f64,
+    /// stick values up to this count as the middle of an axis
+    pub stick_middle_limit: f64,
+    /// stick values from this count as the edge of an axis
+    pub stick_edge_limit: f64,
+}
+
+/// sensor limits and telemetry scales
+#[derive(Clone, Debug, PartialEq)]
+pub struct SensorParams {
+    /// m, range sensors time out beyond this
+    pub range_max: f64,
+    /// mm, what a timed out range sensor reports
+    pub range_timeout_reading: f64,
+    /// mm, the smallest reading a range sensor gives
+    pub range_min_reading: f64,
+    /// m, front range sensor ahead of the centre of mass
+    pub front_range_offset: f64,
+    pub imu_accel_counts_per_g: f64,
+    pub imu_gyro_counts_per_dps: f64,
+}
+
+/// what the drone and controller say about themselves (Information packet)
+#[derive(Clone, Debug, PartialEq)]
+pub struct Identity {
+    /// major, minor, build
+    pub firmware_version: [u16; 3],
+    /// year, month, day
+    pub firmware_date: [u16; 3],
 }
 
 /// measured or published behaviour the tests hold the model to
@@ -243,6 +319,10 @@ pub struct Profile {
     pub aero: Aero,
     pub contact: Contact,
     pub firmware: FirmwareParams,
+    pub link: LinkParams,
+    pub controller: ControllerParams,
+    pub sensors: SensorParams,
+    pub identity: Identity,
     pub targets: Targets,
     /// every parameter as written in the file, keyed "section.name"
     pub params: BTreeMap<String, Param>,
@@ -271,6 +351,10 @@ impl Profile {
         let aero = load_aero(&mut l)?;
         let contact = load_contact(&mut l)?;
         let firmware = load_firmware(&mut l)?;
+        let link = load_link(&mut l)?;
+        let controller = load_controller(&mut l)?;
+        let sensors = load_sensors(&mut l)?;
+        let identity = load_identity(&mut l)?;
         let targets = load_targets(&mut l)?;
         let params = l.finish()?;
         Ok(Profile {
@@ -281,6 +365,10 @@ impl Profile {
             aero,
             contact,
             firmware,
+            link,
+            controller,
+            sensors,
+            identity,
             targets,
             params,
         })
@@ -545,6 +633,8 @@ fn load_firmware(l: &mut Loader) -> Result<FirmwareParams, ProfileError> {
         return Err(bad("firmware.default_speed_level", "must be 1, 2 or 3"));
     }
     let deg = |v: [f64; 2]| [v[0].to_radians(), v[1].to_radians()];
+    let (flip_time, flip_boost_time, flip_rotate_time) = load_flip_times(l)?;
+    let lost = l.list("firmware.lost_connection_times", "ms", 3)?;
     Ok(FirmwareParams {
         speed_levels: [levels[0], levels[1], levels[2]],
         default_speed_level: default_level as u8,
@@ -585,7 +675,105 @@ fn load_firmware(l: &mut Loader) -> Result<FirmwareParams, ProfileError> {
         move_max_distance: l.positive("firmware.move_max_distance", "m")?,
         move_speed_range: l.pair("firmware.move_speed_range", "m/s")?,
         move_rotation_range: deg(l.pair("firmware.move_rotation_range", "deg/s")?),
+        flip_time,
+        flip_boost_time,
+        flip_handover_angle: l
+            .positive("firmware.flip_handover_angle", "deg")?
+            .to_radians(),
+        flip_rotate_time,
+        flip_rotate_thrust: l.fraction("firmware.flip_rotate_thrust", "1")?,
+        flip_min_height: l.positive("firmware.flip_min_height", "m")?,
+        trim_range: l.positive("firmware.trim_range", "trim")?,
+        trim_angle_per_step: l
+            .positive("firmware.trim_angle_per_step", "deg")?
+            .to_radians(),
+        gyro_calibration_time: l.positive("firmware.gyro_calibration_time", "s")?,
+        direct_motor_max: l.positive("firmware.direct_motor_max", "1")?,
+        lost_connection_times: [lost[0], lost[1], lost[2]],
     })
+}
+
+/// the flip phases have to fit inside the time Flip is reported
+fn load_flip_times(l: &mut Loader) -> Result<(f64, f64, f64), ProfileError> {
+    let total = l.positive("firmware.flip_time", "s")?;
+    let boost = l.positive("firmware.flip_boost_time", "s")?;
+    let rotate = l.positive("firmware.flip_rotate_time", "s")?;
+    if boost + rotate >= total {
+        return Err(bad(
+            "firmware.flip_time",
+            "must be longer than flip_boost_time + flip_rotate_time",
+        ));
+    }
+    Ok((total, boost, rotate))
+}
+
+fn load_link(l: &mut Loader) -> Result<LinkParams, ProfileError> {
+    let round_trip = l.positive("link.drone_round_trip", "s")?;
+    let jitter = l.num("link.drone_round_trip_jitter", "s")?;
+    if !(0.0..round_trip).contains(&jitter) {
+        return Err(bad(
+            "link.drone_round_trip_jitter",
+            "must be in 0..drone_round_trip",
+        ));
+    }
+    Ok(LinkParams {
+        controller_reply_time: l.positive("link.controller_reply_time", "s")?,
+        drone_round_trip: round_trip,
+        drone_round_trip_jitter: jitter,
+        request_loss: l.fraction("link.request_loss", "1")?,
+        min_packet_gap: l.num("link.min_packet_gap", "s")?.max(0.0),
+        command_delay_share: l.fraction("link.command_delay_share", "1")?,
+    })
+}
+
+fn load_controller(l: &mut Loader) -> Result<ControllerParams, ProfileError> {
+    let middle = l.positive("controller.stick_middle_limit", "stick")?;
+    let edge = l.positive("controller.stick_edge_limit", "stick")?;
+    if middle >= edge {
+        return Err(bad(
+            "controller.stick_edge_limit",
+            "must be above stick_middle_limit",
+        ));
+    }
+    Ok(ControllerParams {
+        button_first_press: l.positive("controller.button_first_press", "s")?,
+        button_repeat: l.positive("controller.button_repeat", "s")?,
+        button_tap: l.positive("controller.button_tap", "s")?,
+        joystick_push_interval: l.positive("controller.joystick_push_interval", "s")?,
+        stick_middle_limit: middle,
+        stick_edge_limit: edge,
+    })
+}
+
+fn load_sensors(l: &mut Loader) -> Result<SensorParams, ProfileError> {
+    Ok(SensorParams {
+        range_max: l.positive("sensors.range_max", "m")?,
+        range_timeout_reading: l.positive("sensors.range_timeout_reading", "mm")?,
+        range_min_reading: l.positive("sensors.range_min_reading", "mm")?,
+        front_range_offset: l.positive("sensors.front_range_offset", "m")?,
+        imu_accel_counts_per_g: l.positive("sensors.imu_accel_counts_per_g", "count/g")?,
+        imu_gyro_counts_per_dps: l.positive("sensors.imu_gyro_counts_per_dps", "count/(deg/s)")?,
+    })
+}
+
+fn load_identity(l: &mut Loader) -> Result<Identity, ProfileError> {
+    Ok(Identity {
+        firmware_version: whole_numbers(l, "identity.firmware_version", "version")?,
+        firmware_date: whole_numbers(l, "identity.firmware_date", "date")?,
+    })
+}
+
+/// three whole numbers that fit a u16 (versions, dates)
+fn whole_numbers(l: &mut Loader, key: &str, unit: &str) -> Result<[u16; 3], ProfileError> {
+    let v = l.list(key, unit, 3)?;
+    let mut out = [0u16; 3];
+    for (o, x) in out.iter_mut().zip(&v) {
+        if x.fract() != 0.0 || !(0.0..=f64::from(u16::MAX)).contains(x) {
+            return Err(bad(key, "expected whole numbers from 0 to 65535"));
+        }
+        *o = *x as u16;
+    }
+    Ok(out)
 }
 
 fn load_targets(l: &mut Loader) -> Result<Targets, ProfileError> {
@@ -731,6 +919,54 @@ mod tests {
         assert!(matches!(
             Profile::from_toml_str(&text),
             Err(ProfileError::BadValue { key, .. }) if key == "airframe.inertia"
+        ));
+    }
+
+    #[test]
+    fn loads_the_emulator_sections() {
+        let p = Profile::cde_default();
+        assert_eq!(p.link.controller_reply_time, 0.0003);
+        assert_eq!(p.link.drone_round_trip, 0.0065);
+        assert_eq!(p.link.drone_round_trip_jitter, 0.0005);
+        assert_eq!(p.link.request_loss, 0.125);
+        assert_eq!(p.link.min_packet_gap, 0.0025);
+        assert_eq!(p.link.command_delay_share, 0.5);
+        assert_eq!(p.controller.button_first_press, 0.04);
+        assert_eq!(p.controller.button_repeat, 0.08);
+        assert_eq!(p.controller.button_tap, 0.1);
+        assert_eq!(p.controller.joystick_push_interval, 0.04);
+        assert_eq!(p.controller.stick_middle_limit, 29.0);
+        assert_eq!(p.controller.stick_edge_limit, 51.0);
+        assert_eq!(p.sensors.range_max, 1.5);
+        assert_eq!(p.sensors.range_timeout_reading, 9999.0);
+        assert_eq!(p.sensors.range_min_reading, 9.0);
+        assert_eq!(p.sensors.front_range_offset, 0.07);
+        assert_eq!(p.identity.firmware_version, [25, 2, 1]);
+        assert_eq!(p.identity.firmware_date, [2025, 2, 21]);
+        assert_eq!(p.params["link.request_loss"].source, Source::Measured);
+        assert_eq!(p.params["link.min_packet_gap"].source, Source::Assumed);
+    }
+
+    #[test]
+    fn loads_the_m2_firmware_parameters_in_si() {
+        let f = Profile::cde_default().firmware;
+        assert_eq!(f.flip_time, 1.5);
+        assert!(f.flip_boost_time > 0.0 && f.flip_rotate_time > 0.0);
+        assert!(f.flip_boost_time + f.flip_rotate_time < f.flip_time);
+        assert_eq!(f.flip_min_height, 0.5);
+        assert!((f.flip_handover_angle - 300f64.to_radians()).abs() < 1e-12);
+        assert_eq!(f.trim_range, 100.0);
+        assert!((f.trim_angle_per_step - 0.05f64.to_radians()).abs() < 1e-15);
+        assert_eq!(f.gyro_calibration_time, 1.0);
+        assert_eq!(f.lost_connection_times, [1000.0, 3000.0, 6000.0]);
+    }
+
+    #[test]
+    fn rejects_a_flip_longer_than_the_flip_state() {
+        let text = edit("firmware.flip_rotate_time", "value = 0.3", "value = 2.0");
+        assert!(matches!(
+            Profile::from_toml_str(&text),
+            Err(ProfileError::BadValue { key, .. }) if key == "firmware.flip_time"
         ));
     }
 

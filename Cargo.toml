@@ -12,9 +12,14 @@ repository = "https://github.com/SpeeNotPee/realistic-codrone-sim"
 # cargo warns about unused entries here, so only list what some crate actually uses.
 # add crates as they start using each other, e.g. `sim-core = { path = "crates/sim-core" }`
 [workspace.dependencies]
-# drone profile loading in sim-core (profiles/*.toml)
+# drone profile loading in sim-core (profiles/*.toml), surface colour table in device-emulator
 serde = { version = "1.0.229", features = ["derive"] }
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
+# device-emulator: the control port speaks newline delimited json, and the ready line
+serde_json = "1.0.157"
+# crates of this workspace
+cde-protocol = { path = "crates/cde-protocol" }
+sim-core = { path = "crates/sim-core" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

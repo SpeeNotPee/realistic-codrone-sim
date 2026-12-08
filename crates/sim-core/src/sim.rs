@@ -12,6 +12,9 @@
 //! effect, rotor and body drag, gravity) -> rigid body + floor -> battery ->
 //! new estimate.
 //!
+//! the world around the drone is the floor plus the flat walls in `world`,
+//! which the front range sensor looks at (`Snapshot::front_range`).
+//!
 //! determinism: everything random draws from the one seeded `Rng`; every
 //! command is logged with the tick it took effect, so `replay(log)` rebuilds a
 //! run bit for bit (same build and platform).
@@ -20,15 +23,17 @@ use crate::aero::{body_drag, ceiling_effect_factor, ground_effect_factor, rotor_
 use crate::battery::Battery;
 use crate::body::{MassProps, RigidBody};
 use crate::clock::{self, DT, ticks};
-use crate::command::{Command, Notice};
+use crate::command::{Command, ControlMode, Led, Notice, Trim};
 use crate::contact::{FloorContact, foot_points, step_body};
 use crate::environment::{Environment, STANDARD_GRAVITY, standard_air_density};
 use crate::estimator::{Estimate, Estimator};
-use crate::firmware::{Firmware, FlightState, MovementState};
+use crate::firmware::{Counts, Firmware, FlightState, MovementState, TelemetryFrame};
+use crate::frames;
 use crate::math::Vec3;
 use crate::motors::{MotorSet, motor_positions, rotor_wrench};
 use crate::profile::{Aero, Contact, Profile};
 use crate::rng::Rng;
+use crate::world::{Wall, World};
 
 /// battery as the outside world sees it
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,6 +74,32 @@ pub struct Snapshot {
     pub motor_duty: [f64; 4],
     /// kg/m3 used for thrust and drag
     pub air_density: f64,
+    pub control_mode: ControlMode,
+    pub headless: bool,
+    pub trim: Trim,
+    pub counts: Counts,
+    /// Motion_Calibrating (set by ClearBias for a while)
+    pub gyro_calibrating: bool,
+    /// the body led as the last light packet left it, None if never set
+    pub led: Option<Led>,
+    /// the frame position and yaw telemetry are reported in
+    pub frame: TelemetryFrame,
+    /// m from the front range sensor to the nearest wall straight ahead of the
+    /// nose, None if there's none. no range limit applied here
+    pub front_range: Option<f64>,
+}
+
+impl Snapshot {
+    /// estimated position in the telemetry frame (x forward, y left at
+    /// takeoff) with the estimated height as z, m. what Position reports
+    pub fn telemetry_position(&self) -> Vec3 {
+        self.frame.position(&self.estimate)
+    }
+
+    /// estimated yaw in the telemetry frame, rad, positive left
+    pub fn telemetry_yaw(&self) -> f64 {
+        self.frame.yaw(self.estimate.heading)
+    }
 }
 
 /// one command and the tick it took effect
@@ -113,6 +144,9 @@ pub struct Sim {
     contact: FloorContact,
     specific_force: Vec3,
     duty: [f64; 4],
+    world: World,
+    /// the front range sensor's spot, body frame
+    front_sensor: Vec3,
 }
 
 impl Sim {
@@ -159,6 +193,8 @@ impl Sim {
             },
             specific_force: Vec3::new(0.0, 0.0, STANDARD_GRAVITY),
             duty: [0.0; 4],
+            world: World::default(),
+            front_sensor: Vec3::new(p.sensors.front_range_offset, 0.0, 0.0),
         }
     }
 
@@ -230,7 +266,55 @@ impl Sim {
             motor_speeds: self.motors.speeds(),
             motor_duty: self.duty,
             air_density: self.density,
+            control_mode: self.firmware.control_mode(),
+            headless: self.firmware.headless(),
+            trim: self.firmware.trim(),
+            counts: self.firmware.counts(),
+            gyro_calibrating: self.firmware.gyro_calibrating(self.tick),
+            led: self.firmware.led(),
+            frame: self.firmware.telemetry_frame(),
+            front_range: self.front_range(),
         }
+    }
+
+    /// add a flat wall to this drone's world
+    pub fn add_wall(&mut self, wall: Wall) {
+        self.world.add_wall(wall);
+    }
+
+    /// a wall square to the drone's heading, `distance` m ahead of the front
+    /// range sensor (so a level drone reads exactly that). returns the wall
+    pub fn add_wall_ahead(&mut self, distance: f64) -> Wall {
+        let heading = frames::heading(self.body.attitude);
+        let ahead = frames::heading_to_world(Vec3::X, heading);
+        let sensor = self.front_sensor_position();
+        let wall = Wall::new(sensor + ahead * distance, -ahead);
+        self.world.add_wall(wall);
+        wall
+    }
+
+    pub fn clear_walls(&mut self) {
+        self.world.clear_walls();
+    }
+
+    pub fn walls(&self) -> &[Wall] {
+        self.world.walls()
+    }
+
+    /// set the battery's charge (0..1), at rest. the reported % follows
+    pub fn set_battery_charge(&mut self, soc: f64) {
+        self.battery.set_charge(soc);
+    }
+
+    /// the front range sensor in the world, m
+    fn front_sensor_position(&self) -> Vec3 {
+        self.body.position + self.body.attitude.rotate(self.front_sensor)
+    }
+
+    /// true distance from the front sensor to the nearest wall along the nose
+    fn front_range(&self) -> Option<f64> {
+        let nose = self.body.attitude.rotate(Vec3::X);
+        self.world.ray(self.front_sensor_position(), nose)
     }
 
     /// the seed and every command so far

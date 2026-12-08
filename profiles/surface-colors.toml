@@ -1,0 +1,69 @@
+# What the CoDrone EDU's two colour sensors (front and rear, underneath) report
+# over each surface while landed, for the CardColor packet. M2 uses one fixed
+# reading per surface for both sensors; M4 replaces this with distributions
+# built at runtime from the HSVL samples in the user's installed codrone_edu
+# data folder (never copied into this repo) plus the team's own captures.
+#
+# per surface:
+#   hsvl   - H 0..360, S 0..100, V 0..100, L 0..100 as the packet carries them
+#   class  - the firmware's colour class, a CardColor index name the library
+#            knows: unknown, white, red, yellow, green, light_blue, blue,
+#            purple, black (anything else would kill the library's receive thread)
+#   source - published / measured / estimated / assumed / calibrated
+#   note   - where the numbers come from
+#
+# the names here are what the control port's set_floor_color accepts.
+
+[unknown]
+hsvl = [30, 25, 45, 35]
+class = "unknown"
+source = "assumed"
+note = "a plain tan floor that is none of the classes (gym hardwood like). the default surface"
+
+[white]
+hsvl = [0, 2, 95, 92]
+class = "white"
+source = "assumed"
+note = "textbook white: no saturation, bright"
+
+[red]
+hsvl = [0, 85, 70, 37]
+class = "red"
+source = "assumed"
+note = "textbook red, hue 0"
+
+[yellow]
+hsvl = [55, 80, 90, 51]
+class = "yellow"
+source = "assumed"
+note = "textbook yellow, hue near 60"
+
+[green]
+hsvl = [120, 75, 55, 34]
+class = "green"
+source = "assumed"
+note = "textbook green, hue 120"
+
+[light_blue]
+hsvl = [195, 60, 85, 60]
+class = "light_blue"
+source = "assumed"
+note = "light blue, hue near 195, lighter than blue"
+
+[blue]
+hsvl = [225, 85, 60, 33]
+class = "blue"
+source = "assumed"
+note = "textbook blue, hue near 225"
+
+[purple]
+hsvl = [280, 60, 50, 30]
+class = "purple"
+source = "assumed"
+note = "purple, hue near 280"
+
+[black]
+hsvl = [0, 5, 8, 6]
+class = "black"
+source = "assumed"
+note = "textbook black: dark, no saturation"

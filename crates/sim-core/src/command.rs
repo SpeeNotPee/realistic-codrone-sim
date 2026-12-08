@@ -1,6 +1,7 @@
 //! what the outside world can tell the drone (the same things the radio link
-//! carries: sticks, flight events, speed level, position moves) and the notices
-//! the firmware gives back when it ignores something or can't emulate it yet.
+//! carries: sticks, flight events, speed level, position moves, modes, trim,
+//! leds) and the notices the firmware gives back when it ignores something or
+//! can't emulate it yet.
 
 use crate::firmware::FlightState;
 
@@ -71,6 +72,37 @@ pub enum FlipDirection {
     Right,
 }
 
+/// codrone_edu's ModeControlFlight. Position and Attitude are emulated, the
+/// others are kept and reported but fly like Position (with a notice)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ControlMode {
+    Attitude,
+    Position,
+    Manual,
+    Rate,
+    Function,
+    BirdWing,
+    FixedWing,
+}
+
+/// trim stored on the drone, the Trim packet's four values
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Trim {
+    pub roll: i16,
+    pub pitch: i16,
+    pub yaw: i16,
+    pub throttle: i16,
+}
+
+/// the drone's body led as the last light packet left it (mode is a
+/// LightModeDrone value, interval is ms or brightness depending on the mode)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Led {
+    pub mode: u8,
+    pub color: [u8; 3],
+    pub interval: u16,
+}
+
 /// everything the sim accepts. each one is queued and takes effect on the next tick
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Command {
@@ -84,12 +116,30 @@ pub enum Command {
     /// 1..3, clamped like the library does
     SetSpeedLevel(u8),
     PositionMove(PositionMove),
-    /// not emulated yet (gives a notice)
+    /// refused unless flying high enough
     Flip(FlipDirection),
     /// not emulated yet (gives a notice)
     Reverse,
     /// not emulated yet (gives a notice)
     ReturnHome,
+    SetControlMode(ControlMode),
+    /// true = headless (sticks in the takeoff frame), false = normal
+    SetHeadless(bool),
+    /// FlightEvent ResetHeading: the current heading becomes the new 0
+    ResetHeading,
+    /// Command ClearBias (reset_gyro): recalibrate the gyro, heading back to 0
+    ClearBias,
+    SetTrim(Trim),
+    ClearTrim,
+    SetLed(Led),
+    /// Motor packet (set_motor_speed / sendMotor): raw value per motor, order fr, rr, rl, fl.
+    /// only obeyed on the ground (assumed), 0..firmware.direct_motor_max
+    SetMotors([i16; 4]),
+    /// MotorSingle packet (sendMotorSingle): one motor, the others keep their value
+    SetMotorSingle {
+        motor: u8,
+        value: i16,
+    },
 }
 
 /// something the firmware wants the outside world to know (the emulator logs these)

@@ -149,6 +149,20 @@ pub fn pressure_at_elevation(elevation_m: f64) -> f64 {
     STANDARD_PRESSURE * (1.0 - ISA_LAPSE_RATE * elevation_m / t0).powf(exponent)
 }
 
+/// pressure `height_m` above a spot where it is `base_pa`, in air at
+/// `temperature_c` (isothermal over the few metres a drone climbs), Pa
+pub fn pressure_at_height(base_pa: f64, temperature_c: f64, height_m: f64) -> f64 {
+    let t = temperature_c + KELVIN_OFFSET;
+    base_pa * (-STANDARD_GRAVITY * AIR_MOLAR_MASS * height_m / (UNIVERSAL_GAS_CONSTANT * t)).exp()
+}
+
+/// the ISA elevation that has this pressure, m (what a barometer altimeter shows)
+pub fn pressure_altitude(pressure_pa: f64) -> f64 {
+    let t0 = STANDARD_TEMPERATURE_C + KELVIN_OFFSET;
+    let exponent = UNIVERSAL_GAS_CONSTANT * ISA_LAPSE_RATE / (STANDARD_GRAVITY * AIR_MOLAR_MASS);
+    t0 / ISA_LAPSE_RATE * (1.0 - (pressure_pa / STANDARD_PRESSURE).powf(exponent))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,6 +192,25 @@ mod tests {
         // over ice below zero: about 259.9 Pa at -10 C
         let e_ice = saturation_vapour_pressure(-10.0);
         assert!((e_ice - 259.9).abs() / 259.9 < 0.01, "e_ice {e_ice}");
+    }
+
+    #[test]
+    fn pressure_falls_about_12_pa_per_metre_near_sea_level() {
+        let p = pressure_at_height(STANDARD_PRESSURE, STANDARD_TEMPERATURE_C, 1.0);
+        let drop = STANDARD_PRESSURE - p;
+        assert!((drop - 12.0).abs() < 0.1, "drop {drop} Pa");
+        assert_eq!(
+            pressure_at_height(STANDARD_PRESSURE, STANDARD_TEMPERATURE_C, 0.0),
+            STANDARD_PRESSURE
+        );
+    }
+
+    #[test]
+    fn pressure_altitude_inverts_the_standard_atmosphere() {
+        for h in [0.0, 120.0, 1000.0, 1600.0] {
+            let back = pressure_altitude(pressure_at_elevation(h));
+            assert!((back - h).abs() < 1e-6, "{h} -> {back}");
+        }
     }
 
     #[test]

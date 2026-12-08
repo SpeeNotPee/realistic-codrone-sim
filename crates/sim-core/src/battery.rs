@@ -89,6 +89,19 @@ impl Battery {
         self.depleted
     }
 
+    /// put the battery at `soc` (0..1), at rest (no sag left)
+    pub fn set_charge(&mut self, soc: f64) {
+        self.soc = if soc.is_finite() {
+            soc.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        self.v1 = 0.0;
+        self.current = 0.0;
+        self.depleted = self.soc <= 0.0;
+        self.voltage = if self.depleted { 0.0 } else { self.ocv() };
+    }
+
     /// draw `power` watts for `dt` seconds
     pub fn step(&mut self, power: f64, dt: f64) {
         if self.depleted {

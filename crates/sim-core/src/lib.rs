@@ -4,7 +4,9 @@
 //!
 //! M1 (flight core): `Sim` drives one drone at a fixed 1 kHz step. see `sim`
 //! for the api, `frames` for every sign and unit convention, and
-//! profiles/cde-default.toml for the parameters.
+//! profiles/cde-default.toml for the parameters. M2 added what codrone_edu
+//! needs on top: flips, trim, headless, control modes, counters, leds, the
+//! telemetry frame and flat walls for the front range sensor (`world`).
 
 pub mod aero;
 pub mod battery;
@@ -21,10 +23,12 @@ pub mod motors;
 pub mod profile;
 pub mod rng;
 pub mod sim;
+pub mod world;
 
-pub use command::{Command, FlipDirection, Notice, PositionMove, Sticks};
+pub use command::{Command, ControlMode, FlipDirection, Led, Notice, PositionMove, Sticks, Trim};
 pub use environment::{Environment, Realism};
-pub use firmware::{FlightState, MovementState};
+pub use firmware::{Counts, FlightState, MovementState, TelemetryFrame};
 pub use math::{Quat, Vec3};
 pub use profile::Profile;
 pub use sim::{BatterySnapshot, InputLog, LoggedCommand, Sim, Snapshot, replay};
+pub use world::{Wall, World};

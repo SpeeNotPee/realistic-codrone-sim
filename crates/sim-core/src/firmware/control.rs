@@ -75,6 +75,11 @@ impl VelocityLoop {
         self.integral = Vec3::ZERO;
     }
 
+    /// forget the horizontal integral only (attitude mode flies without it)
+    pub fn reset_side(&mut self) {
+        self.integral = Vec3::new(0.0, 0.0, self.integral.z);
+    }
+
     /// world velocity setpoint -> world acceleration command (PI, clamped integrals)
     pub fn update(&mut self, p: &FirmwareParams, v_sp: Vec3, est: &Estimate, dt: f64) -> Vec3 {
         let err = v_sp - est.velocity;
