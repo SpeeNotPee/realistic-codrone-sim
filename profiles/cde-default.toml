@@ -1,0 +1,522 @@
+# CoDrone EDU default drone profile for the flight core (sim-core, M1).
+#
+# every parameter is a table: value, unit, source, note.
+# source is one of:
+#   published  - Robolink tech specs / user manual / codrone_edu docs (SPEC "Reference facts")
+#   measured   - our own drone, docs/hardware-notes.md (overrides published)
+#   estimated  - worked out from published numbers (the arithmetic is in the note)
+#   assumed    - a placeholder with a reason, until calibration replaces it
+#   calibrated - fitted from flight logs (none yet, M6)
+# units are checked when loading: a wrong unit string is an error, not a conversion.
+# motor order everywhere: 0 front right, 1 rear right, 2 rear left, 3 front left
+# (same order as the protocol's Motor packet, docs/protocol.md).
+
+[meta]
+name = "cde-default"
+drone = "CoDrone EDU, standard edition assumed (edition not recorded)"
+firmware = "25.2.1"
+description = "published specs plus the Codrone-TUI measurements in docs/hardware-notes.md; everything else assumed"
+
+# ---------------------------------------------------------------- airframe
+
+[airframe.mass]
+value = 0.0548
+unit = "kg"
+source = "published"
+note = "54.8 g with battery, tech specs v1.1"
+
+[airframe.size]
+value = [0.1388, 0.1385, 0.0348]
+unit = "m"
+source = "published"
+note = "138.8 x 138.5 x 34.8 mm (length x, width y, height z), tech specs v1.1"
+
+[airframe.max_payload]
+value = 0.005
+unit = "kg"
+source = "published"
+note = "payload under 5 g, tech specs v1.1. not used by the M1 model"
+
+[airframe.inertia]
+value = [7.3e-5, 7.7e-5, 1.5e-4]
+unit = "kg m^2"
+source = "estimated"
+note = """principal moments about x, y, z from the geometry, rounded. split of the 54.8 g (assumed): \
+4 motors+props 4 g each at (+-0.045, +-0.045) m; battery 14 g as a 60x30x10 mm box at the centre; \
+the other 24.8 g as a uniform 138.8 x 138.5 x 10 mm plate (frame, board, guards). \
+motors: Ixx = Iyy = 0.016*0.045^2 = 3.24e-5, Izz = 0.016*2*0.045^2 = 6.48e-5. \
+battery: Ixx = 0.014*(0.03^2+0.01^2)/12 = 0.12e-5, Iyy = 0.014*(0.06^2+0.01^2)/12 = 0.43e-5, Izz = 0.014*(0.06^2+0.03^2)/12 = 0.53e-5. \
+plate: Ixx = 0.0248*(0.1385^2+0.01^2)/12 = 3.99e-5, Iyy = 0.0248*(0.1388^2+0.01^2)/12 = 4.00e-5, Izz = 0.0248*(0.1388^2+0.1385^2)/12 = 7.95e-5. \
+sum: Ixx 7.34e-5, Iyy 7.67e-5, Izz 1.50e-4. calibrate from roll/pitch/yaw steps (M6)"""
+
+[airframe.cg_height]
+value = 0.015
+unit = "m"
+source = "assumed"
+note = "centre of mass above the bottom of the feet. the body is 34.8 mm tall with the battery low in the frame, so a bit under half"
+
+# ---------------------------------------------------------------- motors and props
+#
+#        front (+x)
+#   3 FL (cw)    0 FR (ccw)
+#          \      /
+#           [body]          y+ is left, z+ is up
+#          /      \
+#   2 RL (ccw)   1 RR (cw)
+
+[motors.arm_offset]
+value = 0.045
+unit = "m"
+source = "assumed"
+note = "motor centre from the body centre along x and along y (square X). from the 138.8 mm outline minus one assumed 45 mm prop and about 1.5 mm of guard on each side: (138.8 - 45 - 3)/2 = 45.4 mm"
+
+[motors.spin]
+value = [1, -1, 1, -1]
+unit = "ccw=+1"
+source = "assumed"
+note = "spin seen from above, +1 counter clockwise, order FR RR RL FL. diagonal pairs spin together; this is the common betaflight 'props in' layout, the real drone's directions are not checked yet"
+
+[motors.prop_diameter]
+value = 0.045
+unit = "m"
+source = "assumed"
+note = "not published. picked so four props and their guards fit the 138.8 mm outline; measure a prop"
+
+[motors.rotor_height]
+value = 0.025
+unit = "m"
+source = "assumed"
+note = "prop plane above the bottom of the feet, used for ground effect. props sit near the top of the 34.8 mm body"
+
+[motors.thrust_coeff]
+value = 2.0e-8
+unit = "N/(rad/s)^2"
+source = "assumed"
+note = "k_T in T = k_T (rho/rho0) w^2. with speed_per_volt this gives a thrust to weight ratio of about 2.2 on a full battery, typical for toy quads. calibrate from takeoffs and throttle steps"
+
+[motors.torque_coeff]
+value = 1.2e-10
+unit = "N m/(rad/s)^2"
+source = "assumed"
+note = "k_Q in Q = k_Q (rho/rho0) w^2. k_Q/k_T = 6 mm, which gives a hover figure of merit near 0.4 for a 45 mm prop (momentum theory); sets the yaw authority and the shaft power"
+
+[motors.speed_per_volt]
+value = 950.0
+unit = "rad/s/V"
+source = "assumed"
+note = "loaded motor speed per volt at full duty (about 9100 rpm/V). w_max = this * loaded battery voltage, so max thrust falls with sag"
+
+[motors.time_constant]
+value = 0.03
+unit = "s"
+source = "assumed"
+note = "first order motor lag, both ways (also the spin down after a stop). coreless motors with small props are usually 20-50 ms. calibrate from throttle steps"
+
+[motors.idle_duty]
+value = 0.1
+unit = "1"
+source = "assumed"
+note = "duty while arming before the climb starts (the 0.5 s before TakeOff). gives about 5% of the weight in thrust, so the drone stays put"
+
+[motors.efficiency]
+value = 0.56
+unit = "1"
+source = "assumed"
+note = "electrical power = shaft power / this + avionics. tuned so a hover-only flight from full lasts about the published 7-8 min in standard air (sim gives about 7.5 min, see m1_acceptance::f). replace from voltage and current logs"
+
+[motors.avionics_power]
+value = 0.3
+unit = "W"
+source = "assumed"
+note = "mcu, sensors, radio and leds, about 80 mA at 3.7 V"
+
+# ---------------------------------------------------------------- battery
+
+[battery.capacity]
+value = 530.0
+unit = "mAh"
+source = "published"
+note = "single cell lithium, 530 mAh, tech specs v1.1"
+
+[battery.nominal_voltage]
+value = 3.7
+unit = "V"
+source = "published"
+note = "tech specs v1.1. informational, the model uses the ocv curve"
+
+[battery.c_rating]
+value = 20.0
+unit = "C"
+source = "published"
+note = "20C, tech specs v1.1. informational in M1: hover draws about 7C (3.8 A), well inside it"
+
+[battery.ocv_curve]
+value = [3.27, 3.61, 3.69, 3.71, 3.73, 3.75, 3.77, 3.79, 3.80, 3.82, 3.84, 3.85, 3.87, 3.91, 3.95, 3.98, 4.02, 4.08, 4.11, 4.15, 4.20]
+unit = "V"
+source = "assumed"
+note = "open circuit voltage at 0, 5, 10, ... 100% charge, a typical 1S lipo curve. also used backwards to turn the loaded voltage into the % the drone reports (that mapping is assumed too)"
+
+[battery.internal_resistance]
+value = 0.025
+unit = "Ohm"
+source = "assumed"
+note = "ohmic part of the sag (instant). with the polarisation branch below it reproduces the measured % drops in docs/hardware-notes.md (81 -> about 66% at takeoff, 65% right after a 12 s flight; 100 -> 88% after 11 s, recovering at rest). fit from voltage logs"
+
+[battery.polarization_resistance]
+value = 0.040
+unit = "Ohm"
+source = "assumed"
+note = "slow part of the sag (rc branch): builds up over a flight and recovers at rest. sized from the same measured % drops"
+
+[battery.polarization_time]
+value = 15.0
+unit = "s"
+source = "assumed"
+note = "time constant of the slow sag and recovery. the measured 88 -> 90% recovery a few seconds after landing fits 10-20 s"
+
+[battery.reference_temperature]
+value = 25.0
+unit = "degC"
+source = "assumed"
+note = "temperature where capacity and resistance are the nominal values"
+
+[battery.capacity_temp_coeff]
+value = 0.005
+unit = "1/degC"
+source = "assumed"
+note = "capacity lost per degree below the reference (0.5%/C, about 17% at -10 C). hook for the M4 battery temperature control; no effect above the reference"
+
+[battery.resistance_temp_coeff]
+value = 0.02
+unit = "1/degC"
+source = "assumed"
+note = "resistance rise per degree below the reference (2%/C, about x1.7 at -10 C), and fall above it (floored at half). hook for M4"
+
+# ---------------------------------------------------------------- aerodynamics
+
+[aero.body_drag_area]
+value = [0.003, 0.003, 0.004]
+unit = "m^2"
+source = "assumed"
+note = "Cd*A along body x, y, z for quadratic body drag. side view 139 x 35 mm mostly open guards (about Cd 0.6 on 0.0048 m^2), top view 139 x 139 mm about 20% solid. z sets the free fall drag: a 1 m drop hits at about 4.33 m/s instead of 4.43 m/s with no air"
+
+[aero.rotor_drag_coeff]
+value = 0.04
+unit = "s/m"
+source = "assumed"
+note = "rotor (h-force / blade flapping) drag, F = -k * total thrust * in-plane airspeed. dominant on small quads; 0.04 gives about 0.4 /s of linear damping in hover. calibrate from coasting (M6)"
+
+[aero.ground_effect_gain]
+value = 1.0
+unit = "1"
+source = "assumed"
+note = "1 = plain cheeseman-bennett, T_ige/T_oge = 1/(1 - gain (R/4z)^2). multirotor ground effect is often stronger than single rotor theory; calibrate from low hovers"
+
+[aero.ground_effect_min_ratio]
+value = 0.5
+unit = "1"
+source = "assumed"
+note = "z/R is floored here because the formula blows up at z = R/4 and is not valid that close"
+
+# ceiling effect and downwash from another drone are NOT modelled in M1 (see aero.rs)
+
+# ---------------------------------------------------------------- floor contact
+
+[contact.restitution]
+value = 0.2
+unit = "1"
+source = "assumed"
+note = "bounce on hard floors with plastic feet and guards"
+
+[contact.friction]
+value = 0.6
+unit = "1"
+source = "assumed"
+note = "coulomb friction of plastic on a gym floor"
+
+[contact.bounce_speed]
+value = 0.05
+unit = "m/s"
+source = "assumed"
+note = "impacts slower than this don't bounce, so a resting drone stays still instead of micro bouncing"
+
+# ---------------------------------------------------------------- firmware (Position mode)
+
+[firmware.speed_levels]
+value = [0.3, 0.7, 1.0]
+unit = "1"
+source = "published"
+note = "speed levels 1/2/3 = 30/70/100%, user manual (S1-S3 on the controller). scales max velocity, tilt and yaw rate"
+
+[firmware.default_speed_level]
+value = 2
+unit = "level"
+source = "published"
+note = "codrone_edu pair() selects level 2 on connect (docs/protocol.md)"
+
+[firmware.top_speed]
+value = 2.5
+unit = "m/s"
+source = "published"
+note = "2.5 m/s at S3, tech specs. NOTE measured full stick at S2 is about 1.3 m/s (targets.full_stick_speed_s2), lower than 70% of this; kept until calibrated"
+
+[firmware.top_climb_speed]
+value = 1.0
+unit = "m/s"
+source = "assumed"
+note = "vertical speed at full throttle stick at S3, up and down. not published"
+
+[firmware.top_yaw_rate]
+value = 180.0
+unit = "deg/s"
+source = "assumed"
+note = "yaw rate at full yaw stick at S3. not published"
+
+[firmware.max_tilt]
+value = 30.0
+unit = "deg"
+source = "assumed"
+note = "tilt limit at S3, scaled by the speed level. hovering attitude stays within 2 deg (measured)"
+
+[firmware.stick_accel]
+value = 2.5
+unit = "m/s^2"
+source = "assumed"
+note = "how fast the velocity setpoint follows the sticks (full speed at S3 in about 1 s)"
+
+[firmware.brake_decel]
+value = 1.0
+unit = "m/s^2"
+source = "assumed"
+note = "velocity setpoint ramp to zero when the sticks centre. tuned so the coast after centring at 0.35 m/s matches targets.coast_* (measured)"
+
+[firmware.hold_capture_speed]
+value = 0.05
+unit = "m/s"
+source = "assumed"
+note = "after braking, position hold locks on where the drone is once it is slower than this"
+
+[firmware.yaw_stick_sign]
+value = 1
+unit = "sign"
+source = "assumed"
+note = "+1: positive yaw stick turns left (ccw), like the library docs say. NEVER checked on hardware (hardware-notes.md)"
+
+[firmware.throttle_stick_sign]
+value = 1
+unit = "sign"
+source = "assumed"
+note = "+1: positive throttle stick climbs. NEVER checked on hardware (hardware-notes.md)"
+
+[firmware.position_gain]
+value = 1.2
+unit = "1/s"
+source = "assumed"
+note = "horizontal position error -> velocity setpoint"
+
+[firmware.velocity_gain]
+value = 5.0
+unit = "1/s"
+source = "assumed"
+note = "horizontal velocity error -> acceleration (tilt) setpoint"
+
+[firmware.velocity_integral]
+value = 2.0
+unit = "1/s^2"
+source = "assumed"
+note = "integral of the horizontal velocity error, cancels drag at steady speed"
+
+[firmware.velocity_integral_limit]
+value = 2.0
+unit = "m/s^2"
+source = "assumed"
+note = "clamp on that integral (anti windup)"
+
+[firmware.height_gain]
+value = 2.0
+unit = "1/s"
+source = "assumed"
+note = "height error -> climb rate setpoint"
+
+[firmware.climb_gain]
+value = 5.0
+unit = "1/s"
+source = "assumed"
+note = "climb rate error -> vertical acceleration"
+
+[firmware.climb_integral]
+value = 4.0
+unit = "1/s^2"
+source = "assumed"
+note = "integral of the climb rate error. absorbs density, ground effect and model errors, like the real height hold has to"
+
+[firmware.climb_integral_limit]
+value = 4.0
+unit = "m/s^2"
+source = "assumed"
+note = "clamp on that integral (anti windup)"
+
+[firmware.attitude_gain]
+value = 10.0
+unit = "1/s"
+source = "assumed"
+note = "angle error -> body rate setpoint. high enough over the velocity loop that moves stop without wobbling"
+
+[firmware.rate_gain]
+value = 25.0
+unit = "1/s"
+source = "assumed"
+note = "body rate error -> angular acceleration (times the inertia for torque). kept below 1/motor time constant (33 /s) so the rate loop stays damped"
+
+[firmware.heading_gain]
+value = 3.0
+unit = "1/s"
+source = "assumed"
+note = "heading error -> yaw rate setpoint (heading hold)"
+
+[firmware.takeoff_height]
+value = 0.75
+unit = "m"
+source = "measured"
+note = "settles at 73-77 cm by bottom range after takeoff (hardware-notes.md). used instead of the published 'about 1 m' since measurements override published facts"
+
+[firmware.takeoff_arm_delay]
+value = 0.5
+unit = "s"
+source = "measured"
+note = "Ready -> TakeOff about 0.5 s after the takeoff command (hardware-notes.md). motors spin at idle meanwhile (assumed)"
+
+[firmware.takeoff_time]
+value = 2.2
+unit = "s"
+source = "measured"
+note = "TakeOff -> Flight about 2.2 s later (hardware-notes.md). the library waits to see TakeOff, so it must last"
+
+[firmware.takeoff_climb_speed]
+value = 0.65
+unit = "m/s"
+source = "assumed"
+note = "TakeOff climbs at this rate until the takeoff height, then switches to height hold; the momentum carries it to about targets.takeoff_peak_height (measured 85 cm). tuned for that"
+
+[firmware.land_speed]
+value = 0.68
+unit = "m/s"
+source = "measured"
+note = "derived: about 1.1 s of descent from the 0.75 m hover (hardware-notes.md), 0.75/1.1"
+
+[firmware.land_time]
+value = 1.5
+unit = "s"
+source = "measured"
+note = "Flight to Ready after a land command. raw log codrone-flight-data/2026-11-27_hover3_flight1.json (telemetry every 0.54 s): land sent ~9.7 s, Landing seen 10.39, Ready first seen 11.48, so 1.2 to 1.8 s. the old 4.1 s was the library land() call (it sleeps 4 s), not the drone. motors stop at touchdown, Ready comes at this time"
+
+[firmware.ground_detect_height]
+value = 0.02
+unit = "m"
+source = "assumed"
+note = "estimated height under which the firmware calls it touched down (landing cuts the motors, a stopped drone goes back to Ready)"
+
+[firmware.rest_speed]
+value = 0.05
+unit = "m/s"
+source = "assumed"
+note = "slower than this near the floor counts as resting"
+
+[firmware.move_accel]
+value = 1.0
+unit = "m/s^2"
+source = "assumed"
+note = "acceleration of the position move profile (sendControlPosition). trapezoid: accelerate, cruise at the asked speed, brake"
+
+[firmware.move_arrive_distance]
+value = 0.03
+unit = "m"
+source = "assumed"
+note = "a move reports Hovering again once within this of the target (and slow, and on heading)"
+
+[firmware.move_arrive_speed]
+value = 0.05
+unit = "m/s"
+source = "assumed"
+note = "and slower than this"
+
+[firmware.move_arrive_angle]
+value = 2.0
+unit = "deg"
+source = "assumed"
+note = "and within this of the target heading"
+
+[firmware.move_max_distance]
+value = 10.0
+unit = "m"
+source = "published"
+note = "position moves take x, y, z within +-10 m (SPEC, library docs)"
+
+[firmware.move_speed_range]
+value = [0.5, 2.0]
+unit = "m/s"
+source = "published"
+note = "position move speed limits (SPEC, library docs). out of range values are clamped (assumed)"
+
+[firmware.move_rotation_range]
+value = [10.0, 360.0]
+unit = "deg/s"
+source = "published"
+note = "position move rotation speed limits (SPEC, library docs). clamped"
+
+# ---------------------------------------------------------------- targets
+# behaviour the model must reproduce. read by the tests, not by the model.
+
+[targets.takeoff_peak_height]
+value = 0.85
+unit = "m"
+source = "measured"
+note = "the takeoff climb overshoots to about 85 cm (hardware-notes.md)"
+
+[targets.takeoff_settle_band]
+value = [0.73, 0.77]
+unit = "m"
+source = "measured"
+note = "then settles at 73-77 cm (hardware-notes.md)"
+
+[targets.land_descent_time]
+value = 1.1
+unit = "s"
+source = "measured"
+note = "about 1.1 s of descent in Landing (hardware-notes.md)"
+
+[targets.coast_speed]
+value = 0.35
+unit = "m/s"
+source = "measured"
+note = "speed at which the coast below was seen (hardware-notes.md)"
+
+[targets.coast_time]
+value = [0.3, 0.6]
+unit = "s"
+source = "measured"
+note = "the drone keeps moving 0.3-0.6 s after the sticks centre (hardware-notes.md)"
+
+[targets.coast_distance]
+value = 0.20
+unit = "m"
+source = "measured"
+note = "about 20 cm at 35 cm/s (hardware-notes.md). NOTE that figure came from the run where centre packets were lost; 20 cm in 0.6 s needs no braking at all"
+
+[targets.hover_attitude]
+value = 2.0
+unit = "deg"
+source = "measured"
+note = "attitude stays within +-2 deg in hover (hardware-notes.md)"
+
+[targets.flight_time]
+value = [7.0, 8.0]
+unit = "min"
+source = "published"
+note = "7-8 min continuous flight, tech specs. the hover endurance check uses this"
+
+[targets.full_stick_speed_s2]
+value = 1.3
+unit = "m/s"
+source = "measured"
+note = "pitch 25 gave about 34 cm/s, so full stick at S2 is about 1.26-1.35 m/s (hardware-notes.md, model fit 1.26). not used yet: the model follows the published 2.5 m/s x 70% = 1.75 m/s until calibrated"

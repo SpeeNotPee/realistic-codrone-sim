@@ -59,6 +59,26 @@ The library defines Ping but doesn't rely on it. Answering it wrongly could teac
 
 The library's receive thread dies on enum values it doesn't know, a reply with an empty payload reuses the previous payload, and replies of the wrong size are ignored silently. So the emulator must only send known enum values, never send empty payloads, and use the exact sizes in `docs/protocol.md`. `cde-protocol`'s tests pin these against library-built fixtures.
 
+## 2026-12-08: M1 flight core decisions
+
+- **Profile sources:** `measured` is added as a fifth source (alongside published, estimated, assumed, calibrated). It's for numbers from the team's own logged flights, and it overrides published values. The profile also gets a `[targets]` section: behaviour the tests check against but the model never reads (for example the measured full-stick speed).
+- **Takeoff height** is the measured 0.75 m, not the published "about 1 m". The M1 acceptance line "takeoff settles near 1 m" is read as "near the profile's takeoff height".
+- **Top speed** stays at the published 2.5 m/s at S3 (S1/S2/S3 = 0.75 / 1.75 / 2.5 m/s), as the spec says, until calibrated. The real drone did about 1.3 m/s at full stick on S2, which is stored in `targets.full_stick_speed_s2`. This is the first thing M6 should fit.
+- **Landing timing:** Flight → Ready is 1.5 s (measured 1.2 to 1.8 s). The earlier "4.1 s" was the duration of the library's `land()` call; see the correction in `docs/hardware-notes.md`.
+- **Integrator:** semi-implicit Euler at 1 kHz, with the attitude rotated at the midpoint body rate so world angular momentum is conserved. A plain explicit step drifted a tumbling body's energy by 6% in 10 s; this keeps it to about 1e-6. One step costs about 0.3 µs in release (budget 200 µs).
+- **Ideal mode:** standard air and no voltage sag. The battery still drains.
+- **Firmware model (assumed, to be checked against logs):**
+  - Motor duty is scaled by the measured battery voltage.
+  - The firmware doesn't know the air density or ground effect; the climb-rate integral absorbs them.
+  - TakeOff climbs at a fixed rate to the takeoff height, then holds, which gives the measured overshoot (about 0.85 m peak).
+- **Command behaviour (assumed):**
+  - Stop and EmergencyStop both cut the motors. The state goes to Stop, then Ready once the drone rests.
+  - A new position move replaces the running one, starting from the current position.
+  - Non-zero sticks cancel a move.
+  - Movement state reads Hovering during stick flight.
+- **Elevation check:** "1600 m is about 15% thinner" is tested with the standard atmosphere (14.5%, which also cools with height). A room held at 15 °C at the same elevation is 17.6% thinner, and the environment model supports both.
+- **Dependencies:** `serde` (derive) and `toml` (default features off) were added for loading the profile. Math, the PRNG and everything else are std-only.
+
 ## System packages for later milestones (Linux)
 
 From M3 on, the machine that builds the app needs (Debian/Ubuntu names):

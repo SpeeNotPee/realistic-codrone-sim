@@ -5,7 +5,7 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 ## Milestones
 
 - [x] **M0: Groundwork and hardware spike** (done 2026-12-08)
-- [ ] M1: Flight core, headless
+- [x] M1: Flight core, headless (done 2026-12-08)
 - [ ] M2: The real library flies the headless simulator
 - [ ] M3: Playable app with the real controller
 - [ ] M4: Sensor and environment realism
@@ -34,6 +34,34 @@ Acceptance: CI is green, the protocol table covers every packet the library send
 - [x] Official PDFs placed in `reference/` (needed for M5):
   - `adc-manual-v1.1.pdf`: Mission 2027: Fast Track game manual v1.1, 2026-09-29, 51 pages
   - `adc-fast-track-field-setup.pdf`: Game Element Assembly Instructions v1.2, 52 pages, downloaded from the RECF library article
+
+## M1 checklist
+
+Acceptance: in Ideal mode, hover holds height within ±2 cm for 60 s; takeoff settles near the profile's takeoff height; free fall after a stop matches gravity; a step takes at most 0.2 ms; deterministic replay passes.
+
+- [x] `sim-core`:
+  - rigid body (semi-implicit Euler, 1 kHz, integer ticks), f64 Vec3/Quat, xoshiro256** PRNG
+  - motors (X layout, first-order lag, thrust and torque scaled by air density, voltage-limited)
+  - battery (OCV curve, sag, polarisation, % from loaded voltage)
+  - air density (Buck, humidity, elevation), body and rotor drag, ground effect, floor contact
+- [x] Firmware Position mode:
+  - cascaded loops, speed levels
+  - takeoff, hover, land, stop, e-stop, position moves
+  - ModeFlight and ModeMovement states
+  - the estimator returns truth in M1
+- [x] `profiles/cde-default.toml`: 79 parameters (13 published, 13 measured, 1 estimated, 52 assumed), each with unit, source and note
+- [x] Examples: `trace` (CSV) and `bench`
+
+**Acceptance results** (`cargo test -p sim-core --test m1_acceptance -- --nocapture`):
+- **Hover:** max height error 1.5 mm and max horizontal error under 1 µm over 60 s.
+- **Takeoff:** TakeOff at 0.50 s, Flight 2.20 s later. Peaks at 0.853 m, settles at 0.748 m (profile 0.75 m).
+- **Stop:** free fall never faster than ½gt². E-stop from 1 m hits the floor at 4.33 m/s (4.43 with no air).
+- **Landing:** touchdown at 1.20 s, Ready at 1.50 s, motors off, rests still.
+- **Replay:** bit-identical after 30 s; replaying the input log matches.
+- **Endurance:** 7.50 min of hover from full in standard air.
+- **Move:** a 1 m move ends 4.3 mm from the target, reporting Moving then Hovering.
+- **Coast:** 0.55 s and 13 cm from 0.35 m/s.
+- **Speed:** 0.31 to 0.35 µs per step in release (`cargo run --release -p sim-core --example bench`).
 
 ## Session log
 

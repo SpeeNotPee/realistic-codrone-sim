@@ -2,4 +2,29 @@
 //! sensors, environment, collisions and scoring hooks. no bevy and no io in here,
 //! and it has to stay deterministic (same inputs + seed = same run).
 //!
-//! empty until M1.
+//! M1 (flight core): `Sim` drives one drone at a fixed 1 kHz step. see `sim`
+//! for the api, `frames` for every sign and unit convention, and
+//! profiles/cde-default.toml for the parameters.
+
+pub mod aero;
+pub mod battery;
+pub mod body;
+pub mod clock;
+pub mod command;
+pub mod contact;
+pub mod environment;
+pub mod estimator;
+pub mod firmware;
+pub mod frames;
+pub mod math;
+pub mod motors;
+pub mod profile;
+pub mod rng;
+pub mod sim;
+
+pub use command::{Command, FlipDirection, Notice, PositionMove, Sticks};
+pub use environment::{Environment, Realism};
+pub use firmware::{FlightState, MovementState};
+pub use math::{Quat, Vec3};
+pub use profile::Profile;
+pub use sim::{BatterySnapshot, InputLog, LoggedCommand, Sim, Snapshot, replay};

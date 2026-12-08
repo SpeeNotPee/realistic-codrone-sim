@@ -26,7 +26,10 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 
 - **State timing:** Ready → TakeOff about 0.5 s after the command → Flight about 2.2 s later.
 - **Hover height:** the drone climbs to about 85 cm, then settles at 73 to 77 cm (bottom range). This is lower than the published "about 1 m". Attitude stays within ±2°.
-- **Landing:** about 4.1 s from Flight to Ready, including about 1.1 s of descent in the Landing state.
+- **Landing:** about 1.2 to 1.8 s from the land command to Ready, with Landing lasting up to about 1.1 to 1.6 s.
+  - Source: the raw log `codrone-flight-data/2026-11-27_hover3_flight1.json`, with telemetry every 0.54 s. Land was sent at about 9.7 s, Landing was seen at 10.39 and 10.93, and Ready was first seen at 11.48. A later explore run saw Landing → Ready in about 1.9 s.
+  - **Correction (2026-12-08):** an earlier version of these notes said "4.1 s from Flight to Ready". That was how long the library's `land()` call took (it always sleeps 4 s after seeing Landing), not the drone's state timing.
+- **Takeoff timing uncertainty:** the same log has TakeOff first seen at 2.68 s and Flight first seen at 4.34 s, so TakeOff lasts somewhere between 1.1 and 2.2 s. The "about 2.2 s" above is the upper end. The sim uses 2.2 s until a faster-sampled log narrows it.
 - **Battery sag:** 81% before takeoff → 69% in flight → 65% right after a 12 s flight. In another flight, 100% → 88% after about 11 s in the air, recovering to 90% at rest.
 
 ### Motion and drift (Position mode, stick input)
@@ -118,6 +121,18 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 - **Implication:** the firmware can measure the "L1 hold 3 s" gesture by counting Press repeats or from Down to now. The simulator should reproduce the same event stream so the library's `*_pressed()` helpers behave the same.
 
 **LINK stream confirmed:** during the 2-minute button step the controller pushed about 25 `Joystick` packets per second unrequested, plus every `Button` event. LINK was acked (`Ack` for `Command`) on both copies.
+
+## Checks proposed during M1
+
+These would replace `assumed` parameters in `profiles/cde-default.toml`.
+
+- **Airframe:** each motor's spin direction, prop diameter, motor spacing, centre-of-mass height, and the battery and motor masses (for the inertia estimate).
+- **State logging** at 10 Hz or faster through takeoff, a stick flight and a landing. Look for the TakeOff duration (now somewhere in 1.1 to 2.2 s), the Landing → Ready time, whether Start ever shows, and what ModeMovement reads during takeoff, landing and stick flight.
+- **Moves:** Moving → Hovering timing for `move_forward(100)` at 0.5 m/s, what a zero-length move reports, and what a second ControlPosition does mid-move.
+- **Battery:** % (and voltage, if it can be read) at 10 Hz through a 30 s hover and the 60 s after landing. Also whether it force-lands at low battery (check 10), and the true hover endurance.
+- **Speeds:** full-stick speed at S1/S2/S3, top climb speed and yaw rate, and the coast after centring at 2 to 3 speeds, with fast position logging.
+- **Low hover near the floor:** how steady the height is at 3 to 5 cm. This shows whether ground effect is stronger than the formula's (very small) 0.4% motor-speed change.
+- **E-stop drop:** only when the team uses one naturally, low over a soft surface, as the spec's safety rules require. Note how quickly the props stop.
 
 ## Hardware checks for this project
 
