@@ -83,10 +83,41 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 - **PC can force LINK back:** the PC's `ModeController 0x80` put the screen back to "Link".
 - **Open question:** can the PC detect a manual toggle? Request replies don't reveal it. The candidate signal is the unrequested joystick stream, which is only seen in LINK mode.
 
-**Buttons (check 4): run invalid, redo pending**
-- No `Button` packets arrived. The script hadn't switched to LINK mode in this run, because the link step wasn't selected.
-- In the automatic run the controller only streamed to the PC after LINK. So the likely rule is that Button events reach the PC only in LINK mode.
+**Buttons (check 4), first attempt: invalid**
+- No `Button` packets arrived, because the script hadn't switched to LINK mode (the link step wasn't selected).
 - The script now always switches to LINK before hands-on steps (regression test `test_buttons_alone_switch_to_link_first`).
+
+## 2026-12-08: Hardware spike, buttons and L1 hold (check 4, redo)
+
+- **Run:** `tools/hw_spike.py --phase buttons,hold` (console mode), run by the owner on bebian. Same controller, drone off; the script switched to LINK first.
+- **Raw data:** `docs/hw-results/2026-12-08_spike_buttons_bebian.json`.
+
+**Button codes** (`Button` packet, from Controller to Base, a u16 bitmask):
+
+| Button | Code |
+| --- | --- |
+| L1 | 0x0001 |
+| L2 | 0x0002 |
+| R1 | 0x0004 |
+| R2 | 0x0008 |
+| H | 0x0010 |
+| D-pad up | 0x0040 |
+| D-pad left | 0x0080 |
+| D-pad right | 0x0100 |
+| D-pad down | 0x0200 |
+| S | 0x0400 |
+| P | 0x0800 |
+
+- 0x0020 was never seen (Power and Mode weren't pressed in this step).
+- **No dedicated flip or return-home button.** Nothing else produced a code. So the spec's "flip button" and "return-home button" must be some of the buttons above (likely L2/R2/S); hardware check 5 on the real drone confirms which.
+- **Spec gap:** the spec's mapping table doesn't mention L2, R2 or S at all. They exist and send codes.
+
+**Event timing**
+- A press sends `Down`, then the first `Press` about 40 ms later, then `Press` every 80 ms while held (52 repeats over a 4.16 s L1 hold, intervals 79 to 80 ms), then `Up`.
+- A quick tap is `Down`, one `Press`, `Up`, held 80 to 120 ms.
+- **Implication:** the firmware can measure the "L1 hold 3 s" gesture by counting Press repeats or from Down to now. The simulator should reproduce the same event stream so the library's `*_pressed()` helpers behave the same.
+
+**LINK stream confirmed:** during the 2-minute button step the controller pushed about 25 `Joystick` packets per second unrequested, plus every `Button` event. LINK was acked (`Ack` for `Command`) on both copies.
 
 ## Hardware checks for this project
 
@@ -97,7 +128,7 @@ Status of the checks listed in `docs/SPEC.md`. Paste the raw output under each c
 | 1 | Controller answers without a drone | **done 2026-12-08: yes** (see above) |
 | 2 | Fallback with the drone on, props removed | pending |
 | 3 | Mode button / LINK mode switching | **done 2026-12-08** (PC can force LINK; manual-toggle detection open) |
-| 4 | Raw sticks and buttons | sticks **done 2026-12-08**; buttons: rerun needed |
+| 4 | Raw sticks and buttons | **done 2026-12-08** (sticks, button codes, press/hold timing) |
 | 5 | Mapping on the real drone | pending |
 | 6 | Telemetry rates | partly measured (see above) |
 | 7 | Takeoff, landing and moves | partly measured (see above) |
