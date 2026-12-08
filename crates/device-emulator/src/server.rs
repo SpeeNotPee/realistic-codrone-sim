@@ -32,6 +32,12 @@ use std::time::{Duration, Instant};
 
 /// how often blocked readers look at the stop flag
 const POLL: Duration = Duration::from_millis(100);
+// timed condvar/channel waits round up to the os timer tick on windows (about 15.6 ms),
+// which made 6.5 ms replies come back after 10+ ms. so only wait on the condvar until
+// COARSE before a job is due, then finish with short thread::sleeps (high resolution
+// timer on windows, precise on linux). new jobs still wake the condvar at once
+const COARSE: Duration = Duration::from_millis(20);
+const FINE: Duration = Duration::from_micros(200);
 const READ_BUFFER: usize = 4096;
 
 /// time since the emulator started
@@ -341,12 +347,17 @@ impl DroneShared {
                     }
                     q = lock(&self.queue);
                 }
-                Some(at) => {
+                Some(at) if at - now > COARSE => {
                     q = self
                         .wake
-                        .wait_timeout(q, (at - now).min(POLL))
+                        .wait_timeout(q, (at - now - COARSE).min(POLL))
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .0;
+                }
+                Some(at) => {
+                    drop(q);
+                    std::thread::sleep((at - now).min(FINE));
+                    q = lock(&self.queue);
                 }
                 None => {
                     q = self

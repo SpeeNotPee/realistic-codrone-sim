@@ -359,17 +359,24 @@ def fresh(getter, *args, tries=6):
 _SEEN = {}
 
 def latest(getter, *args, tries=6):
-    """a get_*_data() reply newer than the last one seen here.
+    """a get_*_data() reply that arrived after we asked for it.
 
     when a reply is lost (about 1 in 8 on the real link, and in realistic mode) the
-    library returns its cache, whose timestamp [0] hasn't moved, so ask again.
+    library returns its cache. [0] is the arrival time (time.time() - timeStartProgram),
+    so anything older than the moment we asked is stale, even if the library itself
+    refreshed the cache inside an earlier call like land(). ask again in that case.
     """
     key = getattr(getter, "__name__", repr(getter))
-    value = list(getter(*args))
-    for _ in range(tries):
-        if value[0] and value[0] != _SEEN.get(key):
-            break
+    owner = getattr(getter, "__self__", None)
+    start = getattr(owner, "timeStartProgram", None)
+    value = None
+    for _ in range(tries + 1):
+        asked = _time.time() - start if start is not None else None
         value = list(getter(*args))
+        fresh = value[0] and (value[0] >= asked if asked is not None
+                              else value[0] != _SEEN.get(key))
+        if fresh:
+            break
     _SEEN[key] = value[0]
     return value
 

@@ -8,7 +8,7 @@ use sim_core::clock::DT;
 use sim_core::{Command, Environment, Notice, Profile, Sim, Snapshot, Wall};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -162,16 +162,18 @@ impl Physics {
             let due = base + tick * done;
             let now = Instant::now();
             if now < due {
-                // wait for the next tick, taking commands as they come
-                match rx.recv_timeout(due - now) {
-                    Ok(msg) => self.handle(msg),
-                    Err(RecvTimeoutError::Timeout) => {}
-                    Err(RecvTimeoutError::Disconnected) => return,
-                }
+                // sleep, not recv_timeout: timed channel waits round up to the ~15.6 ms
+                // timer tick on windows, thread::sleep uses a high resolution timer.
+                // commands only take effect on the next tick anyway
+                std::thread::sleep(due - now);
                 continue;
             }
-            while let Ok(msg) = rx.try_recv() {
-                self.handle(msg);
+            loop {
+                match rx.try_recv() {
+                    Ok(msg) => self.handle(msg),
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => return,
+                }
             }
             self.step(shared);
             done += 1;
