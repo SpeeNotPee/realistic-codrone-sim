@@ -60,7 +60,7 @@ class FakeController:
 
     def __init__(self, answers=None, latency_ms=6.5, min_gap_ms=3.0, lose_every=0, need_link=False,
                  ack_commands=False, mode=MODE_CONTROL, unplug_at=None, interrupt_at=None,
-                 battery=87):
+                 battery=87, buttons_need_link=False):
         self.t = 1000.0
         self.t_start = self.t
         self.timeout = None
@@ -72,6 +72,10 @@ class FakeController:
         self.min_gap = min_gap_ms / 1000.0
         self.lose_every = lose_every
         self.need_link = need_link
+        # real controller (2026-12-08 on bebian): joystick requests get answered in either mode,
+        # but no Button packets reached the pc while it wasnt in LINK mode
+        self.buttons_need_link = buttons_need_link
+        self.buttons_swallowed = 0
         self.ack_commands = ack_commands
         self.mode = mode
         self.unplug_at = unplug_at
@@ -103,6 +107,9 @@ class FakeController:
         self.pending.sort(key=lambda p: (p[0], p[1]))
 
     def push_button(self, delay_s, code, event, src=CONTROLLER):
+        if self.buttons_need_link and self.mode != MODE_LINK:
+            self.buttons_swallowed += 1
+            return
         self.push(delay_s, frame(BUTTON, src, BASE, struct.pack("<HB", code, event)))
 
     def press(self, delay_s, code, hold_s=0.1, press_every=0.0):

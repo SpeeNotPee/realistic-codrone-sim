@@ -938,6 +938,15 @@ class Spike:
                 self.say("  Sent LINK (Command ModeController 0x80). Got back within %.1f s: %s"
                          % (listen_s, summary_text(info["copies"][-1]["summary"])))
             self.link.take_inbox()
+        self.linked = True
+
+    def ensure_link(self):
+        """the hands-on steps need LINK mode: the real controller only pushes Button packets
+        to the pc in LINK (seen on hardware 2026-12-08), so switch even if the link step
+        wasnt picked for this run"""
+        if not getattr(self, "linked", False):
+            self.say("Switching the controller to LINK mode first (button presses only reach the pc in LINK).")
+            self.step_link()
 
     def _joystick_step(self, name, dst, sweep=False):
         with self.step(name) as info:
@@ -1320,8 +1329,10 @@ class Spike:
         try:
             for name in self.cfg.steps:
                 self.current = name
-                if name in INTERACTIVE_STEPS and not self.interactive_allowed():
-                    continue
+                if name in INTERACTIVE_STEPS:
+                    if not self.interactive_allowed():
+                        continue
+                    self.ensure_link()
                 getattr(self, "step_" + name.replace("-", "_"))()
         finally:
             self.restore()

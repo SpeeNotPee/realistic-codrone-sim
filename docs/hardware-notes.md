@@ -67,6 +67,27 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 
 **Still to run:** the interactive steps (sticks, buttons, L1 hold, Mode button) and check 2 (drone on, props off).
 
+## 2026-12-08: Hardware spike, hands-on steps (checks 3 and 4)
+
+- **Run:** `tools/hw_spike.py --phase sticks,buttons,hold,mode` (console mode), run by the owner on bebian. Same controller as above, drone off.
+- **Raw data:** `docs/hw-results/2026-12-08_spike_interactive_bebian.json`.
+
+**Sticks (check 4): good data**
+- **Range:** all four axes read −100 to +100, centre exactly 0 with no jitter (497 samples over 3 s), resolution 1.
+- **Deadzone:** no deadzone visible in the raw values. Whatever deadzone the real system has is applied later (firmware or library), not in the controller's report. Recorded as an open question for the mapping checks.
+- **Direction byte per stick:** 0x22 at centre. The values seen (0x11, 0x12, 0x14, 0x21, 0x22, 0x24, 0x41, 0x42, 0x44, and occasionally 0) look like `(vertical << 4) | horizontal`, each 1, 2 or 4. Decode them against `docs/protocol.md`.
+- **Mode switching doesn't matter for joystick requests:** they're answered in remote-control mode as well as LINK.
+
+**Mode button (check 3)**
+- **Manual press:** pressing Mode switched the controller screen to "Searching..." (the owner's note). Joystick requests kept being answered 100% before, during and after.
+- **PC can force LINK back:** the PC's `ModeController 0x80` put the screen back to "Link".
+- **Open question:** can the PC detect a manual toggle? Request replies don't reveal it. The candidate signal is the unrequested joystick stream, which is only seen in LINK mode.
+
+**Buttons (check 4): run invalid, redo pending**
+- No `Button` packets arrived. The script hadn't switched to LINK mode in this run, because the link step wasn't selected.
+- In the automatic run the controller only streamed to the PC after LINK. So the likely rule is that Button events reach the PC only in LINK mode.
+- The script now always switches to LINK before hands-on steps (regression test `test_buttons_alone_switch_to_link_first`).
+
 ## Hardware checks for this project
 
 Status of the checks listed in `docs/SPEC.md`. Paste the raw output under each check when it runs.
@@ -75,8 +96,8 @@ Status of the checks listed in `docs/SPEC.md`. Paste the raw output under each c
 | --- | --- | --- |
 | 1 | Controller answers without a drone | **done 2026-12-08: yes** (see above) |
 | 2 | Fallback with the drone on, props removed | pending |
-| 3 | Mode button / LINK mode switching | pending |
-| 4 | Raw sticks and buttons | pending |
+| 3 | Mode button / LINK mode switching | **done 2026-12-08** (PC can force LINK; manual-toggle detection open) |
+| 4 | Raw sticks and buttons | sticks **done 2026-12-08**; buttons: rerun needed |
 | 5 | Mapping on the real drone | pending |
 | 6 | Telemetry rates | partly measured (see above) |
 | 7 | Takeoff, landing and moves | partly measured (see above) |

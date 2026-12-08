@@ -108,6 +108,28 @@ def test_buttons_each_prompt_and_l1_hold():
     assert "button L1 (0x0001) Down" in ui.text()   # live feedback while capturing
 
 
+def test_buttons_alone_switch_to_link_first():
+    # regression: `--phase buttons,hold` on its own never sent LINK, and the real controller
+    # only pushes Button packets in LINK mode, so every window came back empty
+    fake = FakeController(buttons_need_link=True)
+
+    def on_prompt(text):
+        m = re.match(r"  -> Press (.+) once, then press Enter\.", text)
+        if m:
+            fake.press(0.3, BUTTON_CODES.get(m.group(1), 0x1000), hold_s=0.15)
+        elif "hold L1 for about 3 seconds" in text:
+            fake.press(0.5, 0x0001, hold_s=3.0, press_every=0.1)
+    code, report, _ = run_fake(fake, interactive_config(("buttons", "hold"), buttons=1.0),
+                               ScriptedUI(on_prompt=on_prompt))
+    assert code == 0
+    assert fake.mode_log and fake.mode_log[0][1] == 0x80
+    assert fake.buttons_swallowed == 0
+    by_label = {w["label"]: w["codes"] for w in report["phases"]["g"]["buttons"]["windows"]}
+    assert by_label["L1"] == ["0x0001 L1"]
+    assert report["phases"]["g"]["hold"]["longest_hold"]["code"] == "0x0001"
+    assert fake.mode_log[-1][1] == 0x10   # still restored at the end
+
+
 def test_mode_button_change_seen_and_link_forced_back():
     fake = FakeController(need_link=True)
 
@@ -250,7 +272,8 @@ def test_main_remote_single_phase(monkeypatch, tmp_path, capsys, argv, letter, k
     assert code == 0
     data = json.loads(next(tmp_path.glob("hw_spike_report_*.json")).read_text())
     assert data["result"] == "ok" and data["ui_mode"] == "remote"
-    assert set(data["phases"]) == {letter}
+    # hands-on steps switch to LINK first (phase b) since buttons only arrive in LINK mode
+    assert set(data["phases"]) == {letter, "b"}
     assert key in data["phases"][letter]
     step = data["settings"]["steps"][-1]
     assert re.search(r"^PHASE %s START " % step, out, re.M)
