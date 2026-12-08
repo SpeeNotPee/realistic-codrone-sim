@@ -588,8 +588,12 @@ def assert_between(value, low, high, what):
     assert low <= value <= high, "{} = {!r}, expected between {} and {}".format(what, value, low, high)
 
 
+# a sleep can end this much early against perf_counter (seen on windows, python < 3.11)
+SLEEP_EARLY_S = 0.002
+
+
 def assert_duration(event, low, high, why):
     """a library call took as long as its own sleeps plus the drone's timing."""
     dt = event["dt"]
-    assert low <= dt <= high, "{} took {:.3f} s, expected {:.2f} to {:.2f} s ({})".format(
+    assert low - SLEEP_EARLY_S <= dt <= high, "{} took {:.4f} s, expected {:.2f} to {:.2f} s ({})".format(
         event["name"], dt, low, high, why)

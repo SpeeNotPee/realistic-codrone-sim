@@ -17,7 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # 24.04 (a spec reference lts) so the headless binary also runs on newer ubuntu
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -64,6 +65,13 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
         cde: ["2.10", "2.11"]
+        # setup-python has no 3.9 build for ubuntu 26.04 (3.9 is past end of life)
+        exclude:
+          - {os: ubuntu-latest, python: "3.9"}
+        include:
+          - {os: ubuntu-latest, artifact: ubuntu-24.04}
+          - {os: ubuntu-24.04, artifact: ubuntu-24.04, python: "3.9", cde: "2.10"}
+          - {os: ubuntu-24.04, artifact: ubuntu-24.04, python: "3.9", cde: "2.11"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
@@ -76,7 +84,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - uses: actions/download-artifact@v8
         with:
-          name: headless-${{ matrix.os }}
+          name: headless-${{ matrix.artifact || matrix.os }}
           path: target/release
       - if: runner.os != 'Windows'
         run: chmod +x target/release/codrone-sim-headless

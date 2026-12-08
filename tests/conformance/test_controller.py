@@ -133,6 +133,11 @@ ImageDraw.Draw(picture).rectangle([30, 10, 90, 50], outline="black", width=3)
 picture.save("picture.png")
 pixels = drone.get_image_data("picture.png")
 report("expected_image", dark=expected_screen(picture))
+# what time.sleep(0.001) really costs here: about 15 ms on windows before python 3.11
+_t0 = time.perf_counter()
+for _ in range(40):
+    time.sleep(0.001)
+report("sleep_1ms", value=(time.perf_counter() - _t0) / 40)
 timed("draw_image", drone.controller_draw_image, pixels)
 time.sleep(0.2)
 checkpoint("screen_image")
@@ -185,7 +190,11 @@ def test_controller_screen_matches_the_library_canvas(cde):
             name, len(extra), extra[:10], len(lost), lost[:10])
     # one point per dark pixel, sent twice with a 1 ms sleep (drone.py); a 3-wide frame is ~700
     dark = len(r.event("expected_image")["dark"])
-    assert_duration(r.event("draw_image"), dark * 0.001, dark * 0.004 + 0.5, "1 ms sleep per dark pixel")
+    # the library's sleep(0.001) per pixel costs whatever this os makes of it (measured
+    # in the script), the same as it would with the real controller
+    per_sleep = max(0.001, r.event("sleep_1ms")["value"])
+    assert_duration(r.event("draw_image"), dark * 0.001, dark * max(0.004, 2.0 * per_sleep) + 0.5,
+                    "1 ms sleep per dark pixel, measured sleep {:.1f} ms".format(per_sleep * 1000))
 
 
 LOW_LEVEL_DISPLAY = ["sendDisplayClear", "sendDisplayInvert", "sendDisplayDrawLine", "sendDisplayDrawRect",
