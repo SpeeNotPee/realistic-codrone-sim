@@ -6,7 +6,7 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 
 - [x] **M0: Groundwork and hardware spike** (done 2026-12-08)
 - [x] M1: Flight core, headless (done 2026-12-08)
-- [x] M2: The real library flies the headless simulator (done 2026-12-08, CI pending)
+- [x] M2: The real library flies the headless simulator (done 2026-12-08)
 - [ ] M3: Playable app with the real controller
 - [ ] M4: Sensor and environment realism
 - [ ] M5: Courses and scoring
@@ -79,7 +79,9 @@ Acceptance: the conformance suite (Testing and validation) passes on both operat
   - `run` (no fallback, child processes kept in the simulator), `enable`/`disable` (lazy `.pth`, `--strict`), `doctor`
   - `docs/scripts.md`
 - [x] Conformance suite (`tests/conformance`): 259 of 263 public `Drone` methods covered, 4 skipped with reasons, in ideal mode plus a realistic pass for flight
-- [ ] CI green with the conformance matrix (Ubuntu and Windows, Python 3.9 to 3.13, codrone-edu 2.10 and 2.11)
+- [x] CI green with the conformance matrix: 24 jobs (Ubuntu and Windows, Python 3.9 to 3.13, codrone-edu 2.10 and 2.11; Python 3.9 on Ubuntu runs on 24.04). **M2 is done.**
+  - **Bugs Windows CI found and fixed:** emulator replies arriving 12+ ms late (OS timer tick), a test harness that accepted stale cached replies, and tests that didn't allow for old Windows Pythons' 15 ms sleeps. See DECISIONS.
+  - **Local check of the old-Windows-Python case:** `PYTHONPATH=<dir with a sitecustomize that rounds time.sleep up and ticks time.time in 15.625 ms steps>` reproduces it on Linux.
 
 **Local results (2026-12-08):**
 - `cargo test --workspace`: 269 passed
@@ -120,4 +122,9 @@ Acceptance: the conformance suite (Testing and validation) passes on both operat
 - who answers drone-addressed Joystick requests when the drone is on
 - which buttons are "flip" and "return home" (check 5)
 
-**Next: M1**, the headless flight core (`sim-core` rigid body, motors, battery, air density, ground effect, drag, firmware Position mode with takeoff, hover, land and stop, and flight states). Use the Codrone-TUI measurements (hover about 75 cm, state timing, coast and drift) as the first calibration targets, marked `measured`.
+**Next (after M1):** M1, the headless flight core (`sim-core` rigid body, motors, battery, air density, ground effect, drag, firmware Position mode with takeoff, hover, land and stop, and flight states). Use the Codrone-TUI measurements (hover about 75 cm, state timing, coast and drift) as the first calibration targets, marked `measured`.
+
+### Session 1, continued (2026-12-08): M1 and M2
+
+- M1 and M2 done; see their checklists above.
+- **Next: M3**, the playable app: Bevy 0.20 app with the gym and netted field, cameras, flight views, physics panel, `controller-io` (physical controller in LINK mode, gamepads, keyboard) and audio. It needs the system packages in DECISIONS (sudo) on the build machine, and the real controller for the mapping check.
