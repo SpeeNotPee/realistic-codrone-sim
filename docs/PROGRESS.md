@@ -23,8 +23,12 @@ Acceptance: CI is green, the protocol table covers every packet the library send
 - [x] `docs/SPEC.md` saved verbatim from the build prompt
 - [x] `docs/PROGRESS.md`, `docs/DECISIONS.md`, `docs/hardware-notes.md`
 - [ ] CI on `ubuntu-latest` and `windows-latest` (fmt, clippy `-D warnings`, test, pytest) green on GitHub
-- [ ] `docs/protocol.md` packet table from the `codrone_edu` 2.11 source
-- [ ] `cde-protocol`: framing, CRC16, packet types, round-trip tests, byte fixtures from the real library
+- [x] `docs/protocol.md` packet table from the `codrone_edu` 2.11 source. Coverage check (`tools/fixtures/check_protocol_coverage.py`):
+  - all 85 library DataTypes accounted for: 61 in the packet table, 24 listed as unused
+  - 80 of 85 payload classes have a Rust type; the other 5 are listed as unused
+- [x] `cde-protocol`:
+  - framing, CRC16, streaming decoder, 74 typed layouts
+  - 61 Rust tests (crc, frame, decoder, packets, fuzz, fixtures), checked byte for byte against 168 packets built by the real library (`tools/fixtures/gen_cde_fixtures.py`, 6 pytest tests that regenerate and compare them)
 - [x] `tools/hw_spike.py` plus instructions `docs/hw-spike.md` (hardware checks 1 to 4), the udev rule `packaging/linux/99-codrone-edu.rules`, and 323 offline tests (`tools/tests`)
 - [ ] Team runs the spike; results recorded in `docs/hardware-notes.md`. The automatic steps ran 2026-12-08 on bebian: check 1 passed. Interactive steps pending.
 - [x] Official PDFs placed in `reference/` (needed for M5):

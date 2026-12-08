@@ -38,6 +38,27 @@ The spec says to ask before picking the project's license. The owner chose to le
 
 funnymachine's system Python lacks `venv` and `ensurepip`, which needs `python3-venv` (sudo). `uv venv` creates the same kind of virtual environment without it. The team instructions still say `python3 -m venv`, which works on stock Ubuntu.
 
+## 2026-12-08: Spec correction: the desktop library never uses LINK mode
+
+The spec says the simulator should switch the physical controller to LINK mode "with the same command the library sends". Reading `codrone_edu` 2.11 shows the desktop `pair()` never sends `ModeController` LINK; only the browser path does (`sendControlleLinkMode`). See `docs/protocol.md`.
+
+Consequences:
+- **Scripts:** the emulated controller doesn't need to emulate LINK mode. Scripts talk to the "drone" through the controller in normal mode.
+- **Our controller input:** `controller-io` still switches the physical controller to LINK, because on real hardware Button packets only reached the PC in LINK mode. Stick requests are answered in either mode. See `docs/hardware-notes.md`; the buttons result is still being confirmed.
+- **Address quirk:** the library addresses Joystick requests to the drone (0x10), not the controller. With the drone on, who answers them is still a hardware check.
+
+## 2026-12-08: Our frame decoder is more forgiving than `receiver.py`
+
+`cde-protocol`'s decoder keeps frames with unknown data types or device IDs instead of dropping them. It takes a second look at bytes after a broken start sequence, keeps empty payloads empty, and reports payloads that fit no layout as errors. The emulator logs every one of those loudly. That's the spec's "never drop silently" rule. Byte-exact behaviour toward the library is unaffected: the emulator only ever *sends* frames the library accepts.
+
+## 2026-12-08: The emulator won't answer Ping until hardware shows what the drone does
+
+The library defines Ping but doesn't rely on it. Answering it wrongly could teach scripts something the real drone doesn't do, so it stays unanswered (and logged) until a hardware check says otherwise.
+
+## 2026-12-08: Emulator rules learned from the library source
+
+The library's receive thread dies on enum values it doesn't know, a reply with an empty payload reuses the previous payload, and replies of the wrong size are ignored silently. So the emulator must only send known enum values, never send empty payloads, and use the exact sizes in `docs/protocol.md`. `cde-protocol`'s tests pin these against library-built fixtures.
+
 ## System packages for later milestones (Linux)
 
 From M3 on, the machine that builds the app needs (Debian/Ubuntu names):

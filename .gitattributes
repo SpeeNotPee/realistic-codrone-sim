@@ -1,0 +1,4 @@
+# lf everywhere so byte fixtures and text compares match on windows ci too
+* text=auto eol=lf
+*.pdf binary
+*.png binary
