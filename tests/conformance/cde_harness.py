@@ -367,8 +367,11 @@ def latest(getter, *args, tries=6):
     refreshed the cache inside an earlier call like land(). ask again in that case.
     """
     key = getattr(getter, "__name__", repr(getter))
-    owner = getattr(getter, "__self__", None)
+    # track() wraps the drone's methods, so a getter may not be a bound method any more
+    owner = getattr(getter, "__self__", None) or globals().get("drone")
     start = getattr(owner, "timeStartProgram", None)
+    if start is None:
+        raise RuntimeError("latest() can't tell fresh replies from the cache without the drone")
     value = None
     for _ in range(tries + 1):
         asked = _time.time() - start if start is not None else None
