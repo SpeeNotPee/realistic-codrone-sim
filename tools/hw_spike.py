@@ -1740,11 +1740,16 @@ def make_clock(ser):
     return time.perf_counter, time.sleep
 
 
+def on_windows():
+    # its own function so tests can fake the os without touching os.name (pathlib breaks)
+    return os.name == "nt"
+
+
 def classify_open_error(e):
     no = getattr(e, "errno", None)
     text = str(e)
     if isinstance(e, PermissionError) or no == errno.EACCES or "ermission denied" in text or "Access is denied" in text:
-        return "port_busy" if os.name == "nt" else "permission_denied"
+        return "port_busy" if on_windows() else "permission_denied"
     if no == errno.EBUSY or "exclusively lock" in text or "busy" in text.lower():
         return "port_busy"
     if no == errno.ENOENT or "No such file" in text:

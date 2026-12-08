@@ -233,7 +233,7 @@ def test_main_no_port(monkeypatch, tmp_path, capsys):
 
 def test_main_permission_denied_prints_the_fix(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(hw_spike, "find_ports", lambda: [port_info()])
-    monkeypatch.setattr(hw_spike.os, "name", "posix")
+    monkeypatch.setattr(hw_spike, "on_windows", lambda: False)
 
     def denied(device):
         raise hw_spike.serial.SerialException(13, "could not open port %s: [Errno 13] Permission denied: '%s'"
