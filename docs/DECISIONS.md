@@ -1,0 +1,48 @@
+# Decisions
+
+Newest at the bottom. Each entry has a date and a reason. Anything that changes scope or the stack goes here first.
+
+## 2026-12-08: Rust toolchain pinned to 1.100.1, edition 2024
+
+`rust-toolchain.toml` pins the stable release that was current at project start, with clippy and rustfmt. Determinism and bit-exact replays are tied to the build, so everyone (CI included) should compile with the same compiler. Raise the pin on purpose, in its own commit, and re-run the replay tests when you do.
+
+## 2026-12-08: Bevy 0.20.1 is the pinned engine version
+
+0.20.1 was the latest stable Bevy on crates.io at project start. It gets added as a dependency when the app crate starts in M3. Keeping it out of the M0 build means no Vulkan, ALSA or udev packages are needed until then.
+
+Other crate versions noted at the same time, to check for Bevy 0.20 compatibility in M3:
+- `bevy_egui` 0.43.1
+- `egui_plot` 0.39.0
+- `parry3d` 0.31.1
+- `serialport` 4.10.1
+- `gilrs` 0.11.2
+- `argmin` 0.11.0
+
+## 2026-12-08: Desktop binary is named `realistic-codrone-sim`
+
+The spec gives the Python package the `codrone-sim` command. If the app binary used the same name, the two would clash on `PATH`, so the app crate's binary is `realistic-codrone-sim` instead.
+
+## 2026-12-08: CI runs one Python version (3.12) in M0
+
+The 3.9 to 3.13 matrix with the current and previous `codrone_edu` releases belongs to the conformance suite, which arrives in M2. Until then a single version keeps CI fast.
+
+## 2026-12-08: No license chosen yet
+
+The spec says to ask before picking the project's license. Until then the repo is private, has no `LICENSE` file, and the crates are `publish = false`.
+
+## 2026-12-08: Repository is private on GitHub
+
+`SpeeNotPee/realistic-codrone-sim` was created private. Private repos get a limited monthly allowance of GitHub Actions minutes, and Windows runners use it up twice as fast. Bevy builds on Windows are slow, so making the repo public later would remove that limit. This is the owner's call.
+
+## 2026-12-08: Python dev environment uses uv on the agent machine
+
+funnymachine's system Python lacks `venv` and `ensurepip`, which needs `python3-venv` (sudo). `uv venv` creates the same kind of virtual environment without it. The team instructions still say `python3 -m venv`, which works on stock Ubuntu.
+
+## System packages for later milestones (Linux)
+
+From M3 on, the machine that builds the app needs (Debian/Ubuntu names):
+
+```bash
+sudo apt install pkg-config libudev-dev libasound2-dev libwayland-dev libxkbcommon-dev \
+    libvulkan-dev mesa-vulkan-drivers vulkan-tools python3-venv
+```

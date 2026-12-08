@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codrone-sim"
+version = "0.1.0"
+description = "Run unmodified codrone_edu scripts against the realistic CoDrone EDU simulator"
+readme = "README.md"
+requires-python = ">=3.9"
+# codrone-edu is NOT a dependency on purpose: users install it from pypi themselves
+dependencies = ["pyserial>=3.5"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+codrone-sim = "codrone_sim.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["codrone_sim*"]

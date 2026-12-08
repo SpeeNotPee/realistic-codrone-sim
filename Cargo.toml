@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+repository = "https://github.com/SpeeNotPee/realistic-codrone-sim"
+
+# no [workspace.dependencies] yet, cargo warns about unused entries. add them as crates start
+# using each other, e.g. `sim-core = { path = "crates/sim-core" }`
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.dev.package."*"]
+# deps get optimized even in debug so physics tests dont crawl
+opt-level = 2

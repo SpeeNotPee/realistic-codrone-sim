@@ -1,0 +1,20 @@
+# rust
+/target/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# official REC documents are copyrighted, never commit them
+/reference/
+
+# local scratch n editor stuff
+/scratch/
+.idea/
+.vscode/
+*.swp

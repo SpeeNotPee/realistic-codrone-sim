@@ -1,0 +1,18 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+# the python cli already owns `codrone-sim`, so the desktop app gets its own name
+[[bin]]
+name = "realistic-codrone-sim"
+path = "src/main.rs"
+
+[dependencies]
+# crate links get added when the code actually uses them (cargo warns otherwise)
+
+[lints]
+workspace = true
