@@ -65,7 +65,10 @@ impl Pc {
     pub fn send_frame(&mut self, frame: &Frame) -> Instant {
         let bytes = frame.encode().unwrap();
         let t = Instant::now();
-        self.stream.write_all(&bytes).unwrap();
+        if let Err(e) = self.stream.write_all(&bytes) {
+            // writing to a connection the emulator already closed (a turned away client)
+            assert!(closed_by_peer(&e), "write failed: {e}");
+        }
         t
     }
 
@@ -124,6 +127,8 @@ impl Pc {
                         return None;
                     }
                 }
+                // linux reports a closed connection as Ok(0), windows often as an abort/reset
+                Err(e) if closed_by_peer(&e) => return None,
                 Err(e) => panic!("read failed: {e}"),
             }
         }
@@ -235,4 +240,15 @@ pub fn wait_flight(pc: &mut Pc, want: u8, timeout: Duration) -> Option<Duration>
         pause_ms(20);
     }
     None
+}
+
+/// the emulator closed this connection (windows says aborted or reset, linux mostly eof)
+fn closed_by_peer(e: &std::io::Error) -> bool {
+    matches!(
+        e.kind(),
+        ErrorKind::ConnectionAborted
+            | ErrorKind::ConnectionReset
+            | ErrorKind::BrokenPipe
+            | ErrorKind::UnexpectedEof
+    )
 }
