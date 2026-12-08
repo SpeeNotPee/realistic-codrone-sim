@@ -484,6 +484,11 @@ timed("circle", drone.circle, 20, 1)
 drone.hover(0.8)
 timed("circle_turn", drone.circle_turn, 30, 1, 1)
 drone.hover(0.8)
+# what time.sleep(0.003) really costs here (about 15 ms on windows before python 3.11)
+_t0 = time.perf_counter()
+for _ in range(20):
+    time.sleep(0.003)
+report("sleep_3ms", value=(time.perf_counter() - _t0) / 20)
 ''' + LAND, timeout=60)
     check_takeoff(r)
     spiral, circle, circle_turn = r.event("spiral"), r.event("circle"), r.event("circle_turn")
@@ -499,8 +504,11 @@ drone.hover(0.8)
     assert_duration(circle, 5.0, 5.08, "circle sends once and sleeps 5 s")
     yaws = [yaw_deg(s) for s in r.window(circle)]
     assert abs((yaws[-1] - yaws[0] + 180) % 360 - 180) > 20 or max(yaws) - min(yaws) > 20
-    # circle_turn: 16 legs of sendControlWhile(400 ms)
-    assert_duration(circle_turn, 6.4, 6.55, "16 x 400 ms legs")
+    # circle_turn: 16 legs of sendControlWhile(400 ms). each leg ends on the first 3 ms
+    # sleep past 400 ms, so it can overshoot by one sleep as this os does it (measured)
+    leg_overshoot = max(0.003, r.event("sleep_3ms")["value"])
+    assert_duration(circle_turn, 6.4, 6.4 + 16 * leg_overshoot + 0.1,
+                    "16 x 400 ms legs, measured 3 ms sleep {:.1f} ms".format(leg_overshoot * 1000))
     for ev in (spiral, circle, circle_turn):
         assert set(r.states(ev)) == {"Flight"}
 
