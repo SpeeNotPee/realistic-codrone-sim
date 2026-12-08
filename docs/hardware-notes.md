@@ -43,13 +43,37 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 - **Front range on the ground:** read 10 to 25 cm in every spot tried, then 999.9 at hover height. The likely cause is the floor or the drone's own body, not an obstacle (unconfirmed).
 - **Not checked yet:** yaw and throttle stick signs on the real drone.
 
+## 2026-12-08: Hardware spike, automatic steps (check 1)
+
+- **Run:** `tools/hw_spike.py --remote --phase auto`, run by the agent over SSH on bebian (Debian 13, Python 3.13.5, pyserial 3.5). Controller on `/dev/ttyACM0`, USB `0483:5740`, serial 346137613233.
+- **Hardware:** drone switched off. Controller model 0x00042003 ("Drone_4_Controller_P3"), firmware 25.2.1. Edition not recorded; standard assumed.
+- **Settings:** 6 ms gap, 40 ms timeout, 1 retry.
+- **Raw data:** `docs/hw-results/2026-12-08_spike_auto_bebian.json`.
+
+**Results**
+
+- **The controller answers on its own, with no drone.** This answers check 1.
+  - `Joystick`, `Information` and `State` requests addressed to the controller (0x20) were answered 100% of the time, 0.2 to 0.7 ms round trip (median 0.3 ms). The rate was limited only by our 6 ms gap (about 165 Hz).
+  - **The controller hop doesn't drop close packets.** The open-loop gap sweep got 30/30 answers at 2, 4, 6, 10 and 20 ms gaps. The 2 to 4 ms losses measured in Codrone-TUI (see above) must happen on the radio hop to the drone, not on USB or in the controller. The emulator should model them as radio-link behaviour.
+- **Before LINK mode the controller is silent:** 0 packets in a 3 s passive listen.
+- **LINK mode is acknowledged and starts a joystick stream.**
+  - `Command ModeController 0x80` got an `Ack` back.
+  - The controller then pushes `Joystick` packets to Base unrequested, about 25 per second.
+  - `ModeController 0x10` restored remote-control mode. Whether that stops the stream wasn't separately checked.
+- **Requests addressed to the drone (0x10), with the drone off:**
+  - `Information` and `State` got no replies, 0 of 20 each.
+  - `Joystick` addressed to the drone "answered" 93% of attempts, but the replies came from the controller, mostly after about 40 ms. That matches the 25 Hz push period. Most likely the script counted the pushed stream as replies, and the controller doesn't answer drone-addressed requests itself (unconfirmed).
+- **Controller `State` payload is 23 bytes.** The spike's parser expected the drone's layout and couldn't decode it. Raw example: `128009309c0a7c10000000000059771000030000001932`. Decode it against the library in `docs/protocol.md`.
+
+**Still to run:** the interactive steps (sticks, buttons, L1 hold, Mode button) and check 2 (drone on, props off).
+
 ## Hardware checks for this project
 
 Status of the checks listed in `docs/SPEC.md`. Paste the raw output under each check when it runs.
 
 | # | Check | Status |
 | --- | --- | --- |
-| 1 | Controller answers without a drone | pending: `tools/hw_spike.py` |
+| 1 | Controller answers without a drone | **done 2026-12-08: yes** (see above) |
 | 2 | Fallback with the drone on, props removed | pending |
 | 3 | Mode button / LINK mode switching | pending |
 | 4 | Raw sticks and buttons | pending |

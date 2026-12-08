@@ -1,0 +1,19 @@
+# udev rule for the Robolink CoDrone EDU controller (USB 0483:5740, the STM32
+# virtual COM port it shows up as, /dev/ttyACM*). measured id: docs/hardware-notes.md
+#
+# - gives the logged-in desktop user access without joining the dialout group
+#   (TAG uaccess), and keeps the group's own access (MODE 0660)
+# - tells ModemManager to leave the port alone, otherwise it probes it like a
+#   modem and garbles the first packets
+#
+# note: 0483:5740 is ST's generic id, so other STM32 serial gadgets match too.
+#
+# install (from the repo root), then unplug and replug the controller:
+#   sudo cp packaging/linux/99-codrone-edu.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", MODE="0660", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# systemd applies uaccess acls in 73-seat-late.rules, which has already run by the
+# time a 99- file is read. so ask for the acl here too, or hot-plugging would not get it
+ACTION!="remove", SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", RUN{builtin}+="uaccess"

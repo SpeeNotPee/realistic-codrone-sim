@@ -42,4 +42,4 @@ jobs:
           python-version: "3.12"
       # codrone-edu comes from pypi at test time, we never vendor it
       - run: python -m pip install ./python[test] codrone-edu==2.11
-      - run: python -m pytest -q python/tests
+      - run: python -m pytest -q python/tests tools/tests

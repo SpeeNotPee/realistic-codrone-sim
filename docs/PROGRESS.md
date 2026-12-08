@@ -25,9 +25,11 @@ Acceptance: CI is green, the protocol table covers every packet the library send
 - [ ] CI on `ubuntu-latest` and `windows-latest` (fmt, clippy `-D warnings`, test, pytest) green on GitHub
 - [ ] `docs/protocol.md` packet table from the `codrone_edu` 2.11 source
 - [ ] `cde-protocol`: framing, CRC16, packet types, round-trip tests, byte fixtures from the real library
-- [ ] `tools/hw_spike.py` plus instructions (hardware checks 1 to 4)
-- [ ] Team runs the spike; results recorded in `docs/hardware-notes.md`
-- [ ] Official PDFs placed in `reference/` (needed for M5)
+- [x] `tools/hw_spike.py` plus instructions `docs/hw-spike.md` (hardware checks 1 to 4), the udev rule `packaging/linux/99-codrone-edu.rules`, and 323 offline tests (`tools/tests`)
+- [ ] Team runs the spike; results recorded in `docs/hardware-notes.md`. The automatic steps ran 2026-12-08 on bebian: check 1 passed. Interactive steps pending.
+- [x] Official PDFs placed in `reference/` (needed for M5):
+  - `adc-manual-v1.1.pdf`: Mission 2027: Fast Track game manual v1.1, 2026-09-29, 51 pages
+  - `adc-fast-track-field-setup.pdf`: Game Element Assembly Instructions v1.2, 52 pages, downloaded from the RECF library article
 
 ## Session log
 

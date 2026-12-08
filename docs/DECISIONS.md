@@ -26,13 +26,13 @@ The spec gives the Python package the `codrone-sim` command. If the app binary u
 
 The 3.9 to 3.13 matrix with the current and previous `codrone_edu` releases belongs to the conformance suite, which arrives in M2. Until then a single version keeps CI fast.
 
-## 2026-12-08: No license chosen yet
+## 2026-12-08: No license for now
 
-The spec says to ask before picking the project's license. Until then the repo is private, has no `LICENSE` file, and the crates are `publish = false`.
+The spec says to ask before picking the project's license. The owner chose to leave it for now, so there's no `LICENSE` file and the crates stay `publish = false`. With no license, the default copyright applies: others can view the public code but have no rights to reuse it.
 
-## 2026-12-08: Repository is private on GitHub
+## 2026-12-08: Repository is public on GitHub
 
-`SpeeNotPee/realistic-codrone-sim` was created private. Private repos get a limited monthly allowance of GitHub Actions minutes, and Windows runners use it up twice as fast. Bevy builds on Windows are slow, so making the repo public later would remove that limit. This is the owner's call.
+`SpeeNotPee/realistic-codrone-sim` was created private, then made public the same day at the owner's request. Public repos get unlimited GitHub Actions minutes. That matters because Windows runners count double on private repos, and Bevy builds on Windows are slow. Nothing from `reference/` is ever committed.
 
 ## 2026-12-08: Python dev environment uses uv on the agent machine
 
