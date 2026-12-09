@@ -32,7 +32,15 @@ fn bad_requests_get_an_error_line() {
 fn snapshot_has_every_documented_field() {
     let emu = start();
     let mut ctl = Ctl::connect(emu.control_port());
-    let s = ctl.snapshot();
+    // on a busy ci runner the physics thread may not have ticked yet
+    let mut s = ctl.snapshot();
+    for _ in 0..100 {
+        if s["tick"].as_u64().is_some_and(|t| t > 0) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        s = ctl.snapshot();
+    }
     for key in [
         "truth",
         "estimate",
