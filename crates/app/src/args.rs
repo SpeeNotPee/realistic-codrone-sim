@@ -23,6 +23,8 @@ usage: realistic-codrone-sim [options]
   --frames N               frames before the screenshot (default 30)
   --benchmark OUT.csv      fly the fixed benchmark circuit, write per-frame times and a summary, exit
   --seconds N              benchmark length in seconds (default 40)
+  --window WxH             window size in physical pixels, e.g. 1920x1080 (default 1280x720)
+  --fullscreen             borderless fullscreen on the current monitor
   --help";
 
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
@@ -43,11 +45,26 @@ pub struct AppArgs {
     pub perf_overlay: bool,
     pub benchmark: Option<String>,
     pub seconds: f64,
+    /// physical pixels
+    pub window: Option<(u32, u32)>,
+    pub fullscreen: bool,
     pub help: bool,
 }
 
 const DEFAULT_FRAMES: u32 = 30;
 const DEFAULT_BENCHMARK_SECONDS: f64 = 40.0;
+
+/// "1920x1080" -> (1920, 1080)
+fn window_size(v: &str) -> Result<(u32, u32), String> {
+    let bad = || format!("--window wants WIDTHxHEIGHT like 1920x1080, not '{v}'");
+    let (w, h) = v.split_once(['x', 'X']).ok_or_else(bad)?;
+    let w: u32 = w.trim().parse().map_err(|_| bad())?;
+    let h: u32 = h.trim().parse().map_err(|_| bad())?;
+    if !(320..=16384).contains(&w) || !(240..=16384).contains(&h) {
+        return Err(bad());
+    }
+    Ok((w, h))
+}
 
 impl AppArgs {
     pub fn parse(mut it: impl Iterator<Item = String>) -> Result<AppArgs, String> {
@@ -115,6 +132,8 @@ impl AppArgs {
                         return Err("--seconds must be positive".into());
                     }
                 }
+                "--window" => a.window = Some(window_size(&value()?)?),
+                "--fullscreen" => a.fullscreen = true,
                 "--help" | "-h" => a.help = true,
                 other => return Err(format!("unknown option {other}\n{USAGE}")),
             }
@@ -130,6 +149,25 @@ fn number<T: std::str::FromStr>(flag: &str, v: &str) -> Result<T, String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn window_size_and_fullscreen_parse() {
+        let a = AppArgs::parse(
+            ["--window", "1920x1080", "--fullscreen"]
+                .map(String::from)
+                .into_iter(),
+        )
+        .unwrap();
+        assert_eq!(a.window, Some((1920, 1080)));
+        assert!(a.fullscreen);
+        for bad in ["1920", "axb", "10x10", "1920x"] {
+            assert!(
+                AppArgs::parse(["--window", bad].map(String::from).into_iter()).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
     use super::*;
 
     fn parse(s: &str) -> Result<AppArgs, String> {

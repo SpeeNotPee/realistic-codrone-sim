@@ -313,3 +313,8 @@ LD_LIBRARY_PATH=$HOME/.local/lib/xvfb-extra/usr/lib/x86_64-linux-gnu \
 | `perf.rs` | quality presets, resolution scale, frame cap, overlay, benchmark |
 | `automation.rs` | start options, fly demo, screenshots |
 | `ui/`, `sound.rs` | menus, panels and audio (`docs/app-ui.md`) |
+
+
+## Window size and benchmark logs
+
+`--window 1920x1080` sets the window size in physical pixels and `--fullscreen` opens borderless fullscreen on the current monitor. The benchmark summary records the window size and the GPU adapter, so a log shows which machine and resolution it belongs to. The M3 benchmark log is taken with `--window 1920x1080 --quality low --benchmark bench.csv` (or `--fullscreen` on a 1080p screen).

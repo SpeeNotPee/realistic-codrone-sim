@@ -43,6 +43,19 @@ fn main() -> AppExit {
             title: "Realistic CoDrone Sim".into(),
             // vsync off by default, lowest latency the platform offers (spec: graphics)
             present_mode: PresentMode::AutoNoVsync,
+            resolution: match args.window {
+                Some((w, h)) => {
+                    bevy::window::WindowResolution::new(w, h).with_scale_factor_override(1.0)
+                }
+                None => bevy::window::WindowResolution::default(),
+            },
+            mode: if args.fullscreen {
+                bevy::window::WindowMode::BorderlessFullscreen(
+                    bevy::window::MonitorSelection::Current,
+                )
+            } else {
+                bevy::window::WindowMode::Windowed
+            },
             ..default()
         }),
         ..default()

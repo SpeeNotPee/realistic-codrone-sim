@@ -573,6 +573,8 @@ fn run_benchmark(
     state: Res<State<AppState>>,
     mut scripted: ResMut<ScriptedPilot>,
     mut exit: MessageWriter<AppExit>,
+    window: Option<Single<&Window, With<bevy::window::PrimaryWindow>>>,
+    adapter: Option<Res<bevy::render::renderer::RenderAdapterInfo>>,
 ) {
     if bench.done || *state.get() != AppState::Flying {
         return;
@@ -598,7 +600,21 @@ fn run_benchmark(
     }
     bench.done = true;
     scripted.0 = None;
-    let report = bench_report(&bench.rows, &settings, &link);
+    let mut report = bench_report(&bench.rows, &settings, &link);
+    // what machine and window the numbers belong to
+    if let Some(w) = window {
+        report.push((
+            "window_px".to_string(),
+            format!(
+                "{}x{}",
+                w.resolution.physical_width(),
+                w.resolution.physical_height()
+            ),
+        ));
+    }
+    if let Some(a) = adapter {
+        report.push(("gpu".to_string(), format!("{} ({:?})", a.name, a.backend)));
+    }
     match write_bench(&bench.out, &bench.rows, &report) {
         Ok(()) => println!("benchmark written to {}", bench.out),
         Err(e) => eprintln!("benchmark: couldn't write {}: {e}", bench.out),
