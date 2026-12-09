@@ -7,7 +7,7 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 - [x] **M0: Groundwork and hardware spike** (done 2026-12-08)
 - [x] M1: Flight core, headless (done 2026-12-08)
 - [x] M2: The real library flies the headless simulator (done 2026-12-08)
-- [ ] M3: Playable app with the real controller
+- [ ] M3: Playable app with the real controller (built; waiting on hardware checks and the laptop benchmark)
 - [ ] M4: Sensor and environment realism
 - [ ] M5: Courses and scoring
 - [ ] M6: Calibration
@@ -88,6 +88,37 @@ Acceptance: the conformance suite (Testing and validation) passes on both operat
 - `pytest python/tests tools/tests tools/fixtures tests/conformance -n auto` with `CODRONE_SIM_REQUIRE=1`: 450 passed, 0 failed, 0 xfail, in 52 s
 - **Smoke run with the real library:** `pair()` 1.07 s, `takeoff()` 4.55 s (ends at 0.747 m), `move_forward(30)` 1.71 s (ends at x = 0.291 m), `land()` 4.10 s, `close()` 1.30 s
 - **Drone request round trip over TCP:** median 6.9 ms; controller 0.58 ms
+
+## M3 checklist
+
+Acceptance: Bevy app with the gym and netted field, all cameras, both flight views, the Physics panel (toggle and presets), `controller-io` (physical controller, gamepad, keyboard) and audio. The team flies with the real controller on Linux and the Windows build passes CI; a pilot confirms every row of the mapping table; frame-rate and latency targets are met on the school laptop, with a benchmark log.
+
+- [x] `controller-io`:
+  - real controller over USB serial in LINK mode (2 ms joystick polling, button events, hot-plug, drone detection, mode restored on exit)
+  - one allowlisted encoder for everything sent to the controller, with tests
+  - gamepads through gilrs, ramped keyboard flight, one `PilotInput` stream delivered on the device thread
+  - `controller-probe` example, `docs/controller.md`
+- [x] Emulated controller firmware in `device-emulator` (`pilot.rs`): Mode 2 sticks, L1 press and hold, e-stop combo, quick takeoff, trim, speed levels, flips, LED colour, through the same radio link as scripts. Rules from the user manual v3.0 (pages cited), the rest `assumed` in the profile
+- [x] Emulator runtime API for the app: snapshot, pilot sender and status, reset, battery, environment, time scale and pause, controller screen, sounds, link stats, physics step time, discovery file
+- [x] App (`crates/app`, Bevy 0.20.1):
+  - gym and netted field (perimeter and pilot station from the official documents)
+  - true-to-size drone with spinning props, LEDs and shadows
+  - pilot-station camera (default, auto-look), chase, onboard, top-down, free orbit, mini-map
+  - match and training views, banners, perf overlay, quality presets, `--benchmark`, `--screenshot`
+  - main menu, Physics panel (realism toggle, presets, live effect sizes), Controller panel, Scripts panel (run and stop a script, console), settings, controller-screen copy
+  - synthesized propeller sound following motor speed, buzzer, beeps
+  - `docs/app.md`, `docs/app-ui.md`
+- [x] `codrone-sim run` flies the app (checked with the real library: takeoff to 74.7 cm, land, Ready)
+- [ ] Windows build passes CI
+- [ ] The team flies the simulator with the real controller on Linux (`docs/hw-check-5.md` part B)
+- [ ] Hardware check 5 on the real drone: a pilot confirms or corrects every mapping row (`docs/hw-check-5.md` part A)
+- [ ] Benchmark log from the school-laptop-class machine (bebian), Low preset at 1080p
+
+**Local results (2026-12-09):**
+- `cargo test --workspace`: 463 passed, 0 failed, 2 ignored
+- `cargo clippy --workspace --all-targets -D warnings` clean, also `controller-io --no-default-features`
+- Python unit and conformance suites: 450 passed
+- Headless screenshots (llvmpipe) of the menu, every camera, both views, quality presets, each panel and the controller-screen copy
 
 ## Session log
 

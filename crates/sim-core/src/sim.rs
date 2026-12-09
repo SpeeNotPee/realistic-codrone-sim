@@ -31,7 +31,7 @@ use crate::firmware::{Counts, Firmware, FlightState, MovementState, TelemetryFra
 use crate::frames;
 use crate::math::Vec3;
 use crate::motors::{MotorSet, motor_positions, rotor_wrench};
-use crate::profile::{Aero, Contact, Profile};
+use crate::profile::{Aero, BatteryParams, Contact, Profile};
 use crate::rng::Rng;
 use crate::world::{Wall, World};
 
@@ -133,6 +133,8 @@ pub struct Sim {
     /// the bottom range sensor's spot, body frame
     bottom: Vec3,
     battery: Battery,
+    battery_params: BatteryParams,
+    env: Environment,
     estimator: Estimator,
     estimate: Estimate,
     firmware: Firmware,
@@ -176,6 +178,8 @@ impl Sim {
             feet: foot_points(p),
             bottom: Vec3::new(0.0, 0.0, -p.airframe.cg_height),
             battery,
+            battery_params: p.battery.clone(),
+            env,
             estimator,
             estimate,
             firmware: Firmware::new(p),
@@ -299,6 +303,22 @@ impl Sim {
 
     pub fn walls(&self) -> &[Wall] {
         self.world.walls()
+    }
+
+    /// the environment this drone flies in now
+    pub fn environment(&self) -> Environment {
+        self.env
+    }
+
+    /// change the environment mid flight (realism toggle, air, battery
+    /// temperature). takes effect on the next tick; the drone, its charge
+    /// and the firmware state carry on. battery_start_charge is ignored here
+    /// (use set_battery_charge). not part of the replay log
+    pub fn set_environment(&mut self, env: Environment) {
+        self.env = env;
+        self.density = env.effective_air_density();
+        self.density_ratio = self.density / standard_air_density();
+        self.battery.set_environment(&self.battery_params, &env);
     }
 
     /// set the battery's charge (0..1), at rest. the reported % follows

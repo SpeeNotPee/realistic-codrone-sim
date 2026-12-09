@@ -1,0 +1,86 @@
+# data for the app's panels (crates/app/src/ui). format: { value, unit,
+# source, note }, the same as the drone profile.
+
+# ------------------------------------------------ controller panel: stick check
+# what a healthy controller reads, from the hands-on spike with the real
+# controller (docs/hardware-notes.md, 2026-12-08, check 4)
+
+[stick_check.centre]
+value = 0
+unit = "1"
+source = "measured"
+note = "all four axes rest at exactly 0 (docs/hardware-notes.md, 2026-12-08)"
+
+[stick_check.centre_tolerance]
+value = 0
+unit = "1"
+source = "measured"
+note = "no jitter at rest over 497 samples (docs/hardware-notes.md, 2026-12-08)"
+
+[stick_check.min]
+value = -100
+unit = "1"
+source = "measured"
+note = "full travel reads -100 on every axis (docs/hardware-notes.md, 2026-12-08)"
+
+[stick_check.max]
+value = 100
+unit = "1"
+source = "measured"
+note = "full travel reads +100 on every axis (docs/hardware-notes.md, 2026-12-08)"
+
+[stick_check.centre_samples]
+value = 25
+unit = "1"
+source = "assumed"
+note = "hands-off samples before the travel phase; about 1 s of the 25 Hz LINK stream"
+
+# ------------------------------------------------ controller panel: plot
+
+[stick_plot.window]
+value = 2.0
+unit = "s"
+source = "assumed"
+note = "how much stick history the live plot shows"
+
+# ------------------------------------------------ scripts panel
+
+[console.max_lines]
+value = 2000
+unit = "1"
+source = "assumed"
+note = "console lines kept; older ones scroll away"
+
+# ------------------------------------------------ controller screen copy
+
+[screen.dark]
+value = [28, 32, 30]
+unit = "rgb"
+source = "assumed"
+note = "colour of a dark lcd pixel in the copy; the real lcd's colours are not measured"
+
+[screen.light]
+value = [176, 194, 170]
+unit = "rgb"
+source = "assumed"
+note = "colour of a light lcd pixel in the copy"
+
+[screen.scale]
+value = 3
+unit = "1"
+source = "assumed"
+note = "screen pixels per lcd pixel at ui scale 1 (whole numbers keep the pixels crisp)"
+
+# ------------------------------------------------ interface
+
+[ui_scale.min]
+value = 0.75
+unit = "1"
+source = "assumed"
+note = "smallest ui scale offered in Settings > Interface"
+
+[ui_scale.max]
+value = 2.0
+unit = "1"
+source = "assumed"
+note = "largest ui scale offered in Settings > Interface"

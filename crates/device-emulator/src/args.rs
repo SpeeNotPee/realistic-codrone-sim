@@ -157,15 +157,44 @@ fn find_default_profile() -> Result<(Profile, String), String> {
     Ok((Profile::cde_default(), "bundled".into()))
 }
 
-/// %APPDATA%\CoDroneSim on Windows, ~/.local/share/codrone-sim elsewhere,
-/// plus running.json (the python hook looks in the same place)
-pub fn default_discovery_file() -> Option<PathBuf> {
-    let dir = if cfg!(windows) {
-        PathBuf::from(std::env::var_os("APPDATA")?).join("CoDroneSim")
+/// the user data folder: %APPDATA%\CoDroneSim on windows, $XDG_DATA_HOME/codrone-sim
+/// (default ~/.local/share/codrone-sim) elsewhere. python/codrone_sim/discovery.py
+/// resolves the same folder, keep the two in step
+pub fn data_dir() -> Option<PathBuf> {
+    let os = if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "macos"
     } else {
-        PathBuf::from(std::env::var_os("HOME")?).join(".local/share/codrone-sim")
+        "linux"
     };
-    Some(dir.join(DISCOVERY_FILE_NAME))
+    data_dir_from(|k| std::env::var_os(k), os)
+}
+
+fn data_dir_from(var: impl Fn(&str) -> Option<std::ffi::OsString>, os: &str) -> Option<PathBuf> {
+    match os {
+        "windows" => return Some(PathBuf::from(var("APPDATA")?).join("CoDroneSim")),
+        "macos" => {
+            return Some(
+                PathBuf::from(var("HOME")?).join("Library/Application Support/codrone-sim"),
+            );
+        }
+        _ => {}
+    }
+    let base = match var("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+        Some(x) => PathBuf::from(x),
+        None => PathBuf::from(var("HOME")?).join(".local/share"),
+    };
+    Some(base.join("codrone-sim"))
+}
+
+/// $CODRONE_SIM_DISCOVERY, else running.json in the user data folder (where the
+/// python hook looks)
+pub fn default_discovery_file() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("CODRONE_SIM_DISCOVERY").filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(p));
+    }
+    Some(data_dir()?.join(DISCOVERY_FILE_NAME))
 }
 
 /// parse the arguments after the program name
@@ -290,6 +319,44 @@ mod tests {
         assert_eq!(c.profile, Profile::cde_default());
         let missing = parse(&args("--profile /nonexistent/x.toml")).unwrap();
         assert!(Config::from_cli(&missing).is_err());
+    }
+
+    #[test]
+    fn the_data_dir_matches_the_python_hook() {
+        use std::ffi::OsString;
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| OsString::from(v))
+            }
+        };
+        let home = env(&[("HOME", "/h")]);
+        assert_eq!(
+            data_dir_from(home, "linux"),
+            Some(PathBuf::from("/h/.local/share/codrone-sim"))
+        );
+        let xdg = env(&[("HOME", "/h"), ("XDG_DATA_HOME", "/x")]);
+        assert_eq!(
+            data_dir_from(xdg, "linux"),
+            Some(PathBuf::from("/x/codrone-sim"))
+        );
+        let empty_xdg = env(&[("HOME", "/h"), ("XDG_DATA_HOME", "")]);
+        assert_eq!(
+            data_dir_from(empty_xdg, "linux"),
+            Some(PathBuf::from("/h/.local/share/codrone-sim"))
+        );
+        let win = env(&[("APPDATA", "C:/a")]);
+        assert_eq!(
+            data_dir_from(win, "windows"),
+            Some(PathBuf::from("C:/a/CoDroneSim"))
+        );
+        let mac = env(&[("HOME", "/h")]);
+        assert_eq!(
+            data_dir_from(mac, "macos"),
+            Some(PathBuf::from("/h/Library/Application Support/codrone-sim"))
+        );
     }
 
     #[test]

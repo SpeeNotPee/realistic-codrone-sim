@@ -1,0 +1,74 @@
+# how the drone is drawn. the outline (138.8 x 138.5 x 34.8 mm), the mass,
+# motor spacing, prop diameter, rotor height and centre of mass height all come
+# from the drone profile (profiles/cde-default.toml); this file only holds the
+# look, read by crates/app/src/drone_view.rs. every value is assumed (drawn from
+# photos of the drone, not measured) unless it says otherwise.
+
+[hub]
+# the central body (battery, board, shell), m: length x and width y. it
+# stands on the feet and reaches the published height (34.8 mm overall)
+size = [0.070, 0.046]
+source = "assumed"
+note = "central shell as seen on photos; only the outline is published"
+
+[guard]
+# prop guard ring: wall thickness and band height, m. the ring's outer edge is
+# placed on the published outline (profile airframe.size), centred on the prop
+# plane, so the model is exactly 138.8 x 138.5 mm across
+thickness = 0.0015
+height = 0.010
+source = "assumed"
+note = "thin moulded guard band as seen on photos"
+
+[feet]
+# four feet under the hub corners: radius and height, m. their bottom is the
+# drone's bottom (profile airframe.cg_height is measured from there)
+radius = 0.004
+height = 0.008
+source = "assumed"
+note = "short skids under the hub"
+
+[props]
+# blade chord as a share of the prop diameter, and the motor speed above which
+# the blades are drawn as a translucent disc (rad/s). at 60 fps a prop turning
+# faster than about 10 rev/s strobes, so a disc reads better than blades
+chord_share = 0.16
+blur_above = 60.0
+front_color = [0.85, 0.08, 0.08]
+rear_color = [0.12, 0.12, 0.12]
+source = "assumed"
+note = "red props at the front (SPEC graphics), dark props at the rear"
+
+[body_led]
+# the programmable led on top of the hub. `unset_color` is shown before any
+# light packet arrived (sim-core reports None): the real power-on colour is
+# not recorded in docs/hardware-notes.md yet, so a dim white is drawn
+size = 0.012
+unset_color = [0.6, 0.6, 0.6]
+glow = 6.0
+source = "assumed"
+note = "position and size as drawn; patterns (blink, dimming, rainbow) follow the mode with assumed timings, see docs/app.md"
+
+[nav_leds]
+# four navigation leds at the arm ends: front ones green, rear ones red
+size = 0.005
+front_color = [0.05, 0.9, 0.15]
+rear_color = [0.95, 0.05, 0.05]
+glow = 5.0
+source = "assumed"
+note = "SPEC: four green and red navigation LEDs. which end is green is not recorded; check on the drone (hardware check)"
+
+[shell]
+color = [0.92, 0.92, 0.90]
+frame_color = [0.18, 0.18, 0.20]
+source = "assumed"
+note = "white shell, dark frame and guards"
+
+[blob_shadow]
+# the always-on blob shadow: radius at the floor relative to the drone's half
+# span, darkness on the floor, and the height above which it has faded out, m
+radius_share = 1.15
+opacity = 0.55
+fade_height = 3.0
+source = "assumed"
+note = "a soft dark disc under the drone, a depth cue on every preset (SPEC graphics)"

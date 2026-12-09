@@ -1,0 +1,181 @@
+# synthesis parameters for the app's sounds (crates/app/src/sound.rs).
+# nothing here is measured on a real codrone edu yet: every value is assumed
+# and only shapes how the sim sounds. a recording of a real drone hovering,
+# climbing and landing would replace the propeller numbers.
+# format: { value, unit, source, note }, the same as the drone profile.
+
+[output.sample_rate]
+value = 44100
+unit = "Hz"
+source = "assumed"
+note = "the synth's own rate; the audio backend resamples to the device"
+
+# ------------------------------------------------------------ propellers
+# pitch: blade pass frequency = rotor rev/s * blades, plus harmonics.
+# the rotor speeds come from the snapshot (sim-core motor_speeds, rad/s)
+
+[propeller.blades]
+value = 2
+unit = "1"
+source = "assumed"
+note = "blades per prop; count them on a real prop"
+
+[propeller.harmonics]
+value = [1.0, 0.5, 0.3, 0.15]
+unit = "1"
+source = "assumed"
+note = "relative level of the 1st..4th blade pass harmonics"
+
+[propeller.shaft_tone]
+value = 0.08
+unit = "1"
+source = "assumed"
+note = "once per revolution component (a slightly unbalanced prop), relative to the 1st harmonic"
+
+[propeller.noise]
+value = 0.35
+unit = "1"
+source = "assumed"
+note = "broadband air noise, relative to the tonal part"
+
+[propeller.noise_cutoff]
+value = 2500.0
+unit = "Hz"
+source = "assumed"
+note = "one pole low pass on the noise, so it hisses rather than crackles"
+
+[propeller.reference_speed]
+value = 2600.0
+unit = "rad/s"
+source = "assumed"
+note = "about the hover rotor speed with profiles/cde-default.toml (weight / 4 = k_T w^2 gives 2590 rad/s); loudness is 1 here"
+
+[propeller.loudness_exponent]
+value = 2.0
+unit = "1"
+source = "assumed"
+note = "level grows with (speed / reference)^this. louder at climb, quiet at idle"
+
+[propeller.silent_below]
+value = 30.0
+unit = "rad/s"
+source = "assumed"
+note = "rotor speed below which a motor makes no sound (stopped or nearly)"
+
+[propeller.gain]
+value = 0.3
+unit = "1"
+source = "assumed"
+note = "overall level of the four props at the reference speed and distance"
+
+[propeller.smoothing]
+value = 0.015
+unit = "s"
+source = "assumed"
+note = "time constant for pitch and level changes; the motors' own lag is in the physics already, this only hides frame steps"
+
+# ------------------------------------------------------------ position
+
+[spatial.reference_distance]
+value = 1.0
+unit = "m"
+source = "assumed"
+note = "distance at which the level is as set; it falls as 1/distance beyond (free field), never rises closer"
+
+[spatial.pan_width]
+value = 0.8
+unit = "1"
+source = "assumed"
+note = "how far a sound at the side pans (1 = fully into one ear)"
+
+# ------------------------------------------------------------ buzzers
+
+[buzzer.gain]
+value = 0.25
+unit = "1"
+source = "assumed"
+note = "level of the drone and controller buzzer tones (square waves)"
+
+[buzzer.a4]
+value = 440.0
+unit = "Hz"
+source = "assumed"
+note = "tuning for Scale mode notes: equal temperament from A4, note 0 = C1 (docs/protocol.md BuzzerScale)"
+
+[vibration.frequency]
+value = 170.0
+unit = "Hz"
+source = "assumed"
+note = "the controller's vibration motor is heard as a low buzz; there is no rumble device to drive"
+
+[vibration.gain]
+value = 0.12
+unit = "1"
+source = "assumed"
+note = "kept quiet, it stands in for a feel rather than a sound"
+
+# ------------------------------------------------------------ low battery
+# the real drone and controller's low battery behaviour is not measured
+# (hardware check 10). this is a placeholder warning, controller side
+
+[low_battery.threshold]
+value = 20.0
+unit = "%"
+source = "assumed"
+note = "beep while the reported battery is below this. hardware check 10"
+
+[low_battery.frequency]
+value = 2000.0
+unit = "Hz"
+source = "assumed"
+note = "beep pitch"
+
+[low_battery.beep]
+value = 0.12
+unit = "s"
+source = "assumed"
+note = "length of one beep and of the gap after it"
+
+[low_battery.count]
+value = 2
+unit = "1"
+source = "assumed"
+note = "beeps per warning"
+
+[low_battery.repeat]
+value = 10.0
+unit = "s"
+source = "assumed"
+note = "time between warnings"
+
+# ------------------------------------------------------------ impacts
+
+[impact.min_speed]
+value = 0.6
+unit = "m/s"
+source = "assumed"
+note = "touchdowns slower than this are silent (a normal landing)"
+
+[impact.full_speed]
+value = 4.4
+unit = "m/s"
+source = "assumed"
+note = "full level: an emergency stop from 1 m hits at about 4.4 m/s (SPEC physics sanity)"
+
+[impact.gain]
+value = 0.6
+unit = "1"
+source = "assumed"
+note = "level of a full speed impact"
+
+[impact.decay]
+value = 0.06
+unit = "s"
+source = "assumed"
+note = "time constant of the knock"
+
+[impact.thump_frequency]
+value = 110.0
+unit = "Hz"
+source = "assumed"
+note = "the low part of the knock; a noise burst gives the rest"

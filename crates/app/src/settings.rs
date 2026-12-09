@@ -13,14 +13,19 @@ pub struct Settings {
     pub camera: crate::camera::CameraSettings,
     pub audio: crate::sound::AudioSettings,
     pub ui: crate::ui::UiSettings,
+    /// quality preset, resolution scale, vsync, frame cap
+    pub video: crate::perf::VideoSettings,
+    /// remappable keyboard bindings (sim actions and keyboard flight)
+    pub keys: crate::pilot_input::KeyBindings,
+    /// which device flies the drone
+    pub input: crate::pilot_input::InputSettings,
+    /// realism and seed of the emulator the app starts
+    pub sim: crate::sim_link::SimSettings,
 }
 
+/// the same folder the emulator writes its discovery file to
 pub fn data_dir() -> Option<PathBuf> {
-    if cfg!(windows) {
-        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("CoDroneSim"))
-    } else {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/codrone-sim"))
-    }
+    device_emulator::args::data_dir()
 }
 
 impl Settings {
@@ -34,12 +39,27 @@ impl Settings {
             return Settings::default();
         };
         match std::fs::read_to_string(&path) {
-            Ok(text) => toml::from_str(&text).unwrap_or_else(|e| {
+            Ok(text) => Settings::from_toml(&text).unwrap_or_else(|e| {
                 eprintln!("[app] ignoring {}: {e}", path.display());
                 Settings::default()
             }),
             Err(_) => Settings::default(),
         }
+    }
+
+    /// parse a settings file. key bindings that collide or don't parse fall
+    /// back to the defaults (reported), so a bad edit can't lock anyone out
+    pub fn from_toml(text: &str) -> Result<Settings, toml::de::Error> {
+        let mut s: Settings = toml::from_str(text)?;
+        if let Err(e) = s.keys.validate() {
+            eprintln!("[app] key bindings: {e}; using the defaults");
+            s.keys = crate::pilot_input::KeyBindings::default();
+        }
+        Ok(s)
+    }
+
+    pub fn to_toml(&self) -> Result<String, toml::ser::Error> {
+        toml::to_string_pretty(self)
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -49,7 +69,7 @@ impl Settings {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
+        let text = self.to_toml().map_err(std::io::Error::other)?;
         std::fs::write(path, text)
     }
 }
@@ -57,12 +77,51 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::perf::Quality;
+    use crate::pilot_input::{Action, KeyBindings, PilotDevicePref};
 
     #[test]
     fn settings_survive_a_toml_round_trip_and_empty_files_load() {
         let s = Settings::default();
-        let text = toml::to_string_pretty(&s).unwrap();
-        assert_eq!(toml::from_str::<Settings>(&text).unwrap(), s);
-        assert_eq!(toml::from_str::<Settings>("").unwrap(), s);
+        let text = s.to_toml().unwrap();
+        assert_eq!(Settings::from_toml(&text).unwrap(), s);
+        assert_eq!(Settings::from_toml("").unwrap(), s);
+    }
+
+    #[test]
+    fn changed_sections_round_trip() {
+        let mut s = Settings::default();
+        s.video.quality = Quality::High;
+        s.video.fps_cap = Some(144);
+        s.video.resolution_scale = 0.75;
+        s.input.pilot_device = PilotDevicePref::Keyboard;
+        s.keys.set(Action::Reset, "KeyN");
+        s.camera.fov_deg = 72.0;
+        s.sim.seed = 9;
+        let text = s.to_toml().unwrap();
+        let back = Settings::from_toml(&text).unwrap();
+        assert_eq!(back, s);
+        assert_eq!(back.keys.key_name(Action::Reset), Some("KeyN"));
+    }
+
+    #[test]
+    fn a_partial_file_keeps_the_other_defaults() {
+        let s = Settings::from_toml("[video]\nquality = \"low\"\n").unwrap();
+        assert_eq!(s.video.quality, Quality::Low);
+        assert_eq!(s.keys, KeyBindings::default());
+        assert_eq!(s.camera, crate::camera::CameraSettings::default());
+    }
+
+    #[test]
+    fn colliding_bindings_fall_back_to_the_defaults() {
+        let mut keys = KeyBindings::default();
+        keys.set(Action::Reset, "Space");
+        let mut s = Settings {
+            keys,
+            ..Settings::default()
+        };
+        let text = s.to_toml().unwrap();
+        s.keys = KeyBindings::default();
+        assert_eq!(Settings::from_toml(&text).unwrap(), s);
     }
 }

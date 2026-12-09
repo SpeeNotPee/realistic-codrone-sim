@@ -16,6 +16,7 @@ Contents:
 - [Radio link model](#radio-link-model)
 - [How each packet is handled](#how-each-packet-is-handled)
 - [The virtual controller](#the-virtual-controller)
+- [Pilot path and the app's runtime API (M3)](#pilot-path-and-the-apps-runtime-api-m3)
 - [Firmware behaviour added to sim-core in M2](#firmware-behaviour-added-to-sim-core-in-m2)
 - [Control port](#control-port)
 - [Assumptions](#assumptions)
@@ -53,7 +54,9 @@ codrone-sim-headless [--drones N] [--port-base P] [--control-port P]
 
 **Discovery file.** The same JSON goes to the discovery file, written atomically (write, then rename):
 
-- Linux and macOS: `~/.local/share/codrone-sim/running.json`
+- Linux: `$XDG_DATA_HOME/codrone-sim/running.json`, by default `~/.local/share/codrone-sim/running.json`
+- macOS: `~/Library/Application Support/codrone-sim/running.json`
+- `$CODRONE_SIM_DISCOVERY` overrides the path on every platform, as in the Python hook
 - Windows: `%APPDATA%\CoDroneSim\running.json`
 
 On exit the file is removed, but only if it still holds this process's pid, so a second instance's file survives. Logs go to stderr only.
@@ -244,6 +247,26 @@ A Joystick request addressed to the drone (which is what `get_joystick_data()` s
 
 **Sounds.** Buzzer (drone or controller) and Vibrator packets are recorded with their time, device, mode name and values (the last 64).
 
+## Pilot path and the app's runtime API (M3)
+
+**Pilot path.** `Emulator::pilot_sender(drone)` returns a `PilotSender`. Its `send(PilotInput)` runs the emulated controller firmware (`pilot.rs`) on the calling thread. The firmware's packets (Control, flight events, ControlSpeed, Trim, LightModeColor, Stop) then go through the same `RadioLink` as a script's packets: the gap rule applies between pilot and script packets, and commands reach the firmware after the command delay. Control packets go out on the drone's scheduler every `pilot.control_interval`. The mapping table, its sources, and the rules for a script and a pilot together are in `docs/controller.md`; the assumed rows are in `docs/hw-check-5.md`.
+
+- The virtual controller's sticks follow the pilot, so Joystick replies and LINK pushes carry the pilot's real sticks.
+- In LINK mode, the pilot's button presses are pushed to the script as Button events (Down, Press repeats, Up), and nothing is flown for the pilot.
+- `pilot_status(drone)` returns the speed level, trim, the gesture in progress, the last action, the input source and rate, `lost_signal` and the latency from `PilotInput.at` to the radio.
+
+**Runtime API for the desktop app.** All of these are cheap and non-blocking:
+
+- `snapshot`, `reset` (it also clears the controller firmware's gestures), `set_battery`.
+- `set_environment` / `environment`: all drones, from the next tick. The flight, the charge and the slow sag carry on (`Sim::set_environment`), and the link's realism follows.
+- `set_time_scale` / `time_scale`: 1.0 is the wall clock, 0.5 and 0.25 are slow motion, 0 pauses (clamped to 0.01..4). The physics thread still steps 1 ms ticks, re-bases its wall-clock lock on every change so nothing is caught up afterwards, and handles messages while paused. Scripts and the radio link keep wall time, so slow motion is a pilot tool.
+- `controller_screen`: 128×64 pixels plus a revision counter and `drawn_by_script`.
+- `drain_sounds`: the buzzer and vibrator events since the last call.
+- `script_connected`.
+- `link_stats`: packets, gap drops, answered and lost replies, pilot packets, recent round trip, command delay.
+- `physics_step_time`: a smoothed mean of one tick's cost.
+- `discovery()`: writes the discovery file the way the headless binary does, and removes it when the returned value is dropped.
+
 ## Firmware behaviour added to sim-core in M2
 
 The details are in `crates/sim-core/src/firmware`. Parameters are in the profile's `[firmware]` section.
@@ -325,7 +348,10 @@ Each item is listed with where it lives. "Measured" items are excluded here; the
 | Movement state is Hovering while flown on sticks and during a flip | sim-core firmware |
 | Colour sensors read zero and Unknown in the air; one fixed HSVL per surface (until M4) | `profiles/surface-colors.toml` |
 | RawFlow is the body-frame velocity in m/s | `replies.rs` |
-| Buttons are pushed in either controller mode | `server.rs` |
+| Buttons from the control port are pushed in either controller mode (the pilot path pushes them only in LINK, as measured) | `server.rs` |
+| The emulated controller firmware: Control every 20 ms while off centre, 3 neutral packets, events sent 3 times, hold times, quick-takeoff window, trim step, yaw sign, LED colours | profile `[pilot]`, `docs/controller.md` |
+| In LINK the emulated controller flies nothing for the pilot | `pilot.rs` (manual p.22–23) |
+| A lost pilot device centres the sticks | `pilot.rs` (hardware check 10) |
 | Drone commands push no Ack | `device.rs` |
 | Joystick requests addressed to the drone are answered by the drone | `device.rs` |
 | Display: Outline = Black, dashed = 4 on / 2 off, strings as boxes | `screen.rs` |

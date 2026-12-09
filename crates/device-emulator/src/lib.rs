@@ -10,7 +10,8 @@
 //! - `link`: the measured radio link (latency, close packet drops, loss)
 //! - `device`: what the controller and drone do with each packet
 //! - `replies` / `colors` / `inputs` / `screen`: the pieces of that
-//! - `physics`: the 1 kHz thread that owns the sims
+//! - `physics`: the 1 kHz thread that owns the sims (time scale, pause)
+//! - `pilot`: the emulated controller firmware for a pilot's sticks and buttons
 //! - `server`, `control`, `discovery`, `args`, `emulator`: the runtime
 //!
 //! docs/emulator.md describes the behaviour and every assumption.
@@ -24,9 +25,14 @@ pub mod emulator;
 pub mod inputs;
 pub mod link;
 pub mod physics;
+pub mod pilot;
 pub mod replies;
 pub mod screen;
 pub mod server;
 
 pub use args::{Config, Edition};
-pub use emulator::Emulator;
+pub use device::SoundEvent;
+pub use emulator::{Emulator, LinkStats, PilotSender, ScreenView};
+pub use pilot::PilotStatus;
+// so the app can build PilotInputs without naming controller-io's features
+pub use controller_io::{InputSource, PilotInput, RawSticks};

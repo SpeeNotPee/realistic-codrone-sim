@@ -608,6 +608,77 @@ unit = "stick"
 source = "measured"
 note = "an axis from +-51 counts as an edge. in between the controller reports no direction (0) and event None (or Out on the first sample)"
 
+# ---------------------------------------------------------------- pilot (the controller's own firmware, device emulator)
+# what the controller sends the drone for the pilot's sticks and buttons in the remote
+# control state. CoDrone EDU user manual v3.0 (docs.robolink.com/files/co-drone-edu-manual-v-3-0.pdf),
+# printed page numbers. everything not in the manual is assumed and listed in docs/hw-check-5.md
+
+[pilot.control_interval]
+value = 0.02
+unit = "s"
+source = "assumed"
+note = "Control packets to the drone every 20 ms (50 Hz) while a stick is off centre. the controller's radio rate is unknown; its LINK joystick push runs at 25 Hz (measured)"
+
+[pilot.neutral_repeats]
+value = 3
+unit = "count"
+source = "assumed"
+note = "centred Control packets sent after the sticks come back to centre, then the controller goes quiet so it doesn't override a script (scripts work with the controller in the remote control state)"
+
+[pilot.event_repeats]
+value = 3
+unit = "count"
+source = "assumed"
+note = "copies of each event packet (takeoff, land, stop, flip, speed, trim, led), one at once and the rest on the next control ticks, so one lost to the close packet rule doesn't lose the action. all of them are absolute, so a repeat changes nothing"
+
+[pilot.l1_hold_time]
+value = 3.0
+unit = "s"
+source = "published"
+note = "press and hold L1 for 3 seconds to take off (hover at about 1 m) or, in flight, to land (manual p.15). fires when the hold reaches this, not on release (assumed)"
+
+[pilot.hold_time]
+value = 1.0
+unit = "s"
+source = "assumed"
+note = "how long R1 (prepare flip), H (return home) and S (settings) are held for their 'press and hold' action (manual p.10-11 gives no time). a shorter press is the 'press' action (R1 led colour, H backlight, S previous screen, L1 speed)"
+
+[pilot.pair_hold_time]
+value = 3.0
+unit = "s"
+source = "published"
+note = "press and hold P for 3 seconds to pair (manual p.14). pairing itself is not emulated"
+
+[pilot.quick_takeoff_window]
+value = 2.0
+unit = "s"
+source = "assumed"
+note = "quick takeoff (manual p.16): both sticks down and toward the middle, then left stick up. the left stick has to go up within this time after the pose"
+
+[pilot.trim_step]
+value = 1
+unit = "trim"
+source = "assumed"
+note = "trim change per d-pad press (manual p.17: press opposite the drift). the real step is hardware check 5"
+
+[pilot.yaw_sign]
+value = -1
+unit = "sign"
+source = "assumed"
+note = "Control yaw = this * left stick x. the stick reads + to the right, the library docs say + yaw turns left and Mode 2 turns right on stick right (manual p.16), so the controller must flip it. NEVER checked on hardware"
+
+[pilot.led_mode]
+value = 34
+unit = "LightModeDrone"
+source = "assumed"
+note = "0x22 BodyHold: R1 sets a steady body colour (manual p.10-11, p.15: R1 changes the led colour on drone and controller together)"
+
+[pilot.led_colors]
+value = [255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 255, 255, 255, 255]
+unit = "rgb"
+source = "assumed"
+note = "the colours R1 cycles through: red, yellow, green, cyan, blue, magenta, white. the real list and order are unknown"
+
 # ---------------------------------------------------------------- sensors
 
 [sensors.range_max]

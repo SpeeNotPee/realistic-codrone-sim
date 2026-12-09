@@ -3,6 +3,13 @@
 //! up when it's late, never waits on io: commands come in through a std
 //! channel and the latest snapshot goes out through a mutex, copied once per
 //! tick. firmware notices are logged to stderr once per kind and counted.
+//!
+//! time scale (pause and slow motion, spec "Time"): at scale s the thread
+//! runs 1000 s ticks per wall second, still one 1 ms tick at a time, so the
+//! physics stays identical. 0 = paused: no ticks, but messages (reset,
+//! battery, environment) are still handled and published. changing the
+//! scale re-bases the wall clock lock, so nothing is caught up afterwards.
+//! scripts and the radio link keep wall time; slow motion is for pilots.
 
 use sim_core::clock::DT;
 use sim_core::{Command, Environment, Notice, Profile, Sim, Snapshot, Wall};
@@ -16,6 +23,12 @@ use std::time::{Duration, Instant};
 /// instead of replayed (the machine stalled, e.g. a suspended laptop)
 const MAX_LAG: Duration = Duration::from_millis(250);
 const PERCENT: f64 = 100.0;
+/// while paused the thread looks for messages and a new scale this often
+const PAUSE_POLL: Duration = Duration::from_millis(2);
+/// step cost average: each new tick moves the mean this share of the way
+const STEP_COST_SMOOTHING: f64 = 1.0 / 64.0;
+/// slowest and fastest time scale accepted (0 = paused is separate)
+pub const TIME_SCALE_RANGE: (f64, f64) = (0.01, 4.0);
 
 /// something for the physics thread to do. `drone` is an index (id - 1)
 #[derive(Debug)]
@@ -41,6 +54,8 @@ pub enum PhysicsMsg {
     ClearWalls {
         drone: Option<usize>,
     },
+    /// a new environment for every drone (and for drones reset later)
+    SetEnvironment(Environment),
 }
 
 /// what the other threads can read
@@ -52,6 +67,48 @@ pub struct PhysicsShared {
     pub lag_resets: AtomicU64,
     /// firmware notices per kind, all drones
     pub notices: Mutex<BTreeMap<String, u64>>,
+    /// f64 bits of the time scale, 1.0 = wall clock, 0 = paused
+    time_scale: AtomicU64,
+    /// smoothed cost of one tick (all drones), ns. 0 = no tick yet
+    step_nanos: AtomicU64,
+    /// the environment the drones fly in now
+    pub environment: Mutex<Environment>,
+}
+
+impl PhysicsShared {
+    pub fn time_scale(&self) -> f64 {
+        f64::from_bits(self.time_scale.load(Ordering::Relaxed))
+    }
+
+    /// 0 (or anything <= 0, or not a number) pauses; otherwise clamped to TIME_SCALE_RANGE
+    pub fn set_time_scale(&self, scale: f64) {
+        let s = if scale.is_finite() && scale > 0.0 {
+            scale.clamp(TIME_SCALE_RANGE.0, TIME_SCALE_RANGE.1)
+        } else {
+            0.0
+        };
+        self.time_scale.store(s.to_bits(), Ordering::Relaxed);
+    }
+
+    /// recent mean cost of one physics tick, None before the first one
+    pub fn step_time(&self) -> Option<Duration> {
+        match self.step_nanos.load(Ordering::Relaxed) {
+            0 => None,
+            n => Some(Duration::from_nanos(n)),
+        }
+    }
+
+    fn record_step(&self, cost: Duration) {
+        let old = self.step_nanos.load(Ordering::Relaxed) as f64;
+        let x = cost.as_nanos() as f64;
+        let new = if old == 0.0 {
+            x
+        } else {
+            old + (x - old) * STEP_COST_SMOOTHING
+        };
+        self.step_nanos
+            .store((new.round() as u64).max(1), Ordering::Relaxed);
+    }
 }
 
 /// one drone's sim plus what's needed to rebuild it
@@ -92,6 +149,9 @@ impl Physics {
             ticks: AtomicU64::new(0),
             lag_resets: AtomicU64::new(0),
             notices: Mutex::new(BTreeMap::new()),
+            time_scale: AtomicU64::new(1.0f64.to_bits()),
+            step_nanos: AtomicU64::new(0),
+            environment: Mutex::new(self.env),
         }
     }
 
@@ -124,6 +184,37 @@ impl Physics {
                     }
                 }
             }
+            PhysicsMsg::SetEnvironment(env) => {
+                self.env = env;
+                for d in &mut self.drones {
+                    d.sim.set_environment(env);
+                }
+            }
+        }
+    }
+
+    /// copy every drone's snapshot out without stepping (after messages
+    /// handled while paused)
+    fn publish(&self, shared: &PhysicsShared) {
+        for (i, d) in self.drones.iter().enumerate() {
+            if let Ok(mut s) = shared.snapshots[i].lock() {
+                *s = d.sim.snapshot();
+            }
+        }
+    }
+
+    /// handle every queued message. false = the senders are gone
+    fn drain(&mut self, rx: &Receiver<PhysicsMsg>) -> Option<usize> {
+        let mut n = 0;
+        loop {
+            match rx.try_recv() {
+                Ok(msg) => {
+                    self.handle(msg);
+                    n += 1;
+                }
+                Err(TryRecvError::Empty) => return Some(n),
+                Err(TryRecvError::Disconnected) => return None,
+            }
         }
     }
 
@@ -153,13 +244,29 @@ impl Physics {
         shared.ticks.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// step until `stop` is set, locked to the wall clock
+    /// step until `stop` is set, locked to the wall clock (times the scale)
     pub fn run(mut self, shared: &PhysicsShared, rx: &Receiver<PhysicsMsg>, stop: &AtomicBool) {
-        let tick = Duration::from_secs_f64(DT);
         let mut base = Instant::now();
         let mut done: u32 = 0;
+        let mut scale = shared.time_scale();
         while !stop.load(Ordering::Relaxed) {
-            let due = base + tick * done;
+            let s = shared.time_scale();
+            if s != scale {
+                // re-base: the new rate starts now, nothing is caught up
+                scale = s;
+                base = Instant::now();
+                done = 0;
+            }
+            if scale <= 0.0 {
+                match self.drain(rx) {
+                    None => return,
+                    Some(0) => {}
+                    Some(_) => self.publish(shared),
+                }
+                std::thread::sleep(PAUSE_POLL);
+                continue;
+            }
+            let due = base + Duration::from_secs_f64(DT * f64::from(done) / scale);
             let now = Instant::now();
             if now < due {
                 // sleep, not recv_timeout: timed channel waits round up to the ~15.6 ms
@@ -168,14 +275,12 @@ impl Physics {
                 std::thread::sleep(due - now);
                 continue;
             }
-            loop {
-                match rx.try_recv() {
-                    Ok(msg) => self.handle(msg),
-                    Err(TryRecvError::Empty) => break,
-                    Err(TryRecvError::Disconnected) => return,
-                }
+            if self.drain(rx).is_none() {
+                return;
             }
+            let started = Instant::now();
             self.step(shared);
+            shared.record_step(started.elapsed());
             done += 1;
             if now - due > MAX_LAG {
                 shared.lag_resets.fetch_add(1, Ordering::Relaxed);
@@ -187,7 +292,7 @@ impl Physics {
                 done = 0;
             }
             if done == u32::MAX {
-                base += tick * done;
+                base += Duration::from_secs_f64(DT * f64::from(done) / scale);
                 done = 0;
             }
         }
@@ -293,6 +398,85 @@ mod tests {
             "{}",
             a.battery.percent
         );
+    }
+
+    #[test]
+    fn half_speed_runs_half_the_ticks_and_pause_stops_them() {
+        let (shared, tx, stop, h) = start();
+        shared.set_time_scale(0.5);
+        std::thread::sleep(Duration::from_millis(20));
+        let t0 = Instant::now();
+        let k0 = shared.ticks.load(Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(400));
+        let k1 = shared.ticks.load(Ordering::Relaxed);
+        let wall = t0.elapsed().as_secs_f64();
+        let rate = (k1 - k0) as f64 / wall;
+        assert!((rate - 500.0).abs() < 40.0, "{rate} ticks/s at 0.5x");
+
+        shared.set_time_scale(0.0);
+        assert_eq!(shared.time_scale(), 0.0);
+        std::thread::sleep(Duration::from_millis(20));
+        let p0 = shared.ticks.load(Ordering::Relaxed);
+        tx.send(PhysicsMsg::SetBattery {
+            drone: 0,
+            percent: 40.0,
+        })
+        .unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        let p1 = shared.ticks.load(Ordering::Relaxed);
+        assert_eq!(p0, p1, "no ticks while paused");
+        let pct = shared.snapshots[0].lock().unwrap().battery.percent;
+        assert!(
+            (pct - 40.0).abs() < 1.0,
+            "messages still apply while paused: {pct}"
+        );
+
+        // back to 1x: no burst to catch up the paused time
+        shared.set_time_scale(1.0);
+        std::thread::sleep(Duration::from_millis(200));
+        let p2 = shared.ticks.load(Ordering::Relaxed);
+        assert!(p2 - p1 < 260, "{} ticks in 200 ms after unpausing", p2 - p1);
+        assert!(
+            shared
+                .step_time()
+                .is_some_and(|d| d < Duration::from_millis(5))
+        );
+        stop.store(true, Ordering::Relaxed);
+        h.join().unwrap();
+    }
+
+    #[test]
+    fn time_scale_is_clamped_and_bad_values_pause() {
+        let p = Physics::new(&Profile::cde_default(), Environment::ideal(), &[1]);
+        let s = p.shared();
+        assert_eq!(s.time_scale(), 1.0);
+        assert_eq!(s.step_time(), None);
+        s.set_time_scale(0.25);
+        assert_eq!(s.time_scale(), 0.25);
+        s.set_time_scale(100.0);
+        assert_eq!(s.time_scale(), TIME_SCALE_RANGE.1);
+        s.set_time_scale(f64::NAN);
+        assert_eq!(s.time_scale(), 0.0);
+        s.set_time_scale(-1.0);
+        assert_eq!(s.time_scale(), 0.0);
+    }
+
+    #[test]
+    fn a_new_environment_reaches_every_drone_and_later_resets() {
+        let (shared, tx, stop, h) = start();
+        let thin = Environment::isa(2500.0);
+        tx.send(PhysicsMsg::SetEnvironment(thin)).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+        let a = shared.snapshots[0].lock().unwrap().air_density;
+        let b = shared.snapshots[1].lock().unwrap().air_density;
+        tx.send(PhysicsMsg::Reset { drone: 1 }).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+        let after_reset = shared.snapshots[1].lock().unwrap().air_density;
+        stop.store(true, Ordering::Relaxed);
+        h.join().unwrap();
+        for d in [a, b, after_reset] {
+            assert!((d - thin.air_density()).abs() < 1e-9, "{d}");
+        }
     }
 
     #[test]

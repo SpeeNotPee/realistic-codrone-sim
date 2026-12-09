@@ -1,0 +1,16 @@
+# physics preset. every value is assumed: these describe practice
+# conditions, not measured venues or any official setting. a factor that is
+# missing is switched off (standard air for it). format: docs/app-ui.md
+name = "Ideal"
+description = "Ideal physics: standard air (15 C, 101.325 kPa, dry), no noise, drift or battery sag. Controls and limits stay as on the real drone."
+
+[realism]
+value = "ideal"
+source = "assumed"
+note = "the spec's Ideal mode (SPEC, Realism modes); sim-core ignores the air factors in this mode"
+
+[battery_start]
+value = 100.0
+unit = "%"
+source = "assumed"
+note = "a freshly charged battery"

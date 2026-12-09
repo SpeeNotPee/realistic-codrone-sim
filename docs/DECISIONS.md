@@ -96,6 +96,26 @@ The library's receive thread dies on enum values it doesn't know, a reply with a
 - **Old Windows Pythons:** before Python 3.11, `time.sleep(0.001)` on Windows takes about 15 ms, so library calls built from short sleeps (`controller_draw_image`, `circle_turn`) are genuinely slower there, with real hardware too. The tests measure the sleep cost in the script and allow for it, plus 2 ms for sleeps that end early.
 - **CI runs the conformance suite** on Ubuntu and Windows, Python 3.9 to 3.13, `codrone-edu` 2.10 and 2.11, with `CODRONE_SIM_REQUIRE=1` so a missing binary fails instead of skipping. `pytest-xdist` is in the `test` extras.
 
+## 2026-12-09: M3 app and controller decisions
+
+- **App structure:** one Bevy plugin per module in `crates/app` (scene, drone view, cameras, HUD, perf, pilot input, UI panels, sound). The app runs the device emulator in-process, so `codrone-sim run` flies the app through the same discovery file as the headless binary.
+- **Rendering reads the latest 1 kHz snapshot directly** instead of the spec's triple buffer with interpolation. A snapshot is at most about 1 ms old, and interpolating would only add latency.
+- **bevy_gilrs is off;** controller-io owns gilrs on its own thread, so gamepad samples are timestamped at the device rate instead of once per frame.
+- **Pilot input reaches the physics on the device thread.** The controller-io hub calls a sink on its serial or gilrs thread, and the sink goes straight into the emulated controller firmware (`PilotSender::send`), with no frame in between (spec: controller packet to physics at most 2 ms).
+- **The pilot path is the emulated controller firmware inside device-emulator.** It turns raw sticks and buttons into what the real controller sends, and its packets share the drone's radio link with script packets (the gap rule and delay apply between them). It stays quiet while the sticks are centred, so a script runs undisturbed. A pilot touching the sticks competes with the script, and the drone obeys the latest packet. In LINK mode the pilot flies nothing (manual p.22-23).
+- **Where the user manual v3.0 and the spec's mapping table disagree, the manual wins:** flip = R1 hold, then the right stick; return home = H hold; R1 press = LED colour; S = previous screen / settings; P = next screen / pair. The spec table had "R1: next screen" and "P: previous screen". L1 press and hold, the e-stop combo, quick takeoff and d-pad trim match the table. Every hold time and step size not printed in the manual is `assumed` in `profiles/cde-default.toml` and listed in `docs/hw-check-5.md`.
+- **Controller safety:** one allowlisted encoder (`controller_io::safe::encode`) plus a second check on every frame, and `SafeWriter` is the only writer to the port. Only mode switches, data requests, display, buzzer, vibration and LED packets can leave; tests prove Control, flight events, position, motor and trim packets can't. The only packet sent to the drone address is an Information request, used to detect a powered-on drone, which raises a danger banner.
+- **The control port's `button` command still pushes in either controller mode** (an M2 choice for tests), while the pilot's real buttons reach scripts only in LINK, as measured on 2026-12-08.
+- **Pilot device choice:** Auto picks the controller, then a gamepad, then the keyboard. While airborne the choice sticks, so an unplug is a lost signal with a banner, not a silent switch to the keyboard. Lost signal centres the sticks and hovers (assumed until hardware check 10).
+- **Gamepad deadzone of 8 % is a labelled simulator addition** for stick drift; the real controller reports no deadzone.
+- **Time scale slows only the physics;** scripts and the radio link keep wall time. Pause and slow motion are pilot tools.
+- **Free-flight scene:** the 20 ft x 20 ft field perimeter and the pilot station come from the official documents (cited in `assets/scenes/free-flight.toml`); netting, gym and lights are assumed. The sim origin is the drone's start point, with +x pointing into the field away from the pilot.
+- **Physics presets are data files whose values are all `assumed`.** A factor missing from a preset is off (standard air). Effect sizes are each factor's own effect against standard air, computed only with sim-core's density and battery functions.
+- **Audio is a custom lock-free synth** (one bevy_audio `Decodable`, parameters through atomics) with its own 1/r attenuation and equal-power panning, instead of Bevy's spatial audio. The low-battery beep (below 20 %, two beeps every 10 s) is assumed until hardware check 10.
+- **Quality presets:** Low = blob shadow only, no MSAA; Medium = 2048 shadow map, 4x MSAA; High = 4096, 4x. The blob shadow is on in every preset (spec: depth cues).
+- **User data folder:** `$XDG_DATA_HOME/codrone-sim` (default `~/.local/share/codrone-sim`) on Linux, `%APPDATA%\CoDroneSim` on Windows, `~/Library/Application Support/codrone-sim` on macOS, with `$CODRONE_SIM_DISCOVERY` overriding the discovery file. Rust and the Python hook now resolve it the same way (before this, Rust ignored `XDG_DATA_HOME`).
+- **CI:** the Bevy app has its own job (clippy, tests, release build, artifact) so the conformance matrix doesn't wait on a Bevy build.
+
 ## System packages for later milestones (Linux)
 
 From M3 on, the machine that builds the app needs (Debian/Ubuntu names):
@@ -104,3 +124,5 @@ From M3 on, the machine that builds the app needs (Debian/Ubuntu names):
 sudo apt install pkg-config libudev-dev libasound2-dev libwayland-dev libxkbcommon-dev \
     libvulkan-dev mesa-vulkan-drivers vulkan-tools python3-venv
 ```
+
+Installed on funnymachine on 2026-12-09 (plus `xvfb` for headless screenshots). Running the app under Xvfb also needs `libxkbcommon-x11-0` (and `libxcb-xkb1`), which a desktop install already has.

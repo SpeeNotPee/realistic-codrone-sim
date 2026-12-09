@@ -1,35 +1,187 @@
-//! headless automation: `--screenshot PATH [--frames N]` saves the window after N
-//! frames and exits (used to check the views under xvfb). owner: core (B1)
+//! headless automation and start options: `--screenshot PATH [--frames N]`
+//! saves the window after N frames and exits (used to check the views under
+//! xvfb), `--fly` / `--camera` / `--view` skip the menu, `--fly-demo` takes off
+//! on the pilot path and hovers. owner: core (B1)
 
 use crate::args::AppArgs;
+use crate::pilot_input::{PilotDevicePref, ScriptedPilot};
+use crate::settings::Settings;
+use crate::shared::{AppState, FlightView};
+use crate::sim_link::{RawSticks, SimLink, buttons};
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+use sim_core::FlightState;
+use std::time::Instant;
 
 pub struct AutomationPlugin;
 
 impl Plugin for AutomationPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, take_screenshot);
+        let args = app.world().resource::<AppArgs>().clone();
+        if args.fly_demo || args.benchmark.is_some() {
+            // the scripted pilot sends on the keyboard path. for this run only
+            app.world_mut()
+                .resource_mut::<Settings>()
+                .input
+                .pilot_device = PilotDevicePref::Keyboard;
+        }
+        if let Some(v) = args.view {
+            app.insert_resource(v);
+        }
+        if args.perf_overlay {
+            app.world_mut()
+                .resource_mut::<crate::shared::OpenPanels>()
+                .perf = true;
+        }
+        app.insert_resource(Demo::default())
+            .add_systems(Startup, start_state)
+            .add_systems(Update, (fly_demo, take_screenshot).chain())
+            .add_systems(Last, report_startup);
     }
 }
+
+/// when main() started
+#[derive(Resource)]
+pub struct Launched(pub Instant);
+
+/// launch to the first finished frame of the main menu, logged once (spec: at
+/// most 3 s). frame 1 is the first frame whose ui was drawn and submitted
+fn report_startup(launched: Res<Launched>, state: Res<State<AppState>>, mut frames: Local<u32>) {
+    *frames += 1;
+    if *frames == 2 {
+        info!(
+            "[app] first frame ({:?}) {:.2} s after launch",
+            state.get(),
+            launched.0.elapsed().as_secs_f64()
+        );
+    }
+}
+
+fn start_state(args: Res<AppArgs>, mut next: ResMut<NextState<AppState>>, view: Res<FlightView>) {
+    if args.fly {
+        next.set(AppState::Flying);
+        info!("[app] free flight, {:?} view", *view);
+    }
+}
+
+/// what the fly demo is doing
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Demo {
+    #[default]
+    Waiting,
+    /// L1 held for the takeoff gesture
+    Holding,
+    /// released, the firmware takes off
+    Climbing,
+    Hovering,
+}
+
+/// the fly demo as a pure step: next phase and the pilot input for it
+pub fn demo_step(
+    phase: Demo,
+    held_s: f64,
+    state: FlightState,
+    height: f64,
+) -> (Demo, Option<(RawSticks, u16)>) {
+    // the controller's takeoff is an L1 hold of 3 s (SPEC mapping table);
+    // hold a little longer so the gesture surely completes
+    const HOLD_S: f64 = 3.5;
+    const HOVER_HEIGHT: f64 = 0.5;
+    let neutral = RawSticks::default();
+    match phase {
+        Demo::Waiting => (Demo::Holding, Some((neutral, buttons::L1))),
+        Demo::Holding if held_s < HOLD_S && state == FlightState::Ready => {
+            (Demo::Holding, Some((neutral, buttons::L1)))
+        }
+        Demo::Holding => (Demo::Climbing, Some((neutral, 0))),
+        Demo::Climbing if state == FlightState::Flight && height > HOVER_HEIGHT => {
+            (Demo::Hovering, Some((neutral, 0)))
+        }
+        other => (other, Some((neutral, 0))),
+    }
+}
+
+fn fly_demo(
+    args: Res<AppArgs>,
+    link: Res<SimLink>,
+    state: Res<State<AppState>>,
+    mut demo: ResMut<Demo>,
+    mut scripted: ResMut<ScriptedPilot>,
+    mut since: Local<Option<Instant>>,
+) {
+    if !args.fly_demo || *state.get() != AppState::Flying {
+        return;
+    }
+    let Some(s) = &link.latest else {
+        return;
+    };
+    let held = since.map_or(0.0, |t| t.elapsed().as_secs_f64());
+    let (next, input) = demo_step(*demo, held, s.flight_state, s.height);
+    if next == Demo::Holding && since.is_none() {
+        *since = Some(Instant::now());
+    }
+    if next != *demo {
+        info!(
+            "[demo] {:?} -> {next:?} ({:?}, {:.2} m)",
+            *demo, s.flight_state, s.height
+        );
+        *demo = next;
+    }
+    scripted.0 = input;
+}
+
+/// longest a fly-demo screenshot waits for the hover, s of wall time
+const DEMO_TIMEOUT_S: f64 = 60.0;
 
 fn take_screenshot(
     mut commands: Commands,
     args: Res<AppArgs>,
+    demo: Res<Demo>,
+    clock: Res<Launched>,
     mut frames: Local<u32>,
+    mut shot_at: Local<Option<u32>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let Some(path) = &args.screenshot else {
         return;
     };
     *frames += 1;
-    if *frames == args.frames {
+    let ready = !args.fly_demo
+        || *demo == Demo::Hovering
+        || clock.0.elapsed().as_secs_f64() > DEMO_TIMEOUT_S;
+    if shot_at.is_none() && *frames >= args.frames && ready {
+        if args.fly_demo && *demo != Demo::Hovering {
+            warn!("[screenshot] the demo didn't reach the hover in time");
+        }
+        *shot_at = Some(*frames);
         commands
             .spawn(Screenshot::primary_window())
             .observe(save_to_disk(path.clone()));
     }
     // saving is async, give it a few frames
-    if *frames == args.frames + 30 {
+    if shot_at.is_some_and(|f| *frames == f + 30) {
         exit.write(AppExit::Success);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_demo_holds_l1_then_releases_and_waits_for_the_hover() {
+        let (p, i) = demo_step(Demo::Waiting, 0.0, FlightState::Ready, 0.0);
+        assert_eq!(p, Demo::Holding);
+        assert_eq!(i.unwrap().1, buttons::L1);
+        let (p, i) = demo_step(Demo::Holding, 1.0, FlightState::Ready, 0.0);
+        assert_eq!((p, i.unwrap().1), (Demo::Holding, buttons::L1));
+        // the firmware started the takeoff before the hold ran out: release
+        let (p, i) = demo_step(Demo::Holding, 3.1, FlightState::TakeOff, 0.1);
+        assert_eq!((p, i.unwrap().1), (Demo::Climbing, 0));
+        let (p, _) = demo_step(Demo::Climbing, 0.0, FlightState::TakeOff, 0.4);
+        assert_eq!(p, Demo::Climbing);
+        let (p, i) = demo_step(Demo::Climbing, 0.0, FlightState::Flight, 0.7);
+        assert_eq!(p, Demo::Hovering);
+        assert!(i.unwrap().0.is_centred());
     }
 }

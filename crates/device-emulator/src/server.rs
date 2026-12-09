@@ -93,6 +93,8 @@ pub enum Job {
         code: u16,
         generation: u64,
     },
+    /// the emulated controller firmware's clock (pilot Control packets)
+    PilotTick,
 }
 
 struct Timed {
@@ -224,6 +226,39 @@ impl DroneShared {
         }
     }
 
+    /// one sample from the pilot's device, on the caller's (device) thread:
+    /// the controller firmware runs at once and its packets go through the
+    /// radio link like a script's. in LINK mode the button presses are passed
+    /// to the script as Button events (only there, like the real controller)
+    pub fn pilot_input(&self, input: &controller_io::PilotInput) {
+        let now = self.clock.now();
+        let age_ms = input.at.elapsed().as_micros() as f64 / 1000.0;
+        let snap = self.snapshot();
+        let (actions, before, after, link) = {
+            let mut d = lock(&self.device);
+            let before = d.pilot.held();
+            let actions = d.pilot_input(now, input, age_ms, &snap);
+            (actions, before, d.pilot.held(), d.controller.in_link_mode())
+        };
+        self.carry_out(now, 0, actions);
+        if link {
+            for (bit, _) in controller_io::buttons::NAMES {
+                if after & bit != 0 && before & bit == 0 {
+                    self.button(bit, ButtonAction::Down);
+                } else if before & bit != 0 && after & bit == 0 {
+                    self.button(bit, ButtonAction::Up);
+                }
+            }
+        }
+    }
+
+    /// start the controller firmware's clock
+    pub fn start_pilot_clock(&self) {
+        let every = lock(&self.device).profile().pilot.control_interval;
+        let at = self.clock.now() + Duration::from_secs_f64(every);
+        self.schedule(at, Job::PilotTick);
+    }
+
     /// queue a button action from the control port
     pub fn button(&self, code: u16, action: ButtonAction) {
         let now = self.clock.now();
@@ -310,6 +345,15 @@ impl DroneShared {
                     let at = now + Duration::from_secs_f64(every);
                     self.schedule(at, Job::ButtonRepeat { code, generation });
                 }
+            }
+            Job::PilotTick => {
+                let snap = self.snapshot();
+                let (actions, every) = {
+                    let mut d = lock(&self.device);
+                    (d.pilot_tick(now, &snap), d.profile().pilot.control_interval)
+                };
+                self.carry_out(now, 0, actions);
+                self.schedule(now + Duration::from_secs_f64(every), Job::PilotTick);
             }
         }
     }
@@ -430,7 +474,8 @@ impl DroneShared {
         }
     }
 
-    fn client_connected(&self) -> bool {
+    /// a script (tcp client) is connected to this drone's port
+    pub fn client_connected(&self) -> bool {
         lock(&self.client).is_some()
     }
 }

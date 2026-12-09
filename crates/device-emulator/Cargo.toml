@@ -13,6 +13,11 @@ path = "src/bin/codrone-sim-headless.rs"
 
 [dependencies]
 cde-protocol.workspace = true
+# PilotInput and the button codes only: the pure part of controller-io, so the
+# headless binary needs no serialport, gilrs or libudev. a path dependency
+# because default-features = false is ignored on a workspace = true entry
+# whose workspace entry keeps the defaults
+controller-io = { path = "../controller-io", default-features = false }
 sim-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -1,0 +1,34 @@
+# physics preset. every value is assumed: these describe practice
+# conditions, not measured venues or any official setting. a factor that is
+# missing is switched off (standard air for it). format: docs/app-ui.md
+name = "Worst-case venue"
+description = "Realistic physics in thin air: a hot, humid gym at high elevation. The least thrust headroom of the presets."
+
+[realism]
+value = "realistic"
+source = "assumed"
+note = "every modelled effect on (SPEC, Realism modes)"
+
+[air_temperature]
+value = 32.0
+unit = "C"
+source = "assumed"
+note = "an unconditioned gym on a hot day. warm air is thinner"
+
+[relative_humidity]
+value = 80.0
+unit = "%"
+source = "assumed"
+note = "a humid day. moist air is slightly lighter (about 1 to 1.5 %, SPEC factor table)"
+
+[elevation]
+value = 1600.0
+unit = "m"
+source = "assumed"
+note = "a high venue such as Denver (about 1600 m); the same elevation as the spec's physics sanity test"
+
+[battery_start]
+value = 100.0
+unit = "%"
+source = "assumed"
+note = "teams start a match on a charged battery"

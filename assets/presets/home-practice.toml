@@ -1,0 +1,34 @@
+# physics preset. every value is assumed: these describe practice
+# conditions, not measured venues or any official setting. a factor that is
+# missing is switched off (standard air for it). format: docs/app-ui.md
+name = "Home practice"
+description = "Realistic physics in a heated room at sea level. Calm air and a good floor arrive with the M4 factors."
+
+[realism]
+value = "realistic"
+source = "assumed"
+note = "every modelled effect on (SPEC, Realism modes)"
+
+[air_temperature]
+value = 21.0
+unit = "C"
+source = "assumed"
+note = "a heated living room; measure yours with a room thermometer"
+
+[relative_humidity]
+value = 40.0
+unit = "%"
+source = "assumed"
+note = "heated indoor air is commonly 30 to 50 %; a hygrometer gives the real value"
+
+[elevation]
+value = 0.0
+unit = "m"
+source = "assumed"
+note = "sea level. set your home's elevation, the air gets about 10 % thinner per 1000 m"
+
+[battery_start]
+value = 100.0
+unit = "%"
+source = "assumed"
+note = "a freshly charged battery"

@@ -7,7 +7,6 @@
 //! left behind then; it carries our pid so readers can tell it's stale.
 
 use device_emulator::args::{self, USAGE};
-use device_emulator::discovery::DiscoveryFile;
 use device_emulator::{Config, Emulator};
 use std::io::{Read, Write};
 use std::process::ExitCode;
@@ -53,18 +52,17 @@ fn run(config: Config) -> std::io::Result<()> {
     let emulator = Emulator::start(config)?;
     let line = emulator.ready_line();
 
-    let discovery = match &discovery_path {
-        Some(path) => match DiscoveryFile::write(path, &line, std::process::id()) {
-            Ok(f) => Some(f),
-            Err(e) => {
+    let discovery = match emulator.discovery() {
+        Ok(f) => f,
+        Err(e) => {
+            if let Some(path) = &discovery_path {
                 eprintln!(
                     "[device-emulator] couldn't write the discovery file {}: {e}",
                     path.display()
                 );
-                None
             }
-        },
-        None => None,
+            None
+        }
     };
 
     let mut out = std::io::stdout().lock();

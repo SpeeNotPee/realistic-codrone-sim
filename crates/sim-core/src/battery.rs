@@ -89,6 +89,21 @@ impl Battery {
         self.depleted
     }
 
+    /// a new environment mid run (realism toggle, temperature): the charge
+    /// and the slow sag already built up are kept, the temperature factors
+    /// and the sag switch follow the new environment
+    pub fn set_environment(&mut self, p: &BatteryParams, env: &Environment) {
+        let t = env.battery_temperature(p.reference_temperature);
+        let r = resistance_factor(p, t);
+        self.capacity = p.capacity * capacity_factor(p, t);
+        self.r0 = p.internal_resistance * r;
+        self.r1 = p.polarization_resistance * r;
+        self.sag = env.realism == Realism::Realistic;
+        if !self.sag {
+            self.v1 = 0.0;
+        }
+    }
+
     /// put the battery at `soc` (0..1), at rest (no sag left)
     pub fn set_charge(&mut self, soc: f64) {
         self.soc = if soc.is_finite() {

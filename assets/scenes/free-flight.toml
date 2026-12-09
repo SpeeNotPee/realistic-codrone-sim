@@ -1,0 +1,231 @@
+# free flight scene: the Mission 2027 Fast Track alliance (teamwork) field
+# perimeter inside a simple gym. read by crates/app/src/scene.rs.
+#
+# frame: sim-core's world frame (x forward from the pilot into the field, y left,
+# z up), metres. the origin is the drone's start point on the floor, and the
+# drone starts facing +x, away from the pilot station.
+#
+# every number is a parameter with a source:
+# - "official": from the RECF documents in reference/ (gitignored, present
+#   locally). `doc` names an entry of [documents], `page` is the pdf page (the
+#   printed page number is the same), `as_written` keeps the original units.
+# - "assumed": the documents don't give it. the note says why the value was
+#   picked. replace it when an official or measured number turns up.
+#
+# the official documents describe the field elements and the perimeter but no
+# netting, gym or lights; those are all assumed.
+
+[documents]
+manual = "ADC Mission 2027: Fast Track Game Manual v1.1, 09/29/2026 (reference/adc-manual-v1.1.pdf)"
+setup = "ADC Mission 2027: Fast Track Game Element Assembly Instructions v1.2, 11/10/2026 (reference/adc-fast-track-field-setup.pdf)"
+
+# ------------------------------------------------------------------ field
+
+[field.length]
+value = 6.096
+unit = "m"
+source = "official"
+doc = "setup"
+page = 40
+as_written = "20'"
+note = "5.1 alliance mission field setup step 1: 'create a 20' x 20' perimeter using PVC pipe, tape, rope, or cones'. length = along x, away from the pilot station"
+
+[field.width]
+value = 6.096
+unit = "m"
+source = "official"
+doc = "setup"
+page = 40
+as_written = "20'"
+note = "same 20' x 20' perimeter, along y"
+
+[field.boundary_tolerance]
+value = 0.0762
+unit = "m"
+source = "official"
+doc = "manual"
+page = 48
+as_written = "±3\""
+note = "7.3.2 variances: positions of field elements and boundaries may vary up to ±3\" in any direction. shown in the docs, not drawn"
+
+[field.flight_zone_height]
+value = 3.048
+unit = "m"
+source = "official"
+doc = "manual"
+page = 12
+as_written = "approximately 10'"
+note = "1.5.1 definitions: flight zone, 'an area where drones are allowed to fly at an event (approximately 10' height limit)'"
+
+[field.perimeter_line_width]
+value = 0.05
+unit = "m"
+source = "assumed"
+note = "the perimeter may be PVC pipe, tape, rope or cones (setup p40); drawn as a 5 cm white line on the floor"
+
+# ------------------------------------------------------------------ pilot station and start
+
+[pilot_station.depth]
+value = 0.9144
+unit = "m"
+source = "official"
+doc = "manual"
+page = 13
+as_written = "approximately 3'"
+note = "1.5.1 definitions: pilot station, 'a defined area, approximately 3' deep, adjacent to the field'"
+
+[pilot_station.length]
+value = 3.0
+unit = "m"
+source = "assumed"
+note = "figure 5.2 (manual p41) shows the pilot station along one side of the field outside the perimeter, with no length given"
+
+[pilot_station.offset_y]
+value = 0.0
+unit = "m"
+source = "assumed"
+note = "centre of the station along its side, from the field's centre line. figure 5.2 (manual p41) draws it toward one corner without dimensions; free flight centres it"
+
+[pilot_station.eye_height]
+value = 1.6
+unit = "m"
+source = "assumed"
+note = "SPEC 'Cameras': pilot eye height 1.6 m by default, set per pilot (camera settings override it)"
+
+[start.from_edge]
+value = 0.3
+unit = "m"
+source = "assumed"
+note = "5.2.2 (manual p42): the drone starts contacting the floor adjacent to the pilot station, within arm's reach of the pilot. the starting strip in figure 5.2 has no dimensions; 0.3 m inside the perimeter"
+
+[start.strip_depth]
+value = 0.3
+unit = "m"
+source = "assumed"
+note = "the green drone starting strip of figure 5.2 (manual p41), drawn for orientation only"
+
+# ------------------------------------------------------------------ netting (not in the documents)
+
+[net.height]
+value = 3.048
+unit = "m"
+source = "assumed"
+note = "the manual describes no netting: the alliance flight zone is marked 'using PVC, tape, rope, cones, or similar materials' (p12). a see-through net is drawn on the perimeter up to the flight zone height limit (p12) so pilots see the boundary"
+
+[net.mesh_size]
+value = 0.05
+unit = "m"
+source = "assumed"
+note = "typical sports netting mesh"
+
+[net.post_spacing]
+value = 6.096
+unit = "m"
+source = "assumed"
+note = "posts at the corners only, so none stands in the pilot's line of sight"
+
+[net.post_diameter]
+value = 0.04
+unit = "m"
+source = "assumed"
+note = "a 1 1/2 in pipe post as drawn"
+
+[net.opacity]
+value = 0.25
+unit = "1"
+source = "assumed"
+note = "how much of the background a net line hides, picked so the net is visible but see-through (SPEC graphics)"
+
+# ------------------------------------------------------------------ gym (all assumed)
+
+[gym.length]
+value = 28.0
+unit = "m"
+source = "assumed"
+note = "a typical high school gym floor (about 28 x 15 m basketball court plus run-off) along x"
+
+[gym.width]
+value = 20.0
+unit = "m"
+source = "assumed"
+note = "along y"
+
+[gym.height]
+value = 7.5
+unit = "m"
+source = "assumed"
+note = "ceiling height of a typical school gym"
+
+[gym.field_offset_x]
+value = 0.0
+unit = "m"
+source = "assumed"
+note = "field centre from the gym centre along x"
+
+[gym.floor_plank_width]
+value = 0.0571
+unit = "m"
+source = "assumed"
+note = "2 1/4 in maple strip flooring, the common gym floor. gives the textured floor its depth cue"
+
+[gym.floor_plank_length]
+value = 1.2
+unit = "m"
+source = "assumed"
+note = "average board length in the procedural floor texture"
+
+[gym.bleacher_rows]
+value = 6
+unit = "1"
+source = "assumed"
+note = "one bank of bleachers along the +y wall"
+
+[gym.bleacher_row_depth]
+value = 0.6
+unit = "m"
+source = "assumed"
+note = "row depth of telescopic bleachers"
+
+[gym.bleacher_row_rise]
+value = 0.3
+unit = "m"
+source = "assumed"
+note = "row rise of telescopic bleachers"
+
+# ------------------------------------------------------------------ lights (all assumed, tied to the lighting control in M4)
+
+[lights.illuminance]
+value = 500.0
+unit = "lux"
+source = "assumed"
+note = "typical recommended illuminance for school sports halls (300-750 lux). drives the overhead light"
+
+[lights.rows]
+value = 4
+unit = "1"
+source = "assumed"
+note = "ceiling light rows along x"
+
+[lights.columns]
+value = 3
+unit = "1"
+source = "assumed"
+note = "ceiling light columns along y"
+
+[lights.panel_size]
+value = 1.2
+unit = "m"
+source = "assumed"
+note = "size of one high bay light panel as drawn"
+
+[lights.ambient]
+value = 0.35
+unit = "1"
+source = "assumed"
+note = "share of the light that arrives indirectly (walls, ceiling), so shadowed sides are not black"
+
+[lights.exposure_ev100]
+value = 7.0
+unit = "EV100"
+source = "assumed"
+note = "camera exposure for a lit indoor room (bevy's Exposure::INDOOR); a white floor under the gym illuminance renders light grey, not clipped"

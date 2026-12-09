@@ -1,11 +1,750 @@
 //! owns the running device-emulator (physics thread + script ports + the
 //! discovery file, so `codrone-sim run` flies this app) and the controller-io
 //! hub. every other plugin talks to the sim through `SimLink`. owner: core (B1)
+//!
+//! latency: the hub calls its sink on the device thread for every sample, and
+//! the sink hands the sample straight to the emulator's pilot path (the
+//! emulated controller firmware runs on that same thread). the render loop is
+//! never in between, so a controller packet reaches the radio link without
+//! waiting for a frame. the keyboard is read once per frame in PreUpdate (it
+//! only exists per frame anyway) and sent the same way.
 
+pub use controller_io::{
+    DeviceStatus, InputSource, KeyboardFlight, KeyboardParams, KeyboardState, PilotInput,
+    RawSticks, buttons,
+};
+pub use device_emulator::{LinkStats, PilotStatus};
+
+use crate::args::AppArgs;
+use crate::pilot_input::PilotDevicePref;
+use crate::settings::Settings;
+use crate::shared::{Banners, Severity};
 use bevy::prelude::*;
+use controller_io::{HubConfig, InputHub};
+use device_emulator::args::CliOptions;
+use device_emulator::discovery::DiscoveryFile;
+use device_emulator::physics::PhysicsMsg;
+use device_emulator::{Config, Emulator, PilotSender};
+use serde::{Deserialize, Serialize};
+use sim_core::{Command, FlightState, Profile, Realism, Snapshot};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub struct SimLinkPlugin;
 
 impl Plugin for SimLinkPlugin {
-    fn build(&self, _app: &mut App) {}
+    fn build(&self, app: &mut App) {
+        // started here, not in a startup system, so SimLink exists for every
+        // other plugin's systems from the first frame
+        let args = app.world().resource::<AppArgs>().clone();
+        let settings = app.world().resource::<Settings>().clone();
+        let link = SimLink::start(&args, &settings);
+        app.insert_resource(link)
+            .add_systems(PreUpdate, (refresh_snapshot, route_pilot_devices).chain())
+            .add_systems(Update, raise_banners)
+            .add_systems(Last, shutdown_on_exit);
+    }
+}
+
+/// emulator section of the settings file (the cli overrides it)
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SimSettings {
+    pub realism: RealismPref,
+    pub seed: u64,
+    /// write the discovery file so `codrone-sim run` finds this app
+    pub discovery: bool,
+}
+
+impl Default for SimSettings {
+    fn default() -> SimSettings {
+        SimSettings {
+            realism: RealismPref::Ideal,
+            seed: 1,
+            discovery: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RealismPref {
+    #[default]
+    Ideal,
+    Realistic,
+}
+
+impl RealismPref {
+    pub fn realism(self) -> Realism {
+        match self {
+            RealismPref::Ideal => Realism::Ideal,
+            RealismPref::Realistic => Realism::Realistic,
+        }
+    }
+}
+
+/// the running sim, the input hub and the latest snapshot of the drone the
+/// app shows
+#[derive(Resource)]
+pub struct SimLink {
+    emulator: Option<Emulator>,
+    hub: Option<InputHub>,
+    discovery: Option<DiscoveryFile>,
+    pilot: Option<PilotSender>,
+    /// where the hub's sink sends samples; written by `route_pilot_devices`
+    route: Arc<Mutex<Option<InputSource>>>,
+    assignment: PilotAssignment,
+    /// the latest physics snapshot of `drone`, refreshed every frame in PreUpdate.
+    /// physics runs at 1 khz, so it is at most about 1 ms old when read
+    pub latest: Option<Snapshot>,
+    /// 0-based index of the drone this app shows and the pilot flies
+    pub drone: usize,
+    /// the drone profile the emulator runs (the model's size comes from it)
+    pub profile: Profile,
+    pub profile_source: String,
+    /// why the emulator couldn't start, if it didn't
+    pub start_error: Option<String>,
+    /// the ready json (the same text as the discovery file)
+    pub ready_line: Option<String>,
+    pub discovery_path: Option<std::path::PathBuf>,
+}
+
+impl SimLink {
+    /// start the emulator (and the hub unless `--no-devices`) the way the
+    /// headless binary does: same profile search, same discovery file
+    pub fn start(args: &AppArgs, settings: &Settings) -> SimLink {
+        let options = CliOptions {
+            realism: args.realism.unwrap_or(settings.sim.realism).realism(),
+            seed: args.seed.unwrap_or(settings.sim.seed),
+            no_discovery: args.no_discovery || !settings.sim.discovery,
+            ..CliOptions::default()
+        };
+        let mut link = SimLink {
+            emulator: None,
+            hub: None,
+            discovery: None,
+            pilot: None,
+            route: Arc::new(Mutex::new(None)),
+            assignment: PilotAssignment::default(),
+            latest: None,
+            drone: 0,
+            profile: Profile::cde_default(),
+            profile_source: "bundled".into(),
+            start_error: None,
+            ready_line: None,
+            discovery_path: None,
+        };
+        let config = match Config::from_cli(&options) {
+            Ok(c) => c,
+            Err(e) => {
+                link.start_error = Some(e);
+                return link;
+            }
+        };
+        link.profile = config.profile.clone();
+        link.profile_source = config.profile_source.clone();
+        let discovery_path = config.discovery_file.clone();
+        info!(
+            "[sim] profile {}, realism {}, seed {}",
+            config.profile_source,
+            config.realism_name(),
+            config.seed
+        );
+        let emulator = match Emulator::start(config) {
+            Ok(e) => e,
+            Err(e) => {
+                link.start_error = Some(format!("the simulator couldn't start: {e}"));
+                return link;
+            }
+        };
+        let line = emulator.ready_line();
+        // the same file, written the same way, as the headless binary
+        match emulator.discovery() {
+            Ok(f) => link.discovery = f,
+            Err(e) => warn!(
+                "couldn't write the discovery file {:?}: {e}",
+                discovery_path.as_deref()
+            ),
+        }
+        info!("[sim] {line}");
+        link.ready_line = Some(line);
+        link.discovery_path = discovery_path;
+        link.latest = emulator.snapshot(link.drone);
+        link.pilot = emulator.pilot_sender(link.drone);
+        if !args.no_devices
+            && let Some(pilot) = link.pilot.clone()
+        {
+            let route = link.route.clone();
+            let sink = move |input: PilotInput| {
+                // on the device thread: forward at once if this device flies the drone
+                let ours = route
+                    .lock()
+                    .map(|r| r.as_ref() == Some(&input.source))
+                    .unwrap_or(false);
+                if ours {
+                    pilot.send(input);
+                }
+            };
+            let hub = InputHub::start(HubConfig::default(), Box::new(sink));
+            for e in hub.errors() {
+                warn!("[input] {e}");
+            }
+            link.hub = Some(hub);
+        }
+        link.emulator = Some(emulator);
+        link
+    }
+
+    pub fn emulator(&self) -> Option<&Emulator> {
+        self.emulator.as_ref()
+    }
+
+    /// every input device the hub knows (empty with `--no-devices`)
+    pub fn devices(&self) -> Vec<DeviceStatus> {
+        self.hub.as_ref().map(InputHub::devices).unwrap_or_default()
+    }
+
+    /// the device whose samples fly the drone right now
+    pub fn active_pilot(&self) -> Option<InputSource> {
+        self.assignment.current.clone()
+    }
+
+    /// keyboard flight sample; dropped unless the keyboard is the active device
+    pub fn send_keyboard(&self, sticks: RawSticks, buttons: u16) {
+        if self.assignment.current != Some(InputSource::Keyboard) {
+            return;
+        }
+        if let Some(p) = &self.pilot {
+            p.send(PilotInput {
+                at: Instant::now(),
+                source: InputSource::Keyboard,
+                sticks,
+                buttons,
+                connected: true,
+            });
+        }
+    }
+
+    /// back to the start: a landed drone at the origin with a full battery
+    pub fn reset(&self) {
+        if let Some(e) = &self.emulator {
+            e.reset(self.drone);
+        }
+    }
+
+    /// 0 = paused, 0.25, 0.5, 1
+    pub fn set_time_scale(&self, scale: f64) {
+        if let Some(e) = &self.emulator {
+            e.set_time_scale(scale);
+        }
+    }
+
+    pub fn time_scale(&self) -> f64 {
+        self.emulator.as_ref().map_or(1.0, Emulator::time_scale)
+    }
+
+    pub fn pilot_status(&self) -> Option<PilotStatus> {
+        self.emulator
+            .as_ref()
+            .and_then(|e| e.pilot_status(self.drone))
+    }
+
+    pub fn link_stats(&self) -> Option<LinkStats> {
+        self.emulator
+            .as_ref()
+            .and_then(|e| e.link_stats(self.drone))
+    }
+
+    pub fn physics_step_time(&self) -> Option<Duration> {
+        self.emulator.as_ref().and_then(Emulator::physics_step_time)
+    }
+
+    pub fn script_connected(&self) -> bool {
+        self.emulator
+            .as_ref()
+            .is_some_and(|e| e.script_connected(self.drone))
+    }
+
+    /// keyboard emergency (sim only, never a controller input): motors off at
+    /// once, whatever device flies. same as the library's emergency_stop
+    pub fn emergency_stop(&self) {
+        if let Some(d) = self
+            .emulator
+            .as_ref()
+            .and_then(|e| e.drones().get(self.drone))
+        {
+            d.send_physics(PhysicsMsg::Command {
+                drone: self.drone,
+                command: Command::EmergencyStop,
+            });
+        }
+    }
+
+    pub fn set_battery(&self, percent: f64) {
+        if let Some(e) = &self.emulator {
+            e.set_battery(self.drone, percent);
+        }
+    }
+
+    /// is the drone off the ground as far as the firmware is concerned
+    pub fn airborne(&self) -> bool {
+        self.latest.as_ref().is_some_and(airborne)
+    }
+
+    /// stop the hub (restores the controller's mode), the emulator, and remove
+    /// the discovery file. safe to call twice
+    pub fn shutdown(&mut self) {
+        if let Ok(mut r) = self.route.lock() {
+            *r = None;
+        }
+        if let Some(hub) = self.hub.take() {
+            hub.stop();
+        }
+        self.pilot = None;
+        if let Some(e) = self.emulator.take() {
+            e.shutdown();
+        }
+        if let Some(d) = self.discovery.take() {
+            d.remove();
+        }
+    }
+}
+
+impl Drop for SimLink {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+pub fn airborne(s: &Snapshot) -> bool {
+    !matches!(s.flight_state, FlightState::Ready)
+}
+
+/// which device flies the drone. pure, so the rules are testable:
+/// - Auto picks a connected controller, else a gamepad, else the keyboard
+/// - a forced preference only picks that kind of device (None if absent)
+/// - while airborne the choice sticks, even if the device goes away: an
+///   unplug in flight is a lost signal for the firmware, not a silent switch
+///   to the keyboard. it changes again once landed or when the preference does
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PilotAssignment {
+    pub current: Option<InputSource>,
+    pref: Option<PilotDevicePref>,
+}
+
+impl PilotAssignment {
+    pub fn update(
+        &mut self,
+        pref: PilotDevicePref,
+        devices: &[DeviceStatus],
+        airborne: bool,
+    ) -> Option<InputSource> {
+        let pref_changed = self.pref != Some(pref);
+        self.pref = Some(pref);
+        if airborne && !pref_changed && self.current.is_some() {
+            return self.current.clone();
+        }
+        self.current = best_device(pref, devices);
+        self.current.clone()
+    }
+
+    /// the assigned device went away (it's known and not connected)
+    pub fn lost(&self, devices: &[DeviceStatus]) -> bool {
+        match &self.current {
+            None | Some(InputSource::Keyboard) => false,
+            Some(src) => !devices.iter().any(|d| &d.source == src && d.connected),
+        }
+    }
+}
+
+pub fn best_device(pref: PilotDevicePref, devices: &[DeviceStatus]) -> Option<InputSource> {
+    let first = |want: fn(&InputSource) -> bool| {
+        devices
+            .iter()
+            .filter(|d| d.connected && want(&d.source))
+            .map(|d| d.source.clone())
+            .min_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")))
+    };
+    let controller = || first(|s| matches!(s, InputSource::Controller { .. }));
+    let gamepad = || first(|s| matches!(s, InputSource::Gamepad { .. }));
+    match pref {
+        PilotDevicePref::Auto => controller()
+            .or_else(gamepad)
+            .or(Some(InputSource::Keyboard)),
+        PilotDevicePref::Controller => controller(),
+        PilotDevicePref::Gamepad => gamepad(),
+        PilotDevicePref::Keyboard => Some(InputSource::Keyboard),
+    }
+}
+
+pub const BANNER_REAL_DRONE: &str = "real-drone";
+pub const BANNER_PILOT_LOST: &str = "pilot-lost";
+pub const BANNER_NO_LINK: &str = "controller-no-link";
+pub const BANNER_NO_DEVICE: &str = "no-pilot-device";
+pub const BANNER_SIM_START: &str = "sim-start";
+pub const BANNER_SCRIPT_LINK: &str = "script-link";
+
+const BANNER_KEYS: [&str; 6] = [
+    BANNER_REAL_DRONE,
+    BANNER_PILOT_LOST,
+    BANNER_NO_LINK,
+    BANNER_NO_DEVICE,
+    BANNER_SIM_START,
+    BANNER_SCRIPT_LINK,
+];
+
+/// the banners the device and pilot state call for right now
+/// a controller that hasn't acked LINK this long after it showed up gets the
+/// warning (the hub retries the mode switch meanwhile)
+pub const LINK_GRACE: Duration = Duration::from_secs(3);
+
+/// `connected_for` says how long a device has been connected
+pub fn device_banners(
+    devices: &[DeviceStatus],
+    assignment: &PilotAssignment,
+    pref: PilotDevicePref,
+    airborne: bool,
+    pilot: Option<&PilotStatus>,
+    connected_for: &dyn Fn(&InputSource) -> Duration,
+) -> Vec<(&'static str, Severity, String)> {
+    let lost_signal = pilot.is_some_and(|p| p.lost_signal);
+    let mut out = Vec::new();
+    if pilot.is_some_and(|p| p.link_mode) {
+        out.push((
+            BANNER_SCRIPT_LINK,
+            Severity::Info,
+            "A script put the emulated controller in LINK mode: the script flies the drone, \
+             the pilot device doesn't."
+                .to_string(),
+        ));
+    }
+    if devices.iter().any(|d| d.drone_detected) {
+        out.push((
+            BANNER_REAL_DRONE,
+            Severity::Danger,
+            "A real CoDrone answered the controller. Switch the real drone off now: \
+             the simulator must never be flown with a real drone powered on."
+                .to_string(),
+        ));
+    }
+    if airborne && (lost_signal || assignment.lost(devices)) {
+        out.push((
+            BANNER_PILOT_LOST,
+            Severity::Warning,
+            "Pilot device lost in flight: the drone behaves as on a lost radio signal.".to_string(),
+        ));
+    }
+    let no_link: Vec<String> = devices
+        .iter()
+        .filter(|d| {
+            d.connected
+                && matches!(d.source, InputSource::Controller { .. })
+                && match d.link_mode {
+                    Some(on) => !on,
+                    // never acked: give the hub its retries first
+                    None => connected_for(&d.source) >= LINK_GRACE,
+                }
+        })
+        .map(|d| match &d.source {
+            InputSource::Controller { port } => port.clone(),
+            _ => String::new(),
+        })
+        .collect();
+    if !no_link.is_empty() {
+        out.push((
+            BANNER_NO_LINK,
+            Severity::Warning,
+            format!(
+                "Controller found on {} but it didn't switch to LINK mode, so its sticks can't be \
+                 read. Replug it or press its Mode button.",
+                no_link.join(", ")
+            ),
+        ));
+    }
+    if assignment.current.is_none() {
+        let what = match pref {
+            PilotDevicePref::Controller => "controller",
+            PilotDevicePref::Gamepad => "gamepad",
+            _ => "pilot device",
+        };
+        out.push((
+            BANNER_NO_DEVICE,
+            Severity::Warning,
+            format!("No {what} connected (Settings > Input picks the pilot device)."),
+        ));
+    }
+    out
+}
+
+fn refresh_snapshot(mut link: ResMut<SimLink>) {
+    let drone = link.drone;
+    let snap = link.emulator.as_ref().and_then(|e| e.snapshot(drone));
+    if snap.is_some() {
+        link.latest = snap;
+    }
+}
+
+fn route_pilot_devices(mut link: ResMut<SimLink>, settings: Res<Settings>) {
+    let devices = link.devices();
+    let airborne = link.airborne();
+    let pref = settings.input.pilot_device;
+    let link = &mut *link;
+    let chosen = link.assignment.update(pref, &devices, airborne);
+    if let Ok(mut r) = link.route.lock()
+        && *r != chosen
+    {
+        info!("[input] pilot device: {chosen:?}");
+        *r = chosen;
+    }
+}
+
+fn raise_banners(
+    link: Res<SimLink>,
+    settings: Res<Settings>,
+    mut banners: ResMut<Banners>,
+    mut seen: Local<Vec<(InputSource, Instant)>>,
+) {
+    let devices = link.devices();
+    // when each connected device was first seen (for the LINK grace time)
+    seen.retain(|(src, _)| devices.iter().any(|d| &d.source == src && d.connected));
+    for d in devices.iter().filter(|d| d.connected) {
+        if !seen.iter().any(|(src, _)| *src == d.source) {
+            seen.push((d.source.clone(), Instant::now()));
+        }
+    }
+    let connected_for = |src: &InputSource| {
+        seen.iter()
+            .find(|(s, _)| s == src)
+            .map_or(Duration::ZERO, |(_, t)| t.elapsed())
+    };
+    let pilot = link.pilot_status();
+    let wanted = device_banners(
+        &devices,
+        &link.assignment,
+        settings.input.pilot_device,
+        link.airborne(),
+        pilot.as_ref(),
+        &connected_for,
+    );
+    for key in BANNER_KEYS {
+        match wanted.iter().find(|(k, _, _)| *k == key) {
+            Some((k, sev, text)) => {
+                let same = banners
+                    .active
+                    .iter()
+                    .any(|b| b.key == *k && b.severity == *sev && &b.text == text);
+                if !same {
+                    banners.set(k, *sev, text.clone());
+                }
+            }
+            None if key == BANNER_SIM_START => {}
+            None => {
+                if banners.active.iter().any(|b| b.key == key) {
+                    banners.clear(key);
+                }
+            }
+        }
+    }
+    if let Some(e) = &link.start_error
+        && !banners.active.iter().any(|b| b.key == BANNER_SIM_START)
+    {
+        banners.set(BANNER_SIM_START, Severity::Danger, e.clone());
+    }
+}
+
+fn shutdown_on_exit(mut exits: MessageReader<AppExit>, mut link: ResMut<SimLink>) {
+    if exits.read().next().is_some() {
+        link.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dev(source: InputSource, connected: bool) -> DeviceStatus {
+        DeviceStatus {
+            connected,
+            link_mode: Some(true),
+            ..DeviceStatus::new(source)
+        }
+    }
+
+    fn controller() -> InputSource {
+        InputSource::Controller {
+            port: "/dev/ttyACM0".into(),
+        }
+    }
+
+    fn gamepad() -> InputSource {
+        InputSource::Gamepad {
+            id: 0,
+            name: "pad".into(),
+        }
+    }
+
+    #[test]
+    fn auto_prefers_controller_then_gamepad_then_keyboard() {
+        let both = [dev(gamepad(), true), dev(controller(), true)];
+        assert_eq!(
+            best_device(PilotDevicePref::Auto, &both),
+            Some(controller())
+        );
+        let pad = [dev(gamepad(), true), dev(controller(), false)];
+        assert_eq!(best_device(PilotDevicePref::Auto, &pad), Some(gamepad()));
+        assert_eq!(
+            best_device(PilotDevicePref::Auto, &[]),
+            Some(InputSource::Keyboard)
+        );
+    }
+
+    #[test]
+    fn a_forced_preference_only_picks_that_kind() {
+        let pad = [dev(gamepad(), true)];
+        assert_eq!(best_device(PilotDevicePref::Controller, &pad), None);
+        assert_eq!(best_device(PilotDevicePref::Gamepad, &pad), Some(gamepad()));
+        assert_eq!(
+            best_device(PilotDevicePref::Keyboard, &pad),
+            Some(InputSource::Keyboard)
+        );
+    }
+
+    #[test]
+    fn an_unplug_in_flight_keeps_the_assignment_and_reports_it_lost() {
+        let mut a = PilotAssignment::default();
+        let plugged = [dev(controller(), true)];
+        assert_eq!(
+            a.update(PilotDevicePref::Auto, &plugged, false),
+            Some(controller())
+        );
+        let unplugged = [dev(controller(), false)];
+        assert_eq!(
+            a.update(PilotDevicePref::Auto, &unplugged, true),
+            Some(controller()),
+            "no silent switch to the keyboard mid flight"
+        );
+        assert!(a.lost(&unplugged));
+        let banners = device_banners(&unplugged, &a, PilotDevicePref::Auto, true, None, &|_| {
+            Duration::ZERO
+        });
+        assert!(banners.iter().any(|b| b.0 == BANNER_PILOT_LOST));
+        // landed: falls back to the keyboard
+        assert_eq!(
+            a.update(PilotDevicePref::Auto, &unplugged, false),
+            Some(InputSource::Keyboard)
+        );
+        assert!(!a.lost(&unplugged));
+    }
+
+    #[test]
+    fn a_device_plugged_in_mid_flight_waits_for_the_landing() {
+        let mut a = PilotAssignment::default();
+        a.update(PilotDevicePref::Auto, &[], false);
+        let plugged = [dev(controller(), true)];
+        assert_eq!(
+            a.update(PilotDevicePref::Auto, &plugged, true),
+            Some(InputSource::Keyboard)
+        );
+        assert_eq!(
+            a.update(PilotDevicePref::Auto, &plugged, false),
+            Some(controller())
+        );
+    }
+
+    #[test]
+    fn changing_the_preference_switches_at_once() {
+        let mut a = PilotAssignment::default();
+        let plugged = [dev(controller(), true)];
+        a.update(PilotDevicePref::Auto, &plugged, true);
+        assert_eq!(
+            a.update(PilotDevicePref::Keyboard, &plugged, true),
+            Some(InputSource::Keyboard)
+        );
+    }
+
+    #[test]
+    fn a_real_drone_is_a_danger_banner_and_no_link_a_warning() {
+        let mut d = dev(controller(), true);
+        d.drone_detected = true;
+        d.link_mode = Some(false);
+        let a = PilotAssignment {
+            current: Some(controller()),
+            pref: Some(PilotDevicePref::Auto),
+        };
+        let b = device_banners(&[d], &a, PilotDevicePref::Auto, false, None, &|_| {
+            Duration::ZERO
+        });
+        let real = b.iter().find(|b| b.0 == BANNER_REAL_DRONE).unwrap();
+        assert_eq!(real.1, Severity::Danger);
+        let link = b.iter().find(|b| b.0 == BANNER_NO_LINK).unwrap();
+        assert_eq!(link.1, Severity::Warning);
+        assert!(link.2.contains("/dev/ttyACM0"));
+    }
+
+    #[test]
+    fn a_controller_that_never_acks_link_warns_after_the_grace_time() {
+        let mut d = dev(controller(), true);
+        d.link_mode = None;
+        let a = PilotAssignment {
+            current: Some(controller()),
+            pref: Some(PilotDevicePref::Auto),
+        };
+        let early = device_banners(
+            std::slice::from_ref(&d),
+            &a,
+            PilotDevicePref::Auto,
+            false,
+            None,
+            &|_| Duration::from_secs(1),
+        );
+        assert!(!early.iter().any(|b| b.0 == BANNER_NO_LINK));
+        let late = device_banners(&[d], &a, PilotDevicePref::Auto, false, None, &|_| {
+            LINK_GRACE
+        });
+        assert!(late.iter().any(|b| b.0 == BANNER_NO_LINK));
+    }
+
+    #[test]
+    fn a_script_in_link_mode_is_an_info_banner() {
+        let status = PilotStatus {
+            speed_level: 2,
+            trim: (0, 0),
+            gesture: None,
+            last_action: None,
+            source: None,
+            inputs_per_s: 0.0,
+            lost_signal: false,
+            sticks: RawSticks::default(),
+            buttons: 0,
+            link_mode: true,
+            transmitting: false,
+            input_to_radio_ms: None,
+        };
+        let a = PilotAssignment::default();
+        let b = device_banners(
+            &[],
+            &a,
+            PilotDevicePref::Keyboard,
+            false,
+            Some(&status),
+            &|_| Duration::ZERO,
+        );
+        assert!(
+            b.iter()
+                .any(|b| b.0 == BANNER_SCRIPT_LINK && b.1 == Severity::Info)
+        );
+    }
+
+    #[test]
+    fn a_missing_forced_device_is_a_warning() {
+        let mut a = PilotAssignment::default();
+        a.update(PilotDevicePref::Gamepad, &[], false);
+        let b = device_banners(&[], &a, PilotDevicePref::Gamepad, false, None, &|_| {
+            Duration::ZERO
+        });
+        assert!(
+            b.iter()
+                .any(|b| b.0 == BANNER_NO_DEVICE && b.2.contains("gamepad"))
+        );
+    }
 }

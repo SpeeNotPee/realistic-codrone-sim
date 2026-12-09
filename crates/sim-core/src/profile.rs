@@ -269,6 +269,34 @@ pub struct ControllerParams {
     pub stick_edge_limit: f64,
 }
 
+/// the controller's own firmware in the remote control state: what it sends
+/// the drone for the pilot's sticks and buttons (device-emulator `pilot`)
+#[derive(Clone, Debug, PartialEq)]
+pub struct PilotParams {
+    /// s between Control packets while a stick is off centre
+    pub control_interval: f64,
+    /// centred Control packets sent after the sticks come back to centre
+    pub neutral_repeats: u32,
+    /// copies of each event packet (takeoff, land, stop, flip, speed, trim, led)
+    pub event_repeats: u32,
+    /// s L1 is held to take off or land
+    pub l1_hold_time: f64,
+    /// s a button is held for its "press and hold" action (R1 flip, H return home, S settings)
+    pub hold_time: f64,
+    /// s P is held to pair
+    pub pair_hold_time: f64,
+    /// s after the quick takeoff pose in which left stick up takes off
+    pub quick_takeoff_window: f64,
+    /// trim counts per d-pad press
+    pub trim_step: i16,
+    /// Control yaw = this * left stick x
+    pub yaw_sign: f64,
+    /// LightModeDrone value R1 sets with each colour
+    pub led_mode: u8,
+    /// the colours R1 cycles through
+    pub led_colors: Vec<[u8; 3]>,
+}
+
 /// sensor limits and telemetry scales
 #[derive(Clone, Debug, PartialEq)]
 pub struct SensorParams {
@@ -321,6 +349,7 @@ pub struct Profile {
     pub firmware: FirmwareParams,
     pub link: LinkParams,
     pub controller: ControllerParams,
+    pub pilot: PilotParams,
     pub sensors: SensorParams,
     pub identity: Identity,
     pub targets: Targets,
@@ -353,6 +382,7 @@ impl Profile {
         let firmware = load_firmware(&mut l)?;
         let link = load_link(&mut l)?;
         let controller = load_controller(&mut l)?;
+        let pilot = load_pilot(&mut l)?;
         let sensors = load_sensors(&mut l)?;
         let identity = load_identity(&mut l)?;
         let targets = load_targets(&mut l)?;
@@ -367,6 +397,7 @@ impl Profile {
             firmware,
             link,
             controller,
+            pilot,
             sensors,
             identity,
             targets,
@@ -742,6 +773,58 @@ fn load_controller(l: &mut Loader) -> Result<ControllerParams, ProfileError> {
         joystick_push_interval: l.positive("controller.joystick_push_interval", "s")?,
         stick_middle_limit: middle,
         stick_edge_limit: edge,
+    })
+}
+
+/// a whole number in lo..=hi
+fn whole(l: &mut Loader, key: &str, unit: &str, lo: f64, hi: f64) -> Result<f64, ProfileError> {
+    let v = l.num(key, unit)?;
+    if v.fract() == 0.0 && (lo..=hi).contains(&v) {
+        Ok(v)
+    } else {
+        Err(bad(key, &format!("must be a whole number in {lo}..{hi}")))
+    }
+}
+
+fn load_pilot(l: &mut Loader) -> Result<PilotParams, ProfileError> {
+    const RGB_MAX: f64 = 255.0;
+    let n = l
+        .params
+        .get("pilot.led_colors")
+        .map_or(0, |p| p.value.len());
+    let raw = l.list("pilot.led_colors", "rgb", n.max(3))?;
+    if raw.len() % 3 != 0
+        || raw
+            .iter()
+            .any(|v| v.fract() != 0.0 || !(0.0..=RGB_MAX).contains(v))
+    {
+        return Err(bad(
+            "pilot.led_colors",
+            "expected r, g, b triples of 0..255",
+        ));
+    }
+    let led_colors = raw
+        .chunks(3)
+        .map(|c| [c[0] as u8, c[1] as u8, c[2] as u8])
+        .collect();
+    Ok(PilotParams {
+        control_interval: l.positive("pilot.control_interval", "s")?,
+        neutral_repeats: whole(l, "pilot.neutral_repeats", "count", 0.0, 100.0)? as u32,
+        event_repeats: whole(l, "pilot.event_repeats", "count", 1.0, 100.0)? as u32,
+        l1_hold_time: l.positive("pilot.l1_hold_time", "s")?,
+        hold_time: l.positive("pilot.hold_time", "s")?,
+        pair_hold_time: l.positive("pilot.pair_hold_time", "s")?,
+        quick_takeoff_window: l.positive("pilot.quick_takeoff_window", "s")?,
+        trim_step: whole(l, "pilot.trim_step", "trim", 1.0, 100.0)? as i16,
+        yaw_sign: l.sign("pilot.yaw_sign")?,
+        led_mode: whole(
+            l,
+            "pilot.led_mode",
+            "LightModeDrone",
+            0x20 as f64,
+            0x29 as f64,
+        )? as u8,
+        led_colors,
     })
 }
 

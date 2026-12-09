@@ -22,7 +22,23 @@
 use sim_core::Realism;
 use sim_core::profile::LinkParams;
 use sim_core::rng::Rng;
+use std::collections::VecDeque;
 use std::time::Duration;
+
+/// how many recent round trips the link quality readout averages
+const RECENT_ROUND_TRIPS: usize = 32;
+
+/// counters for the HUD's link quality
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RadioCounters {
+    /// drone packets that reached the radio (script and pilot)
+    pub offered: u64,
+    /// of those, not lost to the close packet rule
+    pub accepted: u64,
+    /// drone requests answered / lost (Realistic mode loses some)
+    pub answered: u64,
+    pub lost_replies: u64,
+}
 
 /// the radio hop to one drone
 #[derive(Clone, Debug)]
@@ -31,6 +47,8 @@ pub struct RadioLink {
     realism: Realism,
     rng: Rng,
     last_accepted: Option<Duration>,
+    counters: RadioCounters,
+    recent: VecDeque<Duration>,
 }
 
 impl RadioLink {
@@ -40,7 +58,28 @@ impl RadioLink {
             realism,
             rng: Rng::new(seed),
             last_accepted: None,
+            counters: RadioCounters::default(),
+            recent: VecDeque::new(),
         }
+    }
+
+    /// the realism toggle changed mid run (the rng stream carries on)
+    pub fn set_realism(&mut self, realism: Realism) {
+        self.realism = realism;
+    }
+
+    pub fn realism(&self) -> Realism {
+        self.realism
+    }
+
+    pub fn counters(&self) -> &RadioCounters {
+        &self.counters
+    }
+
+    /// mean of the recent request round trips, None before the first
+    pub fn recent_round_trip(&self) -> Option<Duration> {
+        let n = u32::try_from(self.recent.len()).ok().filter(|n| *n > 0)?;
+        Some(self.recent.iter().sum::<Duration>() / n)
     }
 
     /// a drone packet arrives at `now`. false = lost on the radio (too close
@@ -50,14 +89,31 @@ impl RadioLink {
         let too_close = self
             .last_accepted
             .is_some_and(|last| now.saturating_sub(last) < gap);
+        self.counters.offered += 1;
         if !too_close {
             self.last_accepted = Some(now);
+            self.counters.accepted += 1;
         }
         !too_close
     }
 
     /// round trip for an accepted request, None if the reply never comes
     pub fn request_round_trip(&mut self) -> Option<Duration> {
+        let rt = self.draw_round_trip();
+        match rt {
+            Some(d) => {
+                self.counters.answered += 1;
+                if self.recent.len() == RECENT_ROUND_TRIPS {
+                    self.recent.pop_front();
+                }
+                self.recent.push_back(d);
+            }
+            None => self.counters.lost_replies += 1,
+        }
+        rt
+    }
+
+    fn draw_round_trip(&mut self) -> Option<Duration> {
         let base = self.p.drone_round_trip;
         match self.realism {
             Realism::Ideal => Some(Duration::from_secs_f64(base)),
@@ -139,6 +195,23 @@ mod tests {
         }
         let share = lost as f64 / n as f64;
         assert!((share - 0.125).abs() < 0.01, "lost {share}");
+    }
+
+    #[test]
+    fn counters_and_recent_round_trip_follow_the_traffic() {
+        let mut l = link(Realism::Ideal);
+        assert_eq!(l.recent_round_trip(), None);
+        assert!(l.offer(ms(0.0)));
+        assert!(!l.offer(ms(1.0)));
+        l.request_round_trip();
+        let c = l.counters();
+        assert_eq!(
+            (c.offered, c.accepted, c.answered, c.lost_replies),
+            (2, 1, 1, 0)
+        );
+        assert_eq!(l.recent_round_trip(), Some(ms(6.5)));
+        l.set_realism(Realism::Realistic);
+        assert_eq!(l.realism(), Realism::Realistic);
     }
 
     #[test]

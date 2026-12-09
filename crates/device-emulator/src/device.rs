@@ -10,6 +10,7 @@ use crate::args::Edition;
 use crate::colors::{DEFAULT_SURFACE, SurfaceTable, card_color};
 use crate::inputs::{JoystickReporter, StickPositions};
 use crate::link::RadioLink;
+use crate::pilot::{PilotAction, PilotContext, PilotFirmware, PilotStatus};
 use crate::replies;
 use crate::screen::Screen;
 use cde_protocol::enums::{
@@ -28,6 +29,8 @@ use std::time::Duration;
 
 /// how many recent unknown packets, sounds and light events are kept
 const RECENT_LIMIT: usize = 64;
+/// sounds kept for the app between two drain_sounds calls
+const APP_SOUND_LIMIT: usize = 256;
 /// the controller's measured 23 byte State reply (hw spike 2026-12-08). the
 /// library has no layout for it and ignores it; byte 1 is the controller mode
 const CONTROLLER_STATE: [u8; 23] = [
@@ -134,6 +137,8 @@ pub struct Stats {
     pub radio_gap_drops: u64,
     /// drone requests whose reply was lost (Realistic mode)
     pub radio_lost_replies: u64,
+    /// packets the emulated controller firmware sent the drone for the pilot
+    pub pilot_packets: u64,
     /// byte stream problems: skipped bytes, crc errors, timeouts
     pub stream_errors: BTreeMap<String, u64>,
 }
@@ -175,6 +180,10 @@ pub struct Controller {
     pub screen: Screen,
     pub led: Option<LedRecord>,
     pub backlight: bool,
+    /// goes up on every Display packet drawn
+    pub screen_revision: u64,
+    /// a script drew on the screen since the start
+    pub drawn_by_script: bool,
     /// buttons held down by the control port, with the hold's generation
     pub held: BTreeMap<u16, u64>,
     /// generation of the running LINK joystick stream
@@ -191,6 +200,8 @@ impl Default for Controller {
             screen: Screen::default(),
             led: None,
             backlight: true,
+            screen_revision: 0,
+            drawn_by_script: false,
             held: BTreeMap::new(),
             push_generation: 0,
             next_generation: 1,
@@ -277,7 +288,13 @@ pub struct Device {
     link: RadioLink,
     pub controller: Controller,
     pub drone: DroneExtras,
+    /// the controller firmware for the pilot's sticks and buttons
+    pub pilot: PilotFirmware,
     pub sounds: VecDeque<SoundEvent>,
+    /// sounds the app hasn't drained yet
+    pub app_sounds: VecDeque<SoundEvent>,
+    /// pilot firmware notices per kind
+    pub pilot_notices: BTreeMap<String, u64>,
     pub stats: Stats,
     pub unknown: UnknownLog,
     surfaces: SurfaceTable,
@@ -316,7 +333,14 @@ impl Device {
                 light_events: VecDeque::new(),
                 controller_ack: Ack::default(),
             },
+            pilot: PilotFirmware::new(
+                s.profile.pilot.clone(),
+                s.profile.controller.stick_edge_limit,
+                s.profile.firmware.trim_range,
+            ),
             sounds: VecDeque::new(),
+            app_sounds: VecDeque::new(),
+            pilot_notices: BTreeMap::new(),
             stats: Stats::default(),
             unknown: UnknownLog::default(),
             surfaces: SurfaceTable::bundled(),
@@ -346,6 +370,93 @@ impl Device {
 
     pub fn surface_names(&self) -> Vec<String> {
         self.surfaces.names()
+    }
+
+    pub fn link(&self) -> &RadioLink {
+        &self.link
+    }
+
+    /// a new environment mid run: altitude replies and the link's realism follow
+    pub fn set_environment(&mut self, env: Environment) {
+        self.env = env;
+        self.link.set_realism(env.realism);
+    }
+
+    // ------------------------------------------------------------ pilot
+
+    pub fn pilot_context(&self, snap: &Snapshot) -> PilotContext {
+        PilotContext {
+            flight_state: snap.flight_state,
+            speed_level: snap.speed_level,
+            trim: snap.trim,
+            link_mode: self.controller.in_link_mode(),
+        }
+    }
+
+    /// one sample of the pilot's device at `now` (`age_ms` old already). the
+    /// virtual controller's sticks follow it, so a script reading Joystick
+    /// sees the pilot's real sticks
+    pub fn pilot_input(
+        &mut self,
+        now: Duration,
+        input: &controller_io::PilotInput,
+        age_ms: f64,
+        snap: &Snapshot,
+    ) -> Vec<Action> {
+        let s = input.sticks.clamped();
+        self.controller.sticks = StickPositions {
+            lx: s.left_x,
+            ly: s.left_y,
+            rx: s.right_x,
+            ry: s.right_y,
+        };
+        if !input.connected {
+            self.controller.sticks = StickPositions::default();
+        }
+        let ctx = self.pilot_context(snap);
+        let actions = self.pilot.input(now, input, age_ms, &ctx);
+        self.pilot_actions(now, actions, snap)
+    }
+
+    /// the controller firmware's clock tick
+    pub fn pilot_tick(&mut self, now: Duration, snap: &Snapshot) -> Vec<Action> {
+        let ctx = self.pilot_context(snap);
+        let actions = self.pilot.tick(now, &ctx);
+        self.pilot_actions(now, actions, snap)
+    }
+
+    pub fn pilot_status(&self, now: Duration, snap: &Snapshot) -> PilotStatus {
+        self.pilot.status(now, &self.pilot_context(snap))
+    }
+
+    fn pilot_actions(
+        &mut self,
+        now: Duration,
+        actions: Vec<PilotAction>,
+        snap: &Snapshot,
+    ) -> Vec<Action> {
+        let mut out = Vec::new();
+        for a in actions {
+            match a {
+                PilotAction::Radio(p) => {
+                    self.stats.pilot_packets += 1;
+                    let frame = p.to_frame(DeviceType::Controller, DeviceType::Drone);
+                    out.extend(self.for_drone(now, &frame, snap));
+                }
+                PilotAction::Backlight(on) => self.controller.backlight = on,
+                PilotAction::Notice(text) => {
+                    let n = self.pilot_notices.entry(text.clone()).or_default();
+                    *n += 1;
+                    if *n == 1 {
+                        eprintln!(
+                            "[device-emulator] drone {} controller: {text} (logged once, counted)",
+                            self.id
+                        );
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// handle one frame from the pc that arrived at `now`
@@ -431,7 +542,11 @@ impl Device {
             Packet::Joystick(_) | Packet::Button(_) => {
                 Err("the pc can't send controller input".into())
             }
-            p if self.draw(&p)? => Ok(Vec::new()),
+            p if self.draw(&p)? => {
+                self.controller.screen_revision += 1;
+                self.controller.drawn_by_script = true;
+                Ok(Vec::new())
+            }
             p => match light_record(&p) {
                 Some(rec) => {
                     self.controller.led = Some(rec);
@@ -806,10 +921,19 @@ impl Device {
     }
 
     fn push_sound(&mut self, e: SoundEvent) {
+        if self.app_sounds.len() == APP_SOUND_LIMIT {
+            self.app_sounds.pop_front();
+        }
+        self.app_sounds.push_back(e.clone());
         if self.sounds.len() == RECENT_LIMIT {
             self.sounds.pop_front();
         }
         self.sounds.push_back(e);
+    }
+
+    /// sounds since the last call (the app plays them)
+    pub fn drain_app_sounds(&mut self) -> Vec<SoundEvent> {
+        self.app_sounds.drain(..).collect()
     }
 
     fn record_light_event(&mut self, rec: Option<LedRecord>) {

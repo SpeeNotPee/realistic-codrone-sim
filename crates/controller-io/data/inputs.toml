@@ -1,0 +1,137 @@
+# controller-io settings: the usb serial link to the real controller, gamepads and
+# keyboard flight. same shape as the drone profile: every value is
+# {value, unit, source, note}; source is published, measured, estimated or assumed.
+# the loader rejects missing or unknown keys and wrong units (crates/controller-io/src/params.rs).
+# drone and controller FIRMWARE behaviour lives in profiles/cde-default.toml instead.
+
+# ---------------------------------------------------------------- real controller over usb serial
+
+[serial.vendor_id]
+value = 1155
+unit = "usb vid"
+source = "published"
+note = "0x0483 STMicroelectronics. codrone_edu opens the first serial port with this vendor id (measured: 0483:5740, 'STM32 Virtual ComPort in FS Mode')"
+
+[serial.baud]
+value = 57600
+unit = "baud"
+source = "published"
+note = "codrone_edu opens the port at 57600 (the usb cdc port ignores it, kept for the windows driver)"
+
+[serial.poll_interval]
+value = 0.002
+unit = "s"
+source = "measured"
+note = "gap between Joystick requests to the controller. 30/30 answered at 2, 4, 6, 10 and 20 ms gaps, reply in about 0.3 ms (hw spike 2026-12-08, drone off). the usb hop drops nothing"
+
+[serial.reply_timeout]
+value = 0.02
+unit = "s"
+source = "assumed"
+note = "a Joystick request with no reply after this counts as unanswered (replies took 0.2-0.7 ms)"
+
+[serial.read_timeout]
+value = 0.001
+unit = "s"
+source = "assumed"
+note = "how long one serial read blocks; short so the poll loop keeps its 2 ms rhythm"
+
+[serial.rescan_interval]
+value = 1.0
+unit = "s"
+source = "assumed"
+note = "how often the port list is scanned for a (re)plugged controller"
+
+[serial.link_retry_interval]
+value = 0.5
+unit = "s"
+source = "assumed"
+note = "ModeController 0x80 (LINK) is sent again this often until the Ack or the joystick push stream shows up"
+
+[serial.push_timeout]
+value = 0.5
+unit = "s"
+source = "assumed"
+note = "no pushed Joystick for this long while in LINK = the Mode button was probably pressed (push stream measured at about 25 Hz). LINK is then requested again"
+
+[serial.info_retry_interval]
+value = 1.0
+unit = "s"
+source = "assumed"
+note = "Information (firmware version) is asked again this often until the controller answers"
+
+[serial.drone_probe_interval]
+value = 1.0
+unit = "s"
+source = "assumed"
+note = "an Information request addressed to the drone goes out this often. with the drone off nothing answers (hw spike: drone requests got no replies of their own), so any frame from the drone (0x10) means a real drone is on: the app shows a danger banner"
+
+[serial.button_stale]
+value = 0.3
+unit = "s"
+source = "assumed"
+note = "a held button sends Press every 80 ms (measured); a held bit with no Press for this long is released, in case its Up was missed"
+
+[serial.unplug_errors]
+value = 3
+unit = "count"
+source = "assumed"
+note = "this many write or read errors in a row = the controller was unplugged"
+
+[serial.restore_repeats]
+value = 3
+unit = "count"
+source = "assumed"
+note = "ModeController 0x10 (remote control) is sent this many times on exit, 6 ms apart, so a dropped packet doesn't leave the controller in LINK"
+
+[serial.restore_gap]
+value = 0.006
+unit = "s"
+source = "assumed"
+note = "gap between the restore packets"
+
+[serial.stats_window]
+value = 1.0
+unit = "s"
+source = "assumed"
+note = "samples per second and round trip are averaged over this window"
+
+# ---------------------------------------------------------------- gamepads (gilrs)
+
+[gamepad.deadzone]
+value = 0.08
+unit = "1"
+source = "assumed"
+note = "SIMULATOR ADDITION, not on the real controller (its raw sticks read exactly 0 at rest, hardware-notes.md). gamepad sticks drift, so axis values under this fraction of full travel read 0 and the rest is rescaled to 0..100"
+
+[gamepad.trigger_threshold]
+value = 0.5
+unit = "1"
+source = "assumed"
+note = "an analog trigger (L2/R2) past this fraction of its travel counts as pressed"
+
+[gamepad.event_timeout]
+value = 0.01
+unit = "s"
+source = "assumed"
+note = "the gilrs thread wakes at least this often to look for the stop flag and hot plug"
+
+# ---------------------------------------------------------------- keyboard flight (last resort, ramped)
+
+[keyboard.ramp_rate]
+value = 250.0
+unit = "stick/s"
+source = "assumed"
+note = "a held flight key moves its axis toward full deflection at this rate (0 to 100 in 0.4 s). spec: keyboard flight is ramped"
+
+[keyboard.return_rate]
+value = 500.0
+unit = "stick/s"
+source = "assumed"
+note = "a released key lets its axis spring back to 0 at this rate (100 to 0 in 0.2 s), also used while reversing"
+
+[keyboard.max_deflection]
+value = 100.0
+unit = "stick"
+source = "assumed"
+note = "the furthest a key pushes an axis. 100 = full stick like the real controller's -100..100 range"

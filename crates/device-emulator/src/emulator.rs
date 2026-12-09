@@ -1,14 +1,25 @@
 //! an emulator run: binds the ports (127.0.0.1 only), starts the physics,
-//! drone and control threads, and stops them again. the binary and the
-//! integration tests both drive it through this.
+//! drone and control threads, and stops them again. the binary, the desktop
+//! app and the integration tests all drive it through this.
+//!
+//! the app's runtime api (all cheap and non blocking, `drone` = 0-based index):
+//! snapshot, pilot_sender / pilot_status (the emulated controller firmware
+//! for a pilot's device), reset, set_battery, set_environment, time scale
+//! (pause, slow motion), controller_screen, drain_sounds, script_connected,
+//! link_stats, physics_step_time and discovery (the file `codrone-sim run`
+//! looks for).
 
 use crate::args::{Config, realism_name};
 use crate::control::{self, ControlTarget};
-use crate::device::{Device, DeviceSetup, Stream, stream_seed};
-use crate::physics::{self, Physics, PhysicsShared};
-use crate::server::{self, Clock, DroneShared};
+use crate::device::{Device, DeviceSetup, SoundEvent, Stream, stream_seed};
+use crate::discovery::DiscoveryFile;
+use crate::physics::{self, Physics, PhysicsMsg, PhysicsShared};
+use crate::pilot::PilotStatus;
+use crate::screen::{HEIGHT, WIDTH};
+use crate::server::{self, Clock, DroneShared, lock};
+use controller_io::PilotInput;
 use serde::Serialize;
-use sim_core::Environment;
+use sim_core::{Environment, Realism, Snapshot};
 use std::net::{SocketAddr, TcpListener};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -65,6 +76,66 @@ impl StopSignal {
     }
 }
 
+/// feeds one pilot device into one drone's emulated controller. cheap to
+/// clone; `send` runs the controller firmware on the calling thread, so a
+/// sample reaches the radio link without waiting for a frame
+#[derive(Clone)]
+pub struct PilotSender {
+    drone: Arc<DroneShared>,
+}
+
+impl PilotSender {
+    pub fn send(&self, input: PilotInput) {
+        self.drone.pilot_input(&input);
+    }
+
+    /// 0-based drone index
+    pub fn drone(&self) -> usize {
+        self.drone.index
+    }
+}
+
+impl std::fmt::Debug for PilotSender {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "PilotSender(drone {})", self.drone.index)
+    }
+}
+
+/// the virtual controller's 128 x 64 lcd for the app to draw
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenView {
+    pub width: usize,
+    pub height: usize,
+    /// row major, 1 = dark pixel, 0 = light
+    pub pixels: Vec<u8>,
+    /// goes up on every Display packet, so the app redraws only on change
+    pub revision: u64,
+    /// a script drew on it (otherwise the app shows its own controller screen)
+    pub drawn_by_script: bool,
+    pub backlight: bool,
+    /// strings drawn so far, as text (the glyphs are drawn as boxes)
+    pub texts: Vec<String>,
+}
+
+/// radio link quality for the HUD
+#[derive(Clone, Debug, PartialEq)]
+pub struct LinkStats {
+    /// drone packets that reached the radio (script and pilot)
+    pub packets: u64,
+    /// lost for coming too close to the previous one
+    pub drops: u64,
+    /// drone requests answered and lost (Realistic mode loses some)
+    pub answered: u64,
+    pub lost_replies: u64,
+    /// of `packets`, sent by the controller firmware for the pilot
+    pub pilot_packets: u64,
+    /// mean of the recent request round trips, ms
+    pub recent_round_trip_ms: Option<f64>,
+    /// how long a command takes to reach the firmware, ms
+    pub command_delay_ms: f64,
+    pub realism: Realism,
+}
+
 /// a running emulator
 pub struct Emulator {
     config: Config,
@@ -73,6 +144,7 @@ pub struct Emulator {
     signal: Arc<StopSignal>,
     threads: Vec<JoinHandle<()>>,
     stopped: bool,
+    physics: Arc<PhysicsShared>,
 }
 
 fn bind(port: u16) -> std::io::Result<TcpListener> {
@@ -138,7 +210,11 @@ impl Emulator {
             drones.push(d);
         }
 
+        for d in &drones {
+            d.start_pilot_clock();
+        }
         let s = signal.clone();
+        let shared_physics = shared.clone();
         let target = Arc::new(ControlTarget {
             drones: drones.clone(),
             physics: shared,
@@ -152,7 +228,146 @@ impl Emulator {
             signal,
             threads,
             stopped: false,
+            physics: shared_physics,
         })
+    }
+
+    fn drone(&self, drone: usize) -> Option<&Arc<DroneShared>> {
+        self.drones.get(drone)
+    }
+
+    /// write the discovery file (Config.discovery_file) the way the headless
+    /// binary does, so `codrone-sim run` finds this emulator. Ok(None) when no
+    /// path is configured. the file is removed when the returned value drops
+    /// (only if it still names this process)
+    pub fn discovery(&self) -> std::io::Result<Option<DiscoveryFile>> {
+        match &self.config.discovery_file {
+            Some(path) => {
+                DiscoveryFile::write(path, &self.ready_line(), std::process::id()).map(Some)
+            }
+            None => Ok(None),
+        }
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    /// the latest physics state of a drone
+    pub fn snapshot(&self, drone: usize) -> Option<Snapshot> {
+        self.drone(drone).map(|d| d.snapshot())
+    }
+
+    /// a sender for a pilot's device, flying `drone` through its controller
+    pub fn pilot_sender(&self, drone: usize) -> Option<PilotSender> {
+        self.drone(drone).map(|d| PilotSender { drone: d.clone() })
+    }
+
+    pub fn pilot_status(&self, drone: usize) -> Option<PilotStatus> {
+        let d = self.drone(drone)?;
+        let snap = d.snapshot();
+        let now = d.clock.now();
+        Some(lock(&d.device).pilot_status(now, &snap))
+    }
+
+    /// a fresh landed drone at the origin with a full battery (walls stay);
+    /// the controller firmware's gestures start over too
+    pub fn reset(&self, drone: usize) {
+        if let Some(d) = self.drone(drone) {
+            lock(&d.device).pilot.reset();
+            d.send_physics(PhysicsMsg::Reset { drone });
+        }
+    }
+
+    /// battery state of charge, 0..100 %
+    pub fn set_battery(&self, drone: usize, percent: f64) {
+        if let Some(d) = self.drone(drone) {
+            let percent = if percent.is_finite() {
+                percent.clamp(0.0, 100.0)
+            } else {
+                100.0
+            };
+            d.send_physics(PhysicsMsg::SetBattery { drone, percent });
+        }
+    }
+
+    /// realism toggle and factors for every drone, from the next tick; the
+    /// flight carries on. the radio link's realism follows
+    pub fn set_environment(&self, env: Environment) {
+        *lock(&self.physics.environment) = env;
+        for d in &self.drones {
+            lock(&d.device).set_environment(env);
+        }
+        if let Some(d) = self.drones.first() {
+            d.send_physics(PhysicsMsg::SetEnvironment(env));
+        }
+    }
+
+    pub fn environment(&self) -> Environment {
+        *lock(&self.physics.environment)
+    }
+
+    /// 1.0 wall clock, 0.5 / 0.25 slow motion, 0 paused (clamped to
+    /// physics::TIME_SCALE_RANGE). scripts and the radio keep wall time
+    pub fn set_time_scale(&self, scale: f64) {
+        self.physics.set_time_scale(scale);
+    }
+
+    pub fn time_scale(&self) -> f64 {
+        self.physics.time_scale()
+    }
+
+    pub fn controller_screen(&self, drone: usize) -> Option<ScreenView> {
+        let d = self.drone(drone)?;
+        let dev = lock(&d.device);
+        let c = &dev.controller;
+        let pixels = (0..HEIGHT as i32)
+            .flat_map(|y| (0..WIDTH as i32).map(move |x| (x, y)))
+            .map(|(x, y)| u8::from(c.screen.get(x, y)))
+            .collect();
+        Some(ScreenView {
+            width: WIDTH,
+            height: HEIGHT,
+            pixels,
+            revision: c.screen_revision,
+            drawn_by_script: c.drawn_by_script,
+            backlight: c.backlight,
+            texts: c.screen.texts.iter().map(|t| t.text.clone()).collect(),
+        })
+    }
+
+    /// buzzer and vibration events since the last call
+    pub fn drain_sounds(&self, drone: usize) -> Vec<SoundEvent> {
+        self.drone(drone)
+            .map(|d| lock(&d.device).drain_app_sounds())
+            .unwrap_or_default()
+    }
+
+    /// a script is connected to this drone's port
+    pub fn script_connected(&self, drone: usize) -> bool {
+        self.drone(drone).is_some_and(|d| d.client_connected())
+    }
+
+    pub fn link_stats(&self, drone: usize) -> Option<LinkStats> {
+        let d = self.drone(drone)?;
+        let dev = lock(&d.device);
+        let link = dev.link();
+        let c = link.counters();
+        Some(LinkStats {
+            packets: c.offered,
+            drops: c.offered - c.accepted,
+            answered: c.answered,
+            lost_replies: c.lost_replies,
+            pilot_packets: dev.stats.pilot_packets,
+            recent_round_trip_ms: link.recent_round_trip().map(|d| d.as_secs_f64() * 1000.0),
+            command_delay_ms: link.command_delay().as_secs_f64() * 1000.0,
+            realism: link.realism(),
+        })
+    }
+
+    /// recent mean cost of one physics tick (all drones), None before the first
+    pub fn physics_step_time(&self) -> Option<std::time::Duration> {
+        self.physics.step_time()
     }
 
     pub fn drone_ports(&self) -> Vec<u16> {
@@ -232,5 +447,21 @@ impl Emulator {
 impl Drop for Emulator {
     fn drop(&mut self) {
         self.stop_threads();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_send_sync<T: Send + Sync>() {}
+
+    #[test]
+    fn the_emulator_and_its_handles_are_send_and_sync() {
+        assert_send_sync::<Emulator>();
+        assert_send_sync::<PilotSender>();
+        assert_send_sync::<ScreenView>();
+        assert_send_sync::<LinkStats>();
+        assert_send_sync::<PilotStatus>();
     }
 }

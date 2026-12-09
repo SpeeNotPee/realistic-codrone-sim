@@ -30,6 +30,10 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 bevy_egui = "=0.43.1"
 # live stick and frame time plots (0.37 is the release for egui 0.36)
 egui_plot = "=0.37.0"
+# controller-io: the real controller over usb serial (finds it by usb vendor id)
+serialport = "4.10.1"
+# controller-io: gamepads on their own thread (bevy_gilrs is off, see bevy above)
+gilrs = "0.11.2"
 # crates of this workspace
 cde-protocol = { path = "crates/cde-protocol" }
 controller-io = { path = "crates/controller-io" }

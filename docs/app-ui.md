@@ -1,0 +1,147 @@
+# App UI and audio
+
+This document describes the desktop app's main menu, panels, settings page, the copy of the controller screen, the physics presets and the synthesized audio. The code lives in `crates/app/src/ui/` and `crates/app/src/sound.rs` (with `sound/`); the data files are under `assets/ui/` and `assets/presets/`. The rendering, cameras, HUD and key handling are described in `docs/app.md`.
+
+## Overview
+
+| Part | Module | Shown when |
+| --- | --- | --- |
+| Main menu | `ui/menu.rs` | `AppState::Menu` |
+| Settings page | `ui/settings_page.rs` | opened from the menu |
+| Physics panel | `ui/physics.rs` | in flight, `OpenPanels.physics` (F1) |
+| Controller panel | `ui/controller.rs` | in flight, `OpenPanels.controller` (F2) |
+| Scripts panel | `ui/scripts.rs` | in flight, `OpenPanels.scripts` (F3) |
+| Controller screen copy | `ui/screen.rs` | whenever a script has drawn on the controller screen |
+| Audio | `sound.rs`, `sound/` | always |
+
+Everything the UI and the audio take from the running simulator goes through `ui/bridge.rs`, a thin layer over `SimLink` and the device-emulator's app API (`environment`, `set_environment`, `controller_screen`, `drain_sounds`, `pilot_status`, `link_stats`). The panels are egui windows drawn in bevy_egui's `EguiPrimaryContextPass`. They can be moved, resized and closed. Panel keys (F1 to F3), Esc and the other flight keys belong to the core plugins.
+
+The logic behind the panels is kept out of the drawing code and unit tested: presets and their validation (`ui/presets.rs`), effect sizes (`ui/effects.rs`), the centre-and-extent check (`ui/extent.rs`), the stick history (`ui/history.rs`), the script runner (`ui/runner.rs`), the screen pixel conversion (`ui/screen.rs`), the synthesizer (`sound/synth.rs`), panning (`sound/spatial.rs`) and the sound event scheduling (`sound/events.rs`).
+
+### Colours and text size
+
+The interface uses the Okabe-Ito palette by default, which stays distinguishable with the common forms of colour blindness: sky blue for good or connected, orange for warnings, vermillion for failures and danger, bluish green for information. Good and bad also differ in brightness, and every status carries a word or a symbol (PASS, "not yet: min", "unplugged"), so no information depends on colour alone. Settings > Interface can switch to conventional traffic-light colours. Field elements always keep their real colours; the palette only affects the panels.
+
+The UI scale (Settings > Interface) sets egui's zoom factor, which scales all text and widgets, the HUD included. Its range comes from `assets/ui/ui.toml`.
+
+## Main menu
+
+The menu lists the spec's entries in order: Free flight, Practice, Competition, Scripts, Calibration, Course editor, Settings and Quit.
+
+- **Free flight** switches to `AppState::Flying`.
+- **Practice, Competition and Course editor** are shown but disabled until M5; **Calibration** until M6.
+- **Scripts** switches to flight with the Scripts panel open, so the field is visible while a script flies.
+- **Settings** opens the settings page.
+- **Quit** exits the app.
+
+Below the buttons, a status line says whether the simulator runs and whether a script is connected. The simulator keeps running while the menu is shown.
+
+## Physics panel
+
+The panel edits the environment that `sim_core::Environment` supports today and applies it through `Emulator::set_environment` and `Emulator::set_battery`.
+
+- **Realism switch.** Ideal or Realistic. The switch applies at once; the other changes wait for **Apply**.
+- **Presets.** A drop-down of the presets in `assets/presets/` plus the user's own presets. Choosing one fills the form; nothing changes in the sim until Apply.
+- **Factors.** Each factor has its own on/off switch. A factor that is off uses standard conditions (15 °C, dry air, 101.325 kPa, the profile's reference battery temperature), so pilots can isolate one effect.
+
+| Factor | Range (SPEC factor table) | Effect shown |
+| --- | --- | --- |
+| Air temperature | −10 to 45 °C | thrust change at the same rotor speed |
+| Relative humidity | 0 to 100 % | thrust change at the same rotor speed |
+| Venue elevation or air pressure | −100 to 2,500 m, or 80 to 105 kPa | thrust change; the other unit is shown beside it (ISA pressure, or pressure altitude) |
+| Battery temperature | −10 to 45 °C (the spec gives no range; the air temperature's is used) | capacity and resistance multipliers |
+| Starting battery | 0 to 100 % | maximum thrust at full throttle against a full battery, and the open-circuit voltage |
+
+- **Totals.** The computed air density and the total thrust change against standard air (1.225 kg/m³). A note explains that the firmware compensates: in a hover a density change shows as throttle headroom, climb rate and battery drain, not as the drone dropping.
+- **Apply / Revert.** Apply sends the environment (it takes effect from the next physics step and the flight continues) and sets the battery charge. Revert refills the form from the running sim. A label says whether the form matches the sim.
+- **Save as preset.** Writes the form to the user's data folder (`~/.local/share/codrone-sim/presets/`, `%APPDATA%\CoDroneSim\presets\`) with `source = "user"`.
+- **Time.** The time scale (real time, 0.5x, 0.25x, paused) is shown read-only; the keys that change it belong to the core plugins.
+- **Coming later.** Drafts, lighting, floor surface, radio link, battery health and drone condition are listed but disabled (M4); the second drone is M7.
+
+### How the effect sizes are computed
+
+All numbers come from sim-core's own functions, so the panel shows exactly what the flight model does and nothing is exaggerated:
+
+- Air density: `sim_core::environment::air_density` (the spec formula with the Buck equation). The motor model is T = k_T (ρ/ρ₀) ω², so at the same rotor speed thrust changes by ρ/ρ₀ − 1, with ρ₀ = `standard_air_density()`.
+- A factor's own effect is the change when only that factor goes back to its standard value, with the others as set. Warm air holds more water vapour, so the temperature and humidity effects overlap slightly; their product differs from the total by up to about one percentage point in the worst-case preset.
+- In Ideal mode the flight model uses standard air (`effective_air_density`), so every air factor shows "no effect".
+- Starting battery: maximum rotor speed is `speed_per_volt` × battery voltage, so maximum thrust goes with V². The panel shows (ocv(charge) / ocv(1))² − 1 using `sim_core::battery::ocv_at` and the running profile's curve, before any load sag.
+- Battery temperature: `sim_core::battery::capacity_factor` and `resistance_factor` (the profile's coefficients are assumed).
+
+Example values: 30 °C dry air at sea level is −4.9 % thrust; 0 °C is +5.5 %; 100 % humidity at 25 °C is about −1.2 %; 1,600 m elevation is about −17.6 % at constant temperature.
+
+### Presets
+
+Preset files use the same `{ value, unit, source, note }` shape as the drone profile. Every value in the bundled presets is `assumed`: they describe plausible practice conditions, not measured venues, and none of them is an official setting. A factor missing from a file is switched off.
+
+| Preset | Realism | Air temperature | Humidity | Elevation | Battery |
+| --- | --- | --- | --- | --- | --- |
+| Ideal | ideal | off (15 °C) | off (0 %) | off (sea level) | 100 % |
+| Home practice | realistic | 21 °C | 40 % | 0 m | 100 % |
+| Typical tournament gym | realistic | 24 °C | 50 % | 0 m | 100 % |
+| Worst-case venue | realistic | 32 °C | 80 % | 1,600 m | 100 % |
+
+Notes from the files: the home values are a heated room; the gym runs a few degrees warmer and more humid with spectators (not measured at any event); the worst case is an unconditioned gym on a hot, humid day at a high venue such as Denver, the same elevation as the spec's physics sanity test. Teams should set their own venue's elevation. Battery temperature is off in every preset.
+
+Validation on load (`Preset::validate`): known source (`published`, `measured`, `estimated`, `assumed`, `calibrated`, `user`; never `official`), a note on every assumed value, the expected unit, values inside the spec's ranges, pressure or elevation but not both, and no unknown fields. A broken file is reported in the panel and skipped. The bundled presets are also compiled into the binary, so a missing `assets` folder doesn't break the app; a test keeps the copies identical.
+
+## Controller panel
+
+- **Danger line.** If any device reports `drone_detected`, a large banner at the top says a real CoDrone answered and must be switched off.
+- **Pilot device.** Auto, controller, gamepad or keyboard (`settings.input.pilot_device`), and which device flies the drone now.
+- **Devices.** One row per device from `SimLink::devices()`: source, connected or unplugged, LINK mode, firmware, samples per second, round trip and the last error. Clicking a device makes the plot and the check follow it; otherwise they follow the device that flies the drone.
+- **Live sticks.** A plot of the last 2 s of all four axes (window from `ui.toml`), the two stick positions, and lights for all 11 buttons with codes from `docs/hardware-notes.md` (L1 L2 R1 R2, the D-pad, H S P), plus the raw button mask. With no device sample (keyboard flight) the panel shows the sticks and buttons the emulated controller firmware received last.
+- **Latency.** Sample age (device read to this frame), the controller's USB round trip, the controller firmware's input-to-radio time and the emulated radio's command delay. Samples reach the physics on the device thread, without waiting for a frame.
+- **Centre-and-extent check.** Hands off, then Start: the check records each axis at rest (mean and jitter), then the pilot moves both sticks to every edge. An axis passes when it rests exactly at the expected centre and reaches both ends. The expectations are the measured ones in `assets/ui/ui.toml`: centre 0 with no jitter and travel from −100 to +100 (`docs/hardware-notes.md`, 2026-12-08, check 4).
+- **Controller firmware.** From `Emulator::pilot_status`: speed level, trim, gesture in progress, last action, the device feeding it, inputs per second, whether Control packets are being sent, lost signal, and whether the emulated controller is in LINK mode (a script flies).
+
+## Scripts panel
+
+- **Hook status.** Whether the simulator runs, the discovery file path (and whether it exists), the drone TCP port(s), the control port, and whether a script is connected.
+- **From a terminal.** `codrone-sim run my_script.py`, in the Python environment where `codrone-sim` is installed.
+- **Run and Stop.** A path field, the target drone, Run and Stop. Run starts `codrone-sim run --drone N [--discovery-file PATH] <script>` as a child process in the script's folder. The executable is looked up on `PATH`, then in a `.venv` next to the app or in one of its parent folders (`.venv/bin/codrone-sim`, or `.venv\Scripts\codrone-sim.exe` on Windows); if it can't be found the panel says how to install it. Stop sends an emergency stop if the drone is in the air (the spec's Run script button) and kills the process.
+- **Console.** Standard output and standard error, line by line, captured by two reader threads so the UI never blocks; `PYTHONUNBUFFERED=1` makes lines appear as they are printed. The exit code is shown after the last line. The console keeps the newest lines (`ui.toml`).
+
+`codrone-sim run` never falls back to the real controller (see `docs/DECISIONS.md`), so nothing started from this panel can fly a real drone.
+
+## Settings page
+
+Tabs:
+
+- **Video:** quality preset, resolution scale, VSync, frame-rate cap (the core plugins apply them).
+- **Audio:** master volume, mute, propeller level, effects level, low-battery beeps.
+- **Interface:** UI scale, colourblind-safe palette, whether to show the controller screen copy.
+- **Controls:** the key bindings, read-only for now (the settings file can change them).
+- **Input:** the pilot device.
+
+Changes apply at once; **Save** writes the settings file through `Settings::save()`.
+
+## Controller screen copy
+
+Whenever `Emulator::controller_screen` reports that a script drew on the screen, a small window shows the 128 × 64 monochrome screen as an egui texture with nearest-neighbour filtering. Each LCD pixel is a whole number of screen pixels (`screen.scale` in `ui.toml`, times the UI scale), so the pixels stay crisp. The texture is only re-uploaded when the screen's revision changes. Strings that the library draws through its canvas helpers arrive as pixels and look right; text sent as DisplayDrawString packets is drawn as boxes (the controller's font isn't available) and listed under the copy. The LCD colours are assumed.
+
+## Audio
+
+One custom bevy_audio source (`SynthAudio`, a `Decodable`) plays for the whole run. Its decoder runs on the audio thread and produces stereo samples at 44.1 kHz. Once per frame the main thread writes the decoder's inputs into atomics: the four rotor speeds from the latest snapshot, the drone's left and right gains, the volumes, and tone and impact commands. Tone commands go through small seqlocked slots. Every 64 frames (about 1.5 ms) the decoder copies the atomics into plain values. Nothing on the audio side allocates, locks or waits. On a machine without an audio device, bevy logs a warning and never pulls the decoder; nothing else changes.
+
+**Propellers.** Each motor has a rotor phase advanced by its speed (smoothed over 15 ms to hide frame steps). The blade-pass frequency is rev/s × blades, with four harmonics (levels 1, 0.5, 0.3, 0.15), a small once-per-revolution tone and low-passed noise. A motor's level is ((ω − 30 rad/s) / 2,600 rad/s)², so throttle changes and battery sag are audible in pitch and loudness, and a stopped motor is silent. At the default profile's hover speed (about 2,600 rad/s) the blade-pass frequency is about 830 Hz. Sound stops while the sim is paused.
+
+**Position.** The props, the drone buzzer and impacts sit at the drone. The listener is the active 3D camera (the pilot station by default). The level falls as 1/distance beyond 1 m and equal-power panning follows the angle to the listener's right ear (pan width 0.8). Controller sounds (its buzzer, vibration, low-battery beeps) play centred, at the pilot.
+
+**Buzzer and vibration.** Events from `Emulator::drain_sounds` become square-wave tones. Hz mode plays the given frequency; Scale mode maps note indices to equal temperament (note 0 = C1, A4 = 440 Hz); Mute is a rest; the Reserve modes queue after the current sound and keep time; Stop clears the queue; a time of 65,535 ms plays until stopped. Vibration (on, off and total ms) plays as a quiet 170 Hz buzz with the same pattern, because there's no rumble device to drive.
+
+**Low battery (assumed).** Two short 2 kHz beeps every 10 s while the reported battery is below 20 %. The real drone's and controller's low-battery behaviour hasn't been measured (hardware check 10), so this is a placeholder that Settings > Audio can switch off.
+
+**Impacts.** When the snapshot goes from airborne to `on_ground` faster than 0.6 m/s (a normal landing is slower), a short knock plays at the drone, at full level for 4.4 m/s (an emergency stop from 1 m).
+
+Every synthesis parameter is in `assets/ui/audio.toml`, marked `assumed` with a note. A recording of a real CoDrone EDU hovering, climbing and landing would let the propeller values be fitted.
+
+## Test hooks
+
+`CODRONE_SIM_OPEN_PANELS` opens panels at startup, for screenshots and tests: a comma-separated list of `physics`, `controller`, `scripts`, `perf` (these also switch to flight), `settings` or `settings:<tab>` (`video`, `audio`, `interface`, `controls`, `input`), and `preset:<file name>` (fills the physics form from `assets/presets/<file name>.toml` without applying it). For example:
+
+```bash
+CODRONE_SIM_OPEN_PANELS=physics,preset:worst-case-venue target/debug/realistic-codrone-sim --screenshot /tmp/physics.png --frames 60
+```
+
+`CODRONE_SIM_ASSETS` points the UI at another `assets` folder.
