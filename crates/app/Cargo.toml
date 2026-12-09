@@ -12,7 +12,14 @@ name = "realistic-codrone-sim"
 path = "src/main.rs"
 
 [dependencies]
-# crate links get added when the code actually uses them (cargo warns otherwise)
+bevy.workspace = true
+bevy_egui.workspace = true
+egui_plot.workspace = true
+controller-io.workspace = true
+device-emulator.workspace = true
+sim-core.workspace = true
+serde.workspace = true
+toml = { workspace = true, features = ["display"] }
 
 [lints]
 workspace = true
