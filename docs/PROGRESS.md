@@ -109,7 +109,7 @@ Acceptance: Bevy app with the gym and netted field, all cameras, both flight vie
   - synthesized propeller sound following motor speed, buzzer, beeps
   - `docs/app.md`, `docs/app-ui.md`
 - [x] `codrone-sim run` flies the app (checked with the real library: takeoff to 74.7 cm, land, Ready)
-- [ ] Windows build passes CI
+- [x] Windows build passes CI (2026-12-09: all 26 jobs green; the Windows app job takes about 29 minutes cold, Ubuntu about 11)
 - [ ] The team flies the simulator with the real controller on Linux (`docs/hw-check-5.md` part B)
 - [ ] Hardware check 5 on the real drone: a pilot confirms or corrects every mapping row (`docs/hw-check-5.md` part A)
 - [ ] Benchmark log from the school-laptop-class machine (bebian), Low preset at 1080p
