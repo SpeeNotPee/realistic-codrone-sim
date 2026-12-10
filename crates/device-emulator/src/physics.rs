@@ -54,8 +54,9 @@ pub enum PhysicsMsg {
     ClearWalls {
         drone: Option<usize>,
     },
-    /// a new environment for every drone (and for drones reset later)
-    SetEnvironment(Environment),
+    /// a new environment for every drone (and for drones reset later). boxed,
+    /// the M4 groups make Environment much bigger than the other messages
+    SetEnvironment(Box<Environment>),
 }
 
 /// what the other threads can read
@@ -185,6 +186,7 @@ impl Physics {
                 }
             }
             PhysicsMsg::SetEnvironment(env) => {
+                let env = *env;
                 self.env = env;
                 for d in &mut self.drones {
                     d.sim.set_environment(env);
@@ -465,7 +467,7 @@ mod tests {
     fn a_new_environment_reaches_every_drone_and_later_resets() {
         let (shared, tx, stop, h) = start();
         let thin = Environment::isa(2500.0);
-        tx.send(PhysicsMsg::SetEnvironment(thin)).unwrap();
+        tx.send(PhysicsMsg::SetEnvironment(Box::new(thin))).unwrap();
         std::thread::sleep(Duration::from_millis(30));
         let a = shared.snapshots[0].lock().unwrap().air_density;
         let b = shared.snapshots[1].lock().unwrap().air_density;

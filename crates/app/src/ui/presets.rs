@@ -247,6 +247,8 @@ impl PhysicsForm {
                 .on
                 .then_some(self.battery_temperature.value),
             battery_start_charge: self.battery_start_pct / PERCENT,
+            // the M4 groups aren't in the form yet: neutral
+            ..std
         }
     }
 

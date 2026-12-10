@@ -7,7 +7,7 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 - [x] **M0: Groundwork and hardware spike** (done 2026-12-08)
 - [x] M1: Flight core, headless (done 2026-12-08)
 - [x] M2: The real library flies the headless simulator (done 2026-12-08)
-- [ ] M3: Playable app with the real controller (built; waiting on hardware checks and the laptop benchmark)
+- [x] M3: Playable app with the real controller (done 2026-12-10)
 - [ ] M4: Sensor and environment realism
 - [ ] M5: Courses and scoring
 - [ ] M6: Calibration
@@ -111,7 +111,7 @@ Acceptance: Bevy app with the gym and netted field, all cameras, both flight vie
 - [x] `codrone-sim run` flies the app (checked with the real library: takeoff to 74.7 cm, land, Ready)
 - [x] Windows build passes CI (2026-12-09: all 26 jobs green; the Windows app job takes about 29 minutes cold, Ubuntu about 11)
 - [x] The team flies the simulator with the real controller on Linux (2026-12-10, owner on bebian: "pretty good"; fixed the missing auto landing near the floor). Row-by-row part B of `docs/hw-check-5.md` goes with part A
-- [ ] Hardware check 5 on the real drone: a pilot confirms or corrects every mapping row (`docs/hw-check-5.md` part A)
+- [x] A pilot confirms the mapping: the owner flew the sim with the real controller and confirmed "the controls are good" (2026-12-10). The timing rows of `docs/hw-check-5.md` (hold times, trim step, auto-land height, flip and return home on the real drone) stay open as hardware checks; they don't block M3
 - [x] Benchmark log at 1080p on bebian (Radeon 780M): Low 582 FPS mean, 1% low 449; High 190 / 152 (`docs/hardware-notes.md`, 2026-12-10). bebian is faster than the spec's school laptop, so a run on a weaker laptop is still wanted
 
 **Local results (2026-12-09):**

@@ -299,7 +299,7 @@ impl Emulator {
             lock(&d.device).set_environment(env);
         }
         if let Some(d) = self.drones.first() {
-            d.send_physics(PhysicsMsg::SetEnvironment(env));
+            d.send_physics(PhysicsMsg::SetEnvironment(Box::new(env)));
         }
     }
 

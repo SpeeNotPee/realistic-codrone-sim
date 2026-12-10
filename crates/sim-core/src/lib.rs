@@ -14,6 +14,7 @@ pub mod body;
 pub mod clock;
 pub mod command;
 pub mod contact;
+pub mod effects;
 pub mod environment;
 pub mod estimator;
 pub mod firmware;

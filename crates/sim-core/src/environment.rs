@@ -3,6 +3,8 @@
 //! air density uses the spec formula: rho = (p - e)/(R_d T) + e/(R_v T),
 //! e = RH * e_s(T), with the Buck equation for e_s.
 
+use crate::math::Vec3;
+
 /// Ideal: no noise, drift, wind, battery sag or environment effects (standard
 /// air; the battery still drains, it just never sags under load). Realistic:
 /// every modelled effect is on. see SPEC "Realism modes".
@@ -51,6 +53,178 @@ pub struct Environment {
     pub battery_temperature_c: Option<f64>,
     /// state of charge at the start of the run, 0..1
     pub battery_start_charge: f64,
+    // M4 factors. every group has an `enabled` switch (spec: each factor can be
+    // isolated); a disabled group is neutral, and Ideal mode ignores all of them
+    pub drafts: Drafts,
+    pub lighting: Lighting,
+    pub floor: Floor,
+    pub radio: RadioConditions,
+    pub battery_health: BatteryHealth,
+    pub condition: DroneCondition,
+}
+
+/// most vents, fans or doorways one environment holds (keeps Environment Copy)
+pub const MAX_VENTS: usize = 4;
+/// most sunlight patches one environment holds
+pub const MAX_SUN_PATCHES: usize = 4;
+
+/// moving air: steady wind, gusts, turbulence and placed sources
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Drafts {
+    pub enabled: bool,
+    /// steady wind over the whole room, world frame (x forward, y left, z up), m/s
+    pub wind: Vec3,
+    /// peak extra speed of a gust, m/s
+    pub gust_strength: f64,
+    /// turbulence intensity, m/s rms
+    pub turbulence: f64,
+    pub vents: [Option<Vent>; MAX_VENTS],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum VentKind {
+    /// hvac outlet: a jet that widens and slows with distance
+    #[default]
+    Vent,
+    /// a fan: like a vent, usually stronger and wider
+    Fan,
+    /// an open door: a wide, slow sheet of air
+    Doorway,
+}
+
+/// one placed air source
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Vent {
+    pub kind: VentKind,
+    /// outlet centre, world frame, m
+    pub position: Vec3,
+    /// blowing direction, world frame (normalised by the user of it)
+    pub direction: Vec3,
+    /// air speed at the outlet, m/s
+    pub speed: f64,
+    /// outlet radius (half width for a doorway), m
+    pub radius: f64,
+    /// distance at which the jet has died out, m
+    pub reach: f64,
+}
+
+/// room light: affects optical flow, range noise and reach, colour readings
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Lighting {
+    pub enabled: bool,
+    /// general illuminance on the floor, lux
+    pub illuminance_lux: f64,
+    pub sun_patches: [Option<SunPatch>; MAX_SUN_PATCHES],
+}
+
+/// a bright patch of sunlight on the floor
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SunPatch {
+    /// centre on the floor, world frame, m (z ignored)
+    pub center: Vec3,
+    pub radius: f64,
+    pub illuminance_lux: f64,
+}
+
+/// the floor surface presets of the spec; their optical and infrared
+/// properties live in a data file, not here
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum FloorSurface {
+    #[default]
+    GymHardwood,
+    CompetitionMat,
+    DarkCarpet,
+    GlossyTile,
+    PlainConcrete,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Floor {
+    pub enabled: bool,
+    pub surface: FloorSurface,
+}
+
+/// radio conditions on top of the measured link
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RadioConditions {
+    pub enabled: bool,
+    /// extra one way latency, ms
+    pub extra_latency_ms: f64,
+    /// extra jitter, ms (+-)
+    pub jitter_ms: f64,
+    /// extra packet loss, 0..1
+    pub loss: f64,
+    /// interference bursts per minute
+    pub bursts_per_minute: f64,
+    /// how long a burst blocks the link, ms
+    pub burst_length_ms: f64,
+}
+
+/// an aged battery
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BatteryHealth {
+    pub enabled: bool,
+    /// usable capacity as a share of new, 0..1
+    pub capacity_factor: f64,
+    /// internal resistance as a multiple of new, >= 1
+    pub resistance_factor: f64,
+}
+
+impl Default for BatteryHealth {
+    fn default() -> BatteryHealth {
+        BatteryHealth {
+            enabled: false,
+            capacity_factor: 1.0,
+            resistance_factor: 1.0,
+        }
+    }
+}
+
+/// the drone's own wear and tear
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DroneCondition {
+    pub enabled: bool,
+    /// thrust of each motor/prop as a share of healthy (chipped prop < 1),
+    /// order FR RR RL FL like Snapshot::motor_speeds
+    pub motor_thrust_factor: [f64; 4],
+    /// extra vibration from damaged props, 0 (none) .. 1 (badly damaged)
+    pub vibration: f64,
+    /// payload mass, kg (the published maximum is 5 g)
+    pub payload_kg: f64,
+    /// centre of mass offset from the geometric centre, body frame, m
+    pub com_offset: Vec3,
+    /// built in attitude bias (bent frame, sensor mounting), roll and pitch, deg
+    pub trim_offset_deg: [f64; 2],
+    pub sensor_bias: SensorBias,
+}
+
+impl Default for DroneCondition {
+    fn default() -> DroneCondition {
+        DroneCondition {
+            enabled: false,
+            motor_thrust_factor: [1.0; 4],
+            vibration: 0.0,
+            payload_kg: 0.0,
+            com_offset: Vec3::ZERO,
+            trim_offset_deg: [0.0; 2],
+            sensor_bias: SensorBias::default(),
+        }
+    }
+}
+
+/// fixed sensor offsets on top of the modelled noise and drift
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SensorBias {
+    /// body frame, deg/s
+    pub gyro_dps: Vec3,
+    /// body frame, m/s2
+    pub accel_ms2: Vec3,
+    /// added to both range sensors, m
+    pub range_m: f64,
+    /// added to the barometer, Pa
+    pub pressure_pa: f64,
+    /// optical flow scale error, 0 = none, 0.05 = reads 5 % fast
+    pub flow_scale: f64,
 }
 
 impl Environment {
@@ -71,6 +245,12 @@ impl Environment {
             relative_humidity: 0.0,
             battery_temperature_c: None,
             battery_start_charge: 1.0,
+            drafts: Drafts::default(),
+            lighting: Lighting::default(),
+            floor: Floor::default(),
+            radio: RadioConditions::default(),
+            battery_health: BatteryHealth::default(),
+            condition: DroneCondition::default(),
         }
     }
 
