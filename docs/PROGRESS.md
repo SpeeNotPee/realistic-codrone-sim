@@ -110,7 +110,7 @@ Acceptance: Bevy app with the gym and netted field, all cameras, both flight vie
   - `docs/app.md`, `docs/app-ui.md`
 - [x] `codrone-sim run` flies the app (checked with the real library: takeoff to 74.7 cm, land, Ready)
 - [x] Windows build passes CI (2026-12-09: all 26 jobs green; the Windows app job takes about 29 minutes cold, Ubuntu about 11)
-- [ ] The team flies the simulator with the real controller on Linux (`docs/hw-check-5.md` part B)
+- [x] The team flies the simulator with the real controller on Linux (2026-12-10, owner on bebian: "pretty good"; fixed the missing auto landing near the floor). Row-by-row part B of `docs/hw-check-5.md` goes with part A
 - [ ] Hardware check 5 on the real drone: a pilot confirms or corrects every mapping row (`docs/hw-check-5.md` part A)
 - [x] Benchmark log at 1080p on bebian (Radeon 780M): Low 582 FPS mean, 1% low 449; High 190 / 152 (`docs/hardware-notes.md`, 2026-12-10). bebian is faster than the spec's school laptop, so a run on a weaker laptop is still wanted
 
