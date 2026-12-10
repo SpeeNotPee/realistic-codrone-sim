@@ -134,6 +134,20 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 - **Probe quirk:** with stdin at end of file (`< /dev/null`) the probe quits at once, because end of input means "quit". Run it from a terminal, or keep stdin open.
 - **Still to do by hand:** sticks to full travel and every button (the probe prints min/max and the buttons seen), then flying the simulator with the controller (`docs/hw-check-5.md` part B).
 
+## 2026-12-10: M3 benchmark on bebian (1080p, fullscreen)
+
+- **Machine:** bebian, Ryzen 7 8745HS with Radeon 780M integrated graphics (RADV PHOENIX, Vulkan), 27 GiB RAM, Debian 13, GNOME on Wayland. The screen is a 1920x1080 capture card on HDMI, since bebian has no monitor.
+- **Run:** `realistic-codrone-sim --no-devices --no-discovery --fullscreen --quality <q> --benchmark <csv>` (the fixed 40 s circuit: takeoff, stick circuit, land), release build of commit afe026f, started over SSH into the logged-in session.
+- **Raw logs:** `docs/hw-results/2026-12-10_bench_low_1080_bebian.csv`, `docs/hw-results/2026-12-10_bench_high_1080_bebian.csv`.
+
+| Preset | Median frame | Mean FPS | 1% low FPS | Max frame | Physics step |
+| --- | --- | --- | --- | --- | --- |
+| Low | 1.70 ms | 582 | 449 | 7.3 ms | 2.7 µs |
+| High | 5.26 ms | 190 | 152 | 17.6 ms | n/a |
+
+- **Against the spec (school laptop, Low, 1080p: at least 60 FPS, 1% lows at least 50):** passes by a wide margin. bebian's 780M is faster than the spec's reference school laptop (4 cores, Iris Xe or a basic Radeon iGPU), so this doesn't prove a weaker laptop passes. That still needs a run on such a machine.
+- Startup to the first frame: 0.14 to 0.16 s.
+
 ## Checks proposed during M1
 
 These would replace `assumed` parameters in `profiles/cde-default.toml`.

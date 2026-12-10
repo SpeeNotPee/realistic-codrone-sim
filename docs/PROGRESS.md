@@ -112,7 +112,7 @@ Acceptance: Bevy app with the gym and netted field, all cameras, both flight vie
 - [x] Windows build passes CI (2026-12-09: all 26 jobs green; the Windows app job takes about 29 minutes cold, Ubuntu about 11)
 - [ ] The team flies the simulator with the real controller on Linux (`docs/hw-check-5.md` part B)
 - [ ] Hardware check 5 on the real drone: a pilot confirms or corrects every mapping row (`docs/hw-check-5.md` part A)
-- [ ] Benchmark log from the school-laptop-class machine (bebian), Low preset at 1080p
+- [x] Benchmark log at 1080p on bebian (Radeon 780M): Low 582 FPS mean, 1% low 449; High 190 / 152 (`docs/hardware-notes.md`, 2026-12-10). bebian is faster than the spec's school laptop, so a run on a weaker laptop is still wanted
 
 **Local results (2026-12-09):**
 - `cargo test --workspace`: 463 passed, 0 failed, 2 ignored
