@@ -100,7 +100,9 @@ def test_emergency_stop_cuts_the_motors(cde):
     r = cde.run(TAKEOFF + '''
 timed("estop", drone.emergency_stop)
 time.sleep(2)
-report("after", flight=drone.get_flight_state(), height=drone.get_height())
+# flight_now(): a fresh reply, not the library's cache (a late reply on a busy machine
+# leaves the cached Flight in place, the same as a lost reply on the real link)
+report("after", flight=flight_now(), height=drone.get_height())
 drone.close()
 ''', timeout=30)
     check_takeoff(r)
@@ -119,7 +121,7 @@ def test_stop_motors_is_an_emergency_stop(cde):
     r = cde.run(TAKEOFF + '''
 timed("stop", drone.stop_motors)
 time.sleep(2)
-report("after", flight=drone.get_flight_state())
+report("after", flight=flight_now())
 drone.close()
 ''', timeout=30)
     assert_duration(r.event("stop"), 0.03, 0.12, "same as emergency_stop()")
@@ -649,7 +651,7 @@ report("t3", ok=wait_for(ModeFlight.Flight))
 time.sleep(0.3)
 drone.sendStop()
 time.sleep(1.5)
-report("stopped", flight=drone.get_flight_state(), height=drone.get_height())
+report("stopped", flight=flight_now(), height=drone.get_height())
 drone.close()
 ''', timeout=60)
     assert r.event("took_off")["ok"] is True
