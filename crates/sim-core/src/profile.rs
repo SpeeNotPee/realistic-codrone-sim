@@ -226,6 +226,10 @@ pub struct FirmwareParams {
     /// share of the hover thrust during the roll over
     pub flip_rotate_thrust: f64,
     pub flip_min_height: f64,
+    /// m: a descent in Flight that brings the estimated height down to this lands
+    pub auto_land_height: f64,
+    /// m/s: only while sinking at least this fast (so hovering or climbing low doesn't)
+    pub auto_land_descent_speed: f64,
     /// trim values are clamped to +- this
     pub trim_range: f64,
     /// rad of roll/pitch offset per trim step
@@ -714,6 +718,8 @@ fn load_firmware(l: &mut Loader) -> Result<FirmwareParams, ProfileError> {
         flip_rotate_time,
         flip_rotate_thrust: l.fraction("firmware.flip_rotate_thrust", "1")?,
         flip_min_height: l.positive("firmware.flip_min_height", "m")?,
+        auto_land_height: l.positive("firmware.auto_land_height", "m")?,
+        auto_land_descent_speed: l.positive("firmware.auto_land_descent_speed", "m/s")?,
         trim_range: l.positive("firmware.trim_range", "trim")?,
         trim_angle_per_step: l
             .positive("firmware.trim_angle_per_step", "deg")?

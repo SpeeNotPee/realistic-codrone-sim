@@ -322,3 +322,53 @@ fn sticks_cancel_a_position_move() {
     sim.step();
     assert_eq!(sim.snapshot().movement_state, MovementState::Hovering);
 }
+
+// owner, 2026-12-10: the real drone lands by itself once a throttle descent gets
+// it to about 20-30 cm off the floor. position moves are left alone (unknown),
+// hover_throttle_is_lower_just_above_the_floor still flies one down to 4 cm
+#[test]
+fn throttle_down_close_to_the_floor_lands_by_itself() {
+    let mut sim = ideal();
+    take_off(&mut sim, 2.0);
+    let auto = profile().firmware.auto_land_height;
+    sim.apply(sticks(0.0, 0.0, 0.0, -60.0));
+    let landed_from = run_until(&mut sim, 6.0, |s| s.flight_state == FlightState::Landing)
+        .map(|_| sim.snapshot().estimate.height);
+    let h = landed_from.expect("a throttle-down descent ends in Landing");
+    assert!(
+        h <= auto + 0.01 && h > auto - 0.05,
+        "Landing began at {h:.3} m, auto land height {auto}"
+    );
+    // the stick is still held down: landing carries on to Ready, motors off
+    let ready = run_until(&mut sim, 5.0, |s| s.flight_state == FlightState::Ready);
+    assert!(
+        ready.is_some(),
+        "an auto landing finishes like a normal one"
+    );
+    assert_eq!(sim.snapshot().counts.landings, 1);
+    assert!(sim.snapshot().motor_duty.iter().all(|d| *d == 0.0));
+}
+
+#[test]
+fn takeoff_and_a_hover_above_the_auto_land_height_stay_up() {
+    let mut sim = ideal();
+    sim.apply(Command::TakeOff);
+    // takeoff climbs through the low band: no landing on the way up
+    let flight = run_until(&mut sim, 10.0, |s| {
+        assert_ne!(
+            s.flight_state,
+            FlightState::Landing,
+            "landed during takeoff"
+        );
+        s.flight_state == FlightState::Flight
+    });
+    assert!(flight.is_some());
+    // a slow descent that stops above the band keeps flying
+    let auto = profile().firmware.auto_land_height;
+    sim.apply(sticks(0.0, 0.0, 0.0, -30.0));
+    run_until(&mut sim, 5.0, |s| s.estimate.height < auto + 0.15).expect("descends");
+    sim.apply(sticks(0.0, 0.0, 0.0, 0.0));
+    let trace = record(&mut sim, 3.0);
+    assert!(trace.iter().all(|s| s.flight_state == FlightState::Flight));
+    assert!(trace.last().unwrap().estimate.height > auto);
+}

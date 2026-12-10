@@ -148,6 +148,13 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 - **Against the spec (school laptop, Low, 1080p: at least 60 FPS, 1% lows at least 50):** passes by a wide margin. bebian's 780M is faster than the spec's reference school laptop (4 cores, Iris Xe or a basic Radeon iGPU), so this doesn't prove a weaker laptop passes. That still needs a run on such a machine.
 - Startup to the first frame: 0.14 to 0.16 s.
 
+## 2026-12-10: Owner flew the M3 simulator with the real controller
+
+- **Setup:** bebian, real controller over USB in LINK, drone off, the app on a capture card (adds display lag, so feel isn't judged).
+- **Verdict:** "pretty good" overall. Re-calibration against real flights is expected later (M6).
+- **Difference found: auto landing near the floor.** The real drone lands by itself when a throttle descent brings it to about 20-30 cm. The simulator kept hovering there. Fixed: `firmware.auto_land_height` = 0.25 m (measured, by eye) and `firmware.auto_land_descent_speed` = 0.05 m/s (assumed). It applies to throttle descents (controller sticks or script Control packets) in Flight; position moves are left alone.
+- **Open:** the exact height; whether a level hover at that height, or a script position move down to it, also lands.
+
 ## Checks proposed during M1
 
 These would replace `assumed` parameters in `profiles/cde-default.toml`.

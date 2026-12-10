@@ -31,6 +31,7 @@ Do the steps in order. Note what happened and the time you measured.
 | A8 | Fly 1–2 m away from the taped takeoff spot, then **hold H**. | Hold time until it reacts, what it does (fly back? land? height?), where it ends up (tape measure) | H held 1 s sends Return (not emulated yet in the simulator) |
 | A9 | Tap R1 a few times; tap H. | LED colour order on drone and controller; backlight toggles | R1 cycles red, yellow, green, cyan, blue, magenta, white (assumed order) |
 | A10 | Press L2, R2, S, P briefly while hovering. | Anything at all? | L2 and R2 do nothing; S and P only change screens |
+| A12 | Hover at 1 m, then pull the left stick down slowly until it lands. Then a script: hover at 50 cm and `drone.move_distance(0, 0, -0.35, 0.3)`. | Height where it starts landing by itself (tape measure or video); does the script move land too? | Throttle descents land at 0.25 m (owner, by eye); position moves don't |
 | A11 | Hovering, yaw with the left stick to the right. | Does the drone turn right (clockwise seen from above)? | Yes; the stick is sent with its sign flipped (`pilot.yaw_sign` = −1) |
 
 If the controller's settings menu (hold S) offers other stick modes, note their names. The spec asks the simulator to mirror them.

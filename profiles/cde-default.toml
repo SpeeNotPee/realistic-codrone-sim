@@ -502,6 +502,18 @@ unit = "m"
 source = "assumed"
 note = "a flip below this estimated height is refused (stays in Flight). the real limit, if any, is a hardware check"
 
+[firmware.auto_land_height]
+value = 0.25
+unit = "m"
+source = "measured"
+note = "owner flying the real drone (2026-12-10): descending on the throttle stick, it lands by itself once it gets to about 20-30 cm off the floor. approximate, by eye. applies to throttle descents (controller sticks or script Control packets, the drone can't tell them apart). whether a position move or a hover down there also lands is a hardware check"
+
+[firmware.auto_land_descent_speed]
+value = 0.05
+unit = "m/s"
+source = "assumed"
+note = "the auto landing only fires while sinking at least this fast, so takeoff climbing through the low band or a level hover doesn't trigger it"
+
 [firmware.trim_range]
 value = 100
 unit = "trim"

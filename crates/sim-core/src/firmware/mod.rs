@@ -419,6 +419,7 @@ impl Firmware {
             FlightState::TakeOff if self.elapsed(tick) >= self.timers.takeoff => {
                 self.set_state(FlightState::Flight, tick)
             }
+            FlightState::Flight if self.sinking_near_floor(est) => self.start_landing(est, tick),
             FlightState::Landing => self.advance_landing(est, tick),
             FlightState::Flip if self.elapsed(tick) >= ticks(self.p.flip_time) => {
                 self.flip = None;
@@ -444,6 +445,15 @@ impl Firmware {
             self.counters.landings += 1;
             self.set_state(FlightState::Ready, tick);
         }
+    }
+
+    /// throttle (stick or script Control packets) sinking through the auto land
+    /// height: the real drone lands by itself there. position moves don't count,
+    /// nobody has seen what those do down there yet
+    fn sinking_near_floor(&self, est: &Estimate) -> bool {
+        self.vertical == Vertical::Throttle
+            && est.height <= self.p.auto_land_height
+            && est.velocity.z <= -self.p.auto_land_descent_speed
     }
 
     fn resting(&self, est: &Estimate) -> bool {
