@@ -122,6 +122,18 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 
 **LINK stream confirmed:** during the 2-minute button step the controller pushed about 25 `Joystick` packets per second unrequested, plus every `Button` event. LINK was acked (`Ack` for `Command`) on both copies.
 
+## 2026-12-09: controller-probe on the real controller (M3, automatic part)
+
+- **Run:** `./controller-probe --seconds 8` on bebian over SSH, run by the agent; release build of commit afe026f. Same controller as before, drone off, nobody touching the sticks.
+- **Result:** the simulator's own serial code (`controller-io`) works on the real controller.
+  - LINK (0x80) acknowledged; firmware read as 25.2.1.
+  - 3864 samples in 8 s: 470 to 498 samples per second at the 2 ms poll interval. Round trip 0.22 to 0.32 ms.
+  - Sticks centred read exactly 0 on all four axes; no buttons pressed.
+  - No drone detected (correct: it was off).
+  - Remote-control mode (0x10) restored on exit.
+- **Probe quirk:** with stdin at end of file (`< /dev/null`) the probe quits at once, because end of input means "quit". Run it from a terminal, or keep stdin open.
+- **Still to do by hand:** sticks to full travel and every button (the probe prints min/max and the buttons seen), then flying the simulator with the controller (`docs/hw-check-5.md` part B).
+
 ## Checks proposed during M1
 
 These would replace `assumed` parameters in `profiles/cde-default.toml`.
