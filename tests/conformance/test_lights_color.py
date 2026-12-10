@@ -116,10 +116,13 @@ floors = %r
 later = {}
 
 def collect(count):
-    # rows of [time, front H S V L, back H S V L], the layout of the library's own data files
+    # rows of [time, front H S V L, back H S V L], the layout of the library's own data files.
+    # latest(): only replies that arrived after asking. a late reply leaves the library's
+    # cache (the previous floor) in place, and in Ideal mode such a stale row is an exact
+    # copy of the other colour's samples, a tie the kNN then breaks by file order
     rows = []
     while len(rows) < count:
-        data = drone.get_color_data()
+        data = latest(drone.get_color_data)
         if data[0]:
             rows.append(list(data[0:9]))
     return rows
@@ -143,12 +146,12 @@ predictions = {}
 for colour in floors:
     checkpoint("again_" + colour)
     time.sleep(0.2)
-    predictions[colour] = drone.predict_colors(drone.get_color_data())
+    predictions[colour] = drone.predict_colors(latest(drone.get_color_data))
 report("predictions", value=predictions)
 drone.load_color_data_without_print()  # the library's own samples (codrone_edu/data)
 checkpoint("again_red_default")
 time.sleep(0.2)
-report("default_red", value=drone.detect_colors(drone.get_color_data()))
+report("default_red", value=drone.detect_colors(latest(drone.get_color_data)))
 drone.load_classifier("sim_colours")
 drone.reset_classifier()
 try:
