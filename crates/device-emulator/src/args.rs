@@ -17,6 +17,8 @@ usage: codrone-sim-headless [options]
   --discovery-file PATH    where to write the ready json (default: per user data dir)
   --no-discovery           don't write the discovery file
   --edition standard|jrotc (default standard)
+  --color-data DIR         codrone_edu style colour samples (default: $CODRONE_SIM_COLOR_DATA,
+                           else an installed codrone_edu's data folder, else the bundled table)
   --help";
 
 pub const MAX_DRONES: usize = 2;
@@ -42,6 +44,8 @@ pub struct CliOptions {
     pub discovery_file: Option<PathBuf>,
     pub no_discovery: bool,
     pub edition: Edition,
+    /// a folder of colour samples (codrone_edu data layout)
+    pub color_data: Option<PathBuf>,
     pub help: bool,
 }
 
@@ -57,6 +61,7 @@ impl Default for CliOptions {
             discovery_file: None,
             no_discovery: false,
             edition: Edition::Standard,
+            color_data: None,
             help: false,
         }
     }
@@ -75,6 +80,8 @@ pub struct Config {
     pub profile_source: String,
     pub discovery_file: Option<PathBuf>,
     pub edition: Edition,
+    /// colour samples to load at start (None = the bundled table)
+    pub color_data: Option<PathBuf>,
 }
 
 impl Config {
@@ -91,6 +98,7 @@ impl Config {
             profile_source: "bundled".into(),
             discovery_file: None,
             edition: Edition::Standard,
+            color_data: None,
         }
     }
 
@@ -115,6 +123,7 @@ impl Config {
             profile_source,
             discovery_file,
             edition: o.edition,
+            color_data: crate::colors::resolve_color_data(o.color_data.as_deref()),
         })
     }
 
@@ -217,6 +226,7 @@ pub fn parse(args: &[String]) -> Result<CliOptions, String> {
             "--discovery-file" => o.discovery_file = Some(PathBuf::from(value()?)),
             "--no-discovery" => o.no_discovery = true,
             "--edition" => o.edition = parse_edition(&value()?)?,
+            "--color-data" => o.color_data = Some(PathBuf::from(value()?)),
             "--help" | "-h" => o.help = true,
             other => return Err(format!("unknown option {other}")),
         }
@@ -275,7 +285,8 @@ mod tests {
     fn every_option_parses() {
         let o = parse(&args(
             "--drones 2 --port-base 40100 --control-port 40000 --realism realistic --seed 9 \
-             --profile p.toml --discovery-file d.json --no-discovery --edition jrotc",
+             --profile p.toml --discovery-file d.json --no-discovery --edition jrotc \
+             --color-data cd",
         ))
         .unwrap();
         assert_eq!(o.drones, 2);
@@ -285,6 +296,14 @@ mod tests {
         assert_eq!(o.discovery_file, Some(PathBuf::from("d.json")));
         assert!(o.no_discovery);
         assert_eq!(o.edition, Edition::Jrotc);
+        assert_eq!(o.color_data, Some(PathBuf::from("cd")));
+        let o = parse(&args("--color-data cd")).unwrap();
+        let c = Config::from_cli(&o).unwrap();
+        assert_eq!(
+            c.color_data,
+            Some(PathBuf::from("cd")),
+            "an explicit folder wins"
+        );
     }
 
     #[test]

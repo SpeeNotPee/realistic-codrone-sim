@@ -9,6 +9,12 @@
 //! the reported % is the ocv curve read backwards at the LOADED terminal
 //! voltage, which is why it drops hard in flight and climbs back at rest
 //! (hardware-notes.md). that mapping is assumed until we log real voltages.
+//!
+//! an aged battery (environment battery_health, Realistic mode) multiplies
+//! the capacity by its capacity factor and both resistances by its
+//! resistance factor, on top of the temperature factors. more resistance
+//! means more sag, so less full-throttle thrust late in a flight (max thrust
+//! goes with the loaded voltage squared, motors.rs) and an earlier end.
 
 use crate::environment::{Environment, Realism};
 use crate::profile::BatteryParams;
@@ -41,12 +47,14 @@ pub struct Battery {
 impl Battery {
     pub fn new(p: &BatteryParams, env: &Environment) -> Battery {
         let t = env.battery_temperature(p.reference_temperature);
-        let r = resistance_factor(p, t);
+        let (health_capacity, health_resistance) = health_factors(env);
+        let r = resistance_factor(p, t) * health_resistance;
         let soc = env.battery_start_charge.clamp(0.0, 1.0);
         let voltage = ocv_at(&p.ocv_curve, soc);
         Battery {
             curve: p.ocv_curve.clone(),
-            capacity: p.capacity * capacity_factor(p, t),
+            capacity: p.capacity
+                * (capacity_factor(p, t) * health_capacity).max(MIN_CAPACITY_FACTOR),
             r0: p.internal_resistance * r,
             r1: p.polarization_resistance * r,
             tau1: p.polarization_time,
@@ -94,8 +102,10 @@ impl Battery {
     /// and the sag switch follow the new environment
     pub fn set_environment(&mut self, p: &BatteryParams, env: &Environment) {
         let t = env.battery_temperature(p.reference_temperature);
-        let r = resistance_factor(p, t);
-        self.capacity = p.capacity * capacity_factor(p, t);
+        let (health_capacity, health_resistance) = health_factors(env);
+        let r = resistance_factor(p, t) * health_resistance;
+        self.capacity =
+            p.capacity * (capacity_factor(p, t) * health_capacity).max(MIN_CAPACITY_FACTOR);
         self.r0 = p.internal_resistance * r;
         self.r1 = p.polarization_resistance * r;
         self.sag = env.realism == Realism::Realistic;
@@ -189,6 +199,27 @@ pub fn capacity_factor(p: &BatteryParams, temperature_c: f64) -> f64 {
 pub fn resistance_factor(p: &BatteryParams, temperature_c: f64) -> f64 {
     let below = p.reference_temperature - temperature_c;
     (1.0 + p.resistance_temp_coeff * below).max(MIN_RESISTANCE_FACTOR)
+}
+
+/// an aged battery's (capacity, resistance) multipliers: the environment's
+/// battery health in Realistic mode with the group on, else (1, 1).
+/// capacity is kept in 0..1, resistance at 1 or more (not a number = new)
+pub fn health_factors(env: &Environment) -> (f64, f64) {
+    let h = &env.battery_health;
+    if env.realism != Realism::Realistic || !h.enabled {
+        return (1.0, 1.0);
+    }
+    let capacity = if h.capacity_factor.is_finite() {
+        h.capacity_factor.clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    let resistance = if h.resistance_factor.is_finite() {
+        h.resistance_factor.max(1.0)
+    } else {
+        1.0
+    };
+    (capacity, resistance)
 }
 
 #[cfg(test)]
@@ -340,5 +371,102 @@ mod tests {
         assert_eq!(b.voltage(), 0.0);
         assert_eq!(b.current(), 0.0);
         assert_eq!(b.soc(), 0.0);
+    }
+
+    fn aged(capacity: f64, resistance: f64, env: Environment) -> Environment {
+        Environment {
+            battery_health: crate::environment::BatteryHealth {
+                enabled: true,
+                capacity_factor: capacity,
+                resistance_factor: resistance,
+            },
+            ..env
+        }
+    }
+
+    #[test]
+    fn an_aged_battery_drains_faster_and_sags_more() {
+        let mut new = battery_at(0.9, Environment::standard());
+        let mut old = battery_at(0.9, aged(0.75, 1.0, Environment::standard()));
+        let mut worn = battery_at(0.9, aged(1.0, 1.8, Environment::standard()));
+        b_step_both(&mut new, &mut old, 30.0);
+        run(&mut worn, HOVER_POWER, 30.0);
+        // same charge drawn from 75 % of the capacity: 1/0.75 the soc drop
+        let drop_new = 0.9 - new.soc();
+        let drop_old = 0.9 - old.soc();
+        assert!(
+            (drop_old / drop_new - 1.0 / 0.75).abs() < 0.01,
+            "{drop_new} vs {drop_old}"
+        );
+        assert!(worn.voltage() < new.voltage() - 0.05, "more sag");
+        // and it reaches the end sooner
+        let flat = |mut b: Battery| {
+            let mut t: f64 = 0.0;
+            while !b.depleted() && t < 1000.0 {
+                b.step(HOVER_POWER, 0.01);
+                t += 0.01;
+            }
+            t
+        };
+        let t_new = flat(battery_at(1.0, Environment::standard()));
+        let t_old = flat(battery_at(1.0, aged(0.75, 1.0, Environment::standard())));
+        assert!(
+            (t_old / t_new - 0.75).abs() < 0.02,
+            "{t_new} s vs {t_old} s"
+        );
+    }
+
+    fn b_step_both(a: &mut Battery, b: &mut Battery, seconds: f64) {
+        run(a, HOVER_POWER, seconds);
+        run(b, HOVER_POWER, seconds);
+    }
+
+    #[test]
+    fn battery_health_only_counts_in_realistic_mode_with_the_group_on() {
+        let healthy = battery_at(0.8, Environment::standard());
+        let env = aged(0.5, 3.0, Environment::standard());
+        assert_eq!(health_factors(&env), (0.5, 3.0));
+        let ideal = Environment {
+            realism: Realism::Ideal,
+            ..env
+        };
+        assert_eq!(health_factors(&ideal), (1.0, 1.0));
+        let mut off = env;
+        off.battery_health.enabled = false;
+        assert_eq!(battery_at(0.8, off), healthy);
+        // enabled but new: bit for bit the same battery
+        assert_eq!(
+            battery_at(0.8, aged(1.0, 1.0, Environment::standard())),
+            healthy
+        );
+        // nonsense is clamped: capacity 0..1, resistance >= 1
+        assert_eq!(
+            health_factors(&aged(1.7, 0.2, Environment::standard())),
+            (1.0, 1.0)
+        );
+        assert_eq!(
+            health_factors(&aged(f64::NAN, f64::INFINITY, Environment::standard())),
+            (1.0, 1.0)
+        );
+        // a dead battery still has a little capacity, no division by zero
+        let mut dead = battery_at(1.0, aged(0.0, 1.0, Environment::standard()));
+        run(&mut dead, HOVER_POWER, 1.0);
+        assert!(dead.soc().is_finite());
+    }
+
+    #[test]
+    fn a_new_environment_brings_the_new_health_but_keeps_the_charge() {
+        let p = params();
+        let mut b = battery_at(0.7, Environment::standard());
+        run(&mut b, HOVER_POWER, 5.0);
+        let soc = b.soc();
+        b.set_environment(&p, &aged(0.5, 2.0, Environment::standard()));
+        assert_eq!(b.soc(), soc);
+        let mut fresh = battery_at(soc, aged(0.5, 2.0, Environment::standard()));
+        let mut changed = b.clone();
+        run(&mut changed, HOVER_POWER, 1.0);
+        run(&mut fresh, HOVER_POWER, 1.0);
+        let (a, b) = (soc - changed.soc(), soc - fresh.soc());
+        assert!((a / b - 1.0).abs() < 0.05, "{a} vs {b}");
     }
 }

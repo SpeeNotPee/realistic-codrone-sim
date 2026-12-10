@@ -1,8 +1,9 @@
 # physics preset. every value is assumed: these describe practice
-# conditions, not measured venues or any official setting. a factor that is
-# missing is switched off (standard air for it). format: docs/app-ui.md
+# conditions, not measured venues or any official setting. a factor or group
+# that is missing is switched off (neutral). `range` is what Randomize draws
+# from at the start of every run. format: docs/app-ui.md
 name = "Typical tournament gym"
-description = "Realistic physics in a school gym full of teams and spectators, at sea level."
+description = "Realistic physics in a school gym full of teams and spectators, at sea level: an hvac outlet, a patch of sun, a busy 2.4 GHz band and a season-old battery."
 
 [realism]
 value = "realistic"
@@ -14,12 +15,14 @@ value = 24.0
 unit = "C"
 source = "assumed"
 note = "a crowded gym runs a few degrees warmer than a home. not measured at any event"
+range = [20.0, 28.0]
 
 [relative_humidity]
 value = 50.0
 unit = "%"
 source = "assumed"
 note = "people in the room raise the humidity. not measured at any event"
+range = [35.0, 65.0]
 
 [elevation]
 value = 0.0
@@ -32,3 +35,141 @@ value = 100.0
 unit = "%"
 source = "assumed"
 note = "teams start a match on a charged battery"
+range = [90.0, 100.0]
+
+[drafts.wind_speed]
+value = 0.2
+unit = "m/s"
+source = "assumed"
+note = "air moved by the ventilation and people walking past; not measured at any event"
+range = [0.0, 0.5]
+
+[drafts.wind_direction]
+value = 90.0
+unit = "deg"
+source = "assumed"
+note = "the way the air moves, counterclockwise from +x (away from the pilot); 90 = to the pilot's left"
+range = [0.0, 360.0]
+
+[drafts.gust_strength]
+value = 0.3
+unit = "m/s"
+source = "assumed"
+note = "doors opening, people passing the net"
+range = [0.0, 0.6]
+
+[drafts.turbulence]
+value = 0.1
+unit = "m/s"
+source = "assumed"
+note = "a large, busy hall; not measured"
+range = [0.05, 0.2]
+
+[[drafts.vents]]
+kind = "vent"
+position = [3.0, -9.9, 6.0]
+heading = 90.0
+tilt = -30.0
+speed = 3.0
+speed_range = [2.0, 4.0]
+radius = 0.2
+reach = 9.0
+source = "assumed"
+note = "an hvac outlet high on the right wall blowing down across the right half of the field; position and strength vary by venue"
+
+[lighting.illuminance]
+value = 500.0
+unit = "lux"
+source = "assumed"
+note = "school sports halls are commonly lit to about 300-750 lux"
+range = [300.0, 750.0]
+
+[[lighting.sun_patches]]
+center = [4.0, -1.8]
+radius = 0.8
+illuminance = 20000.0
+source = "assumed"
+note = "sun through a high window on the right wall; position depends on the time of day"
+
+[floor.surface]
+value = "gym_hardwood"
+source = "assumed"
+note = "the field set up on the gym floor; some events lay mats"
+range = ["gym_hardwood", "competition_mat"]
+
+[radio.extra_latency]
+value = 5.0
+unit = "ms"
+source = "assumed"
+note = "many 2.4 GHz devices (phones, other teams' drones and controllers); not measured"
+range = [0.0, 15.0]
+
+[radio.jitter]
+value = 3.0
+unit = "ms"
+source = "assumed"
+note = "a busy band; not measured"
+range = [0.0, 8.0]
+
+[radio.loss]
+value = 2.0
+unit = "%"
+source = "assumed"
+note = "a busy band; not measured"
+range = [0.0, 5.0]
+
+[radio.bursts_per_minute]
+value = 1.0
+unit = "1/min"
+source = "assumed"
+note = "occasional interference bursts; not measured"
+range = [0.0, 3.0]
+
+[radio.burst_length]
+value = 200.0
+unit = "ms"
+source = "assumed"
+note = "short dropouts; not measured"
+range = [100.0, 500.0]
+
+[battery_health.capacity]
+value = 90.0
+unit = "%"
+source = "assumed"
+note = "a battery after a season of practice"
+range = [80.0, 100.0]
+
+[battery_health.resistance]
+value = 1.2
+unit = "1"
+source = "assumed"
+note = "a battery after a season of practice"
+range = [1.0, 1.5]
+
+[condition.motor_thrust]
+value = [100.0, 100.0, 100.0, 100.0]
+unit = "%"
+source = "assumed"
+note = "FR RR RL FL. props may be nicked from practice"
+range = [97.0, 100.0]
+
+[condition.vibration]
+value = 0.05
+unit = "1"
+source = "assumed"
+note = "slightly worn props"
+range = [0.0, 0.15]
+
+[condition.com_offset]
+value = [0.0, 0.0, 0.0]
+unit = "mm"
+source = "assumed"
+note = "battery seated a little off centre"
+range = [-3.0, 3.0]
+
+[condition.trim_offset]
+value = [0.0, 0.0]
+unit = "deg"
+source = "assumed"
+note = "roll, pitch. a frame that took a few knocks"
+range = [-1.0, 1.0]

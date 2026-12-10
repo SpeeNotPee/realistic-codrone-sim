@@ -74,6 +74,21 @@ fn snapshot_has_every_documented_field() {
     assert_eq!(s["control_mode"], "Position");
     assert!((s["battery_pct"].as_f64().unwrap() - 100.0).abs() < 0.5);
     assert!(s["tick"].as_u64().unwrap() > 0);
+    // the sensor readings: landed, the bottom range reads exactly 0 and the
+    // colour sensors are on
+    let sensors = &s["sensors"];
+    assert_eq!(sensors["bottom_range_m"].as_f64(), Some(0.0), "{sensors}");
+    assert!(
+        sensors["colors"]["class"]
+            .as_array()
+            .is_some_and(|c| c.len() == 2),
+        "{sensors}"
+    );
+    assert!(
+        sensors["pressure_pa"]
+            .as_f64()
+            .is_some_and(|p| p > 80_000.0)
+    );
 }
 
 #[test]
@@ -103,11 +118,14 @@ fn walls_show_on_the_front_range_sensor() {
     let emu = start();
     let mut ctl = Ctl::connect(emu.control_port());
     let mut pc = Pc::connect(emu.drone_ports()[0]);
-    let r = ctl.ok(json!({"cmd": "add_wall", "drone": 1, "distance_m": 0.8}));
+    // landed, the range cone sees the floor 10-25 cm ahead (the real drone's
+    // ground reading, hardware-notes.md), so only a closer wall shows
+    let r = ctl.ok(json!({"cmd": "add_wall", "drone": 1, "distance_m": 0.1}));
     assert!(r["wall"]["normal"].is_array());
-    pause_ms(10);
+    // the range sensors sample at 30 Hz (sensors.range_rate)
+    pause_ms(60);
     match pc.ask(DRONE, DataType::Range) {
-        Some((Packet::Range(r), _)) => assert_eq!(r.front, 800),
+        Some((Packet::Range(r), _)) => assert_eq!(r.front, 100),
         other => panic!("{other:?}"),
     }
     assert_eq!(
@@ -115,9 +133,9 @@ fn walls_show_on_the_front_range_sensor() {
         false
     );
     ctl.ok(json!({"cmd": "clear_walls"}));
-    pause_ms(10);
+    pause_ms(60);
     match pc.ask(DRONE, DataType::Range) {
-        Some((Packet::Range(r), _)) => assert_eq!(r.front, 9999),
+        Some((Packet::Range(r), _)) => assert!((101..=250).contains(&r.front), "{}", r.front),
         other => panic!("{other:?}"),
     }
 }
@@ -128,6 +146,8 @@ fn the_floor_colour_shows_while_landed() {
     let mut ctl = Ctl::connect(emu.control_port());
     let mut pc = Pc::connect(emu.drone_ports()[0]);
     ctl.ok(json!({"cmd": "set_floor_color", "drone": 1, "color": "red"}));
+    // the colour sensors sample at 20 Hz (sensors.color_rate)
+    pause_ms(80);
     match pc.ask(DRONE, DataType::CardColor) {
         Some((Packet::CardColor(c), _)) => assert_eq!(c.color, [2, 2]),
         other => panic!("{other:?}"),

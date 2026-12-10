@@ -314,6 +314,73 @@ pub struct SensorParams {
     pub front_range_offset: f64,
     pub imu_accel_counts_per_g: f64,
     pub imu_gyro_counts_per_dps: f64,
+    // M4 sensor models (sensors/, docs/sensors.md). SI units: rad, rad/s, m, Pa
+    /// Hz, both range sensors
+    pub range_rate: f64,
+    /// rad
+    pub range_cone_half_angle: f64,
+    /// m, 1 sigma close up and at the edge of reach
+    pub range_noise: [f64; 2],
+    pub range_ambient_lux: f64,
+    pub flow_rate: f64,
+    pub flow_min_height: f64,
+    pub flow_light_half: f64,
+    pub flow_min_quality: f64,
+    /// m/s
+    pub flow_noise: f64,
+    pub flow_bias_spread: f64,
+    /// s
+    pub flow_bias_time: f64,
+    pub flow_reference_height: f64,
+    pub reference_lux: f64,
+    pub vibration_flow_loss: f64,
+    /// rad/s
+    pub gyro_noise: f64,
+    pub gyro_bias: f64,
+    pub gyro_bias_time: f64,
+    /// rad/s per C
+    pub gyro_temp_coeff: f64,
+    /// m/s2
+    pub accel_noise: f64,
+    pub accel_bias: f64,
+    /// rad/s at vibration 1
+    pub vibration_gyro: f64,
+    /// m/s2 at vibration 1
+    pub vibration_accel: f64,
+    pub imbalance_vibration: f64,
+    pub baro_rate: f64,
+    /// Pa
+    pub baro_noise: f64,
+    pub baro_drift: f64,
+    pub baro_drift_time: f64,
+    /// C
+    pub temperature_idle_rise: f64,
+    /// C/W
+    pub temperature_rise_per_watt: f64,
+    pub temperature_time: f64,
+    pub color_rate: f64,
+    pub color_ambient_leak: f64,
+    pub color_led_lux: f64,
+    /// h, s, v, l
+    pub color_spread: [f64; 4],
+    pub color_neighbours: usize,
+    pub color_unknown_distance: f64,
+    /// Hz
+    pub gyro_filter: f64,
+    /// s
+    pub fusion_flow_time: f64,
+    pub fusion_range_time: f64,
+    pub fusion_accel_bias_time: f64,
+    pub fusion_baro_time: f64,
+    pub fusion_baro_offset_time: f64,
+    pub fusion_tilt_time: f64,
+    /// s, the integral (gyro bias learning) time of the tilt filter
+    pub fusion_gyro_bias_time: f64,
+    pub fusion_velocity_decay: f64,
+    /// m/s2
+    pub fusion_still_accel: f64,
+    /// rad/s
+    pub fusion_still_gyro: f64,
 }
 
 /// what the drone and controller say about themselves (Information packet)
@@ -339,6 +406,44 @@ pub struct Targets {
     /// s
     pub flight_time: [f64; 2],
     pub full_stick_speed_s2: f64,
+    /// m/s, low and high wander speed seen in hover (Realistic)
+    pub hover_drift_speed: [f64; 2],
+    /// m/s, fitted wander spread per axis (Realistic)
+    pub hover_drift_spread: f64,
+    /// m, [reported by optical flow, measured with a tape]
+    pub flow_distance_check: [f64; 2],
+}
+
+/// moving air (M4 drafts, see drafts.rs): jet, turbulence and gust models
+#[derive(Clone, Debug, PartialEq)]
+pub struct AirParams {
+    /// round jet velocity half width per m from the outlet
+    pub jet_spread_round: f64,
+    /// plane jet (doorway) half width per m
+    pub jet_spread_plane: f64,
+    /// rms fluctuation inside a jet as a share of its local speed
+    pub jet_turbulence_intensity: f64,
+    /// share of a jet's reach over which it fades out
+    pub jet_reach_taper: f64,
+    /// m, a doorway blows from the floor up to this
+    pub doorway_height: f64,
+    /// s, correlation time of the turbulence at hover
+    pub turbulence_time: f64,
+    /// m, eddy size (moving through the air shortens the correlation time)
+    pub turbulence_length: f64,
+    /// vertical rms as a share of the horizontal
+    pub turbulence_vertical_share: f64,
+    /// s, mean time between gusts
+    pub gust_interval: f64,
+    /// s, shortest and longest gust
+    pub gust_duration: [f64; 2],
+}
+
+/// drone condition (M4, see condition.rs)
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConditionParams {
+    /// m, body frame, where a payload sits relative to the nominal centre of mass
+    pub payload_offset: Vec3,
 }
 
 /// a loaded, checked profile in SI units
@@ -357,6 +462,12 @@ pub struct Profile {
     pub sensors: SensorParams,
     pub identity: Identity,
     pub targets: Targets,
+    pub air: AirParams,
+    pub condition: ConditionParams,
+    /// per colour HSVL distributions of the colour sensors. the bundled
+    /// surface-colors.toml table unless the device emulator found the user's
+    /// codrone_edu samples (not part of the toml)
+    pub colors: crate::sensors::color::ColorModel,
     /// every parameter as written in the file, keyed "section.name"
     pub params: BTreeMap<String, Param>,
 }
@@ -390,6 +501,8 @@ impl Profile {
         let sensors = load_sensors(&mut l)?;
         let identity = load_identity(&mut l)?;
         let targets = load_targets(&mut l)?;
+        let air = load_air(&mut l)?;
+        let condition = load_condition(&mut l)?;
         let params = l.finish()?;
         Ok(Profile {
             meta,
@@ -405,6 +518,9 @@ impl Profile {
             sensors,
             identity,
             targets,
+            air,
+            condition,
+            colors: crate::sensors::color::ColorModel::bundled(),
             params,
         })
     }
@@ -842,6 +958,63 @@ fn load_sensors(l: &mut Loader) -> Result<SensorParams, ProfileError> {
         front_range_offset: l.positive("sensors.front_range_offset", "m")?,
         imu_accel_counts_per_g: l.positive("sensors.imu_accel_counts_per_g", "count/g")?,
         imu_gyro_counts_per_dps: l.positive("sensors.imu_gyro_counts_per_dps", "count/(deg/s)")?,
+        range_rate: l.positive("sensors.range_rate", "Hz")?,
+        range_cone_half_angle: l
+            .positive("sensors.range_cone_half_angle", "deg")?
+            .to_radians(),
+        range_noise: l.pair("sensors.range_noise", "m")?,
+        range_ambient_lux: l.positive("sensors.range_ambient_lux", "lux")?,
+        flow_rate: l.positive("sensors.flow_rate", "Hz")?,
+        flow_min_height: l.positive("sensors.flow_min_height", "m")?,
+        flow_light_half: l.positive("sensors.flow_light_half", "lux")?,
+        flow_min_quality: l.fraction("sensors.flow_min_quality", "1")?,
+        flow_noise: l.num("sensors.flow_noise", "m/s")?.max(0.0),
+        flow_bias_spread: l.num("sensors.flow_bias_spread", "m/s")?.max(0.0),
+        flow_bias_time: l.positive("sensors.flow_bias_time", "s")?,
+        flow_reference_height: l.positive("sensors.flow_reference_height", "m")?,
+        reference_lux: l.positive("sensors.reference_lux", "lux")?,
+        vibration_flow_loss: l.fraction("sensors.vibration_flow_loss", "1")?,
+        gyro_noise: l.num("sensors.gyro_noise", "deg/s")?.max(0.0).to_radians(),
+        gyro_bias: l.num("sensors.gyro_bias", "deg/s")?.max(0.0).to_radians(),
+        gyro_bias_time: l.positive("sensors.gyro_bias_time", "s")?,
+        gyro_temp_coeff: l.num("sensors.gyro_temp_coeff", "deg/s/degC")?.to_radians(),
+        accel_noise: l.num("sensors.accel_noise", "m/s^2")?.max(0.0),
+        accel_bias: l.num("sensors.accel_bias", "m/s^2")?.max(0.0),
+        vibration_gyro: l
+            .num("sensors.vibration_gyro", "deg/s")?
+            .max(0.0)
+            .to_radians(),
+        vibration_accel: l.num("sensors.vibration_accel", "m/s^2")?.max(0.0),
+        imbalance_vibration: l.num("sensors.imbalance_vibration", "1")?.max(0.0),
+        baro_rate: l.positive("sensors.baro_rate", "Hz")?,
+        baro_noise: l.num("sensors.baro_noise", "Pa")?.max(0.0),
+        baro_drift: l.num("sensors.baro_drift", "Pa")?.max(0.0),
+        baro_drift_time: l.positive("sensors.baro_drift_time", "s")?,
+        temperature_idle_rise: l.num("sensors.temperature_idle_rise", "degC")?,
+        temperature_rise_per_watt: l.num("sensors.temperature_rise_per_watt", "degC/W")?,
+        temperature_time: l.positive("sensors.temperature_time", "s")?,
+        color_rate: l.positive("sensors.color_rate", "Hz")?,
+        color_ambient_leak: l.fraction("sensors.color_ambient_leak", "1")?,
+        color_led_lux: l.positive("sensors.color_led_lux", "lux")?,
+        color_spread: {
+            let v = l.list("sensors.color_spread", "hsvl", 4)?;
+            [v[0].max(0.0), v[1].max(0.0), v[2].max(0.0), v[3].max(0.0)]
+        },
+        color_neighbours: whole(l, "sensors.color_neighbours", "count", 1.0, 100.0)? as usize,
+        color_unknown_distance: l.positive("sensors.color_unknown_distance", "hsvl")?,
+        gyro_filter: l.positive("sensors.gyro_filter", "Hz")?,
+        fusion_flow_time: l.positive("sensors.fusion_flow_time", "s")?,
+        fusion_range_time: l.positive("sensors.fusion_range_time", "s")?,
+        fusion_accel_bias_time: l.positive("sensors.fusion_accel_bias_time", "s")?,
+        fusion_baro_time: l.positive("sensors.fusion_baro_time", "s")?,
+        fusion_baro_offset_time: l.positive("sensors.fusion_baro_offset_time", "s")?,
+        fusion_tilt_time: l.positive("sensors.fusion_tilt_time", "s")?,
+        fusion_gyro_bias_time: l.positive("sensors.fusion_gyro_bias_time", "s")?,
+        fusion_velocity_decay: l.positive("sensors.fusion_velocity_decay", "s")?,
+        fusion_still_accel: l.positive("sensors.fusion_still_accel", "m/s^2")?,
+        fusion_still_gyro: l
+            .positive("sensors.fusion_still_gyro", "deg/s")?
+            .to_radians(),
     })
 }
 
@@ -880,6 +1053,35 @@ fn load_targets(l: &mut Loader) -> Result<Targets, ProfileError> {
             minutes[1] * SECONDS_PER_MINUTE,
         ],
         full_stick_speed_s2: l.positive("targets.full_stick_speed_s2", "m/s")?,
+        hover_drift_speed: l.pair("targets.hover_drift_speed", "m/s")?,
+        hover_drift_spread: l.positive("targets.hover_drift_spread", "m/s")?,
+        flow_distance_check: l.pair("targets.flow_distance_check", "m")?,
+    })
+}
+
+fn load_air(l: &mut Loader) -> Result<AirParams, ProfileError> {
+    let gust_duration = l.pair("air.gust_duration", "s")?;
+    if gust_duration[0] <= 0.0 {
+        return Err(bad("air.gust_duration", "must be > 0"));
+    }
+    Ok(AirParams {
+        jet_spread_round: l.positive("air.jet_spread_round", "1")?,
+        jet_spread_plane: l.positive("air.jet_spread_plane", "1")?,
+        jet_turbulence_intensity: l.fraction("air.jet_turbulence_intensity", "1")?,
+        jet_reach_taper: l.fraction("air.jet_reach_taper", "1")?,
+        doorway_height: l.positive("air.doorway_height", "m")?,
+        turbulence_time: l.positive("air.turbulence_time", "s")?,
+        turbulence_length: l.positive("air.turbulence_length", "m")?,
+        turbulence_vertical_share: l.fraction("air.turbulence_vertical_share", "1")?,
+        gust_interval: l.positive("air.gust_interval", "s")?,
+        gust_duration,
+    })
+}
+
+fn load_condition(l: &mut Loader) -> Result<ConditionParams, ProfileError> {
+    let v = l.list("condition.payload_offset", "m", 3)?;
+    Ok(ConditionParams {
+        payload_offset: Vec3::new(v[0], v[1], v[2]),
     })
 }
 
@@ -1075,5 +1277,26 @@ mod tests {
             );
             assert!(Profile::from_toml_str(&text).is_ok(), "{s}");
         }
+    }
+
+    #[test]
+    fn loads_the_m4_air_and_condition_parameters() {
+        let p = Profile::cde_default();
+        assert_eq!(p.air.jet_spread_round, 0.094);
+        assert_eq!(p.air.jet_spread_plane, 0.10);
+        assert_eq!(p.air.gust_duration, [1.0, 3.0]);
+        assert!(p.air.turbulence_time > 0.0 && p.air.turbulence_length > 0.0);
+        assert_eq!(p.condition.payload_offset, Vec3::new(0.0, 0.0, -0.015));
+        assert_eq!(p.params["air.jet_spread_round"].source, Source::Estimated);
+        assert_eq!(p.params["air.gust_interval"].source, Source::Assumed);
+        let text = edit(
+            "air.gust_duration",
+            "value = [1.0, 3.0]",
+            "value = [0.0, 3.0]",
+        );
+        assert!(matches!(
+            Profile::from_toml_str(&text),
+            Err(ProfileError::BadValue { key, .. }) if key == "air.gust_duration"
+        ));
     }
 }

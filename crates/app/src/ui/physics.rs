@@ -1,53 +1,41 @@
-//! the physics panel: realism toggle, presets, the environment factors with
-//! their live effect sizes, and the time scale.
+//! the physics panel: realism toggle, presets (with Randomize), the
+//! environment factors with their live effect sizes, and the time scale.
 
 use super::bridge;
 use super::effects::{self, percent_text};
+use super::factors::{self, EffectText, Group, Placement, effect_label, effect_text};
+use super::form::{AirBy, PhysicsForm, same_environment};
+use super::limits::limits;
 use super::presets::{
-    self, AirBy, BATTERY_RANGE_PCT, BATTERY_TEMPERATURE_RANGE_C, ELEVATION_RANGE_M,
-    HUMIDITY_RANGE_PCT, LoadedPreset, PRESSURE_RANGE_KPA, PhysicsForm, TEMPERATURE_RANGE_C,
+    self, BATTERY_RANGE_PCT, BATTERY_TEMPERATURE_RANGE_C, ELEVATION_RANGE_M, HUMIDITY_RANGE_PCT,
+    LoadedPreset, PRESSURE_RANGE_KPA, TEMPERATURE_RANGE_C,
 };
+use super::randomize::{Draw, log_line, randomize};
 use super::{palette::Palette, palette_of};
+use crate::scene::SceneLayout;
 use crate::settings::{Settings, data_dir};
 use crate::shared::{AppState, OpenPanels};
 use crate::sim_link::SimLink;
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
+use sim_core::effects::{Factor as Fx, FactorEffect};
 use sim_core::environment::pressure_altitude;
 use sim_core::{Environment, Realism};
 
 /// factors the spec lists that arrive later, with their milestone
-const LATER: [(&str, &str, &str); 7] = [
-    (
-        "Drafts",
-        "steady wind, gusts, turbulence, vents and fans",
-        "M4",
-    ),
-    ("Lighting", "illuminance, sunlight patches", "M4"),
-    (
-        "Floor surface",
-        "hardwood, mat, carpet, tile, concrete",
-        "M4",
-    ),
-    (
-        "Radio link",
-        "latency, jitter, packet loss, interference",
-        "M4",
-    ),
-    ("Battery health", "capacity %, resistance multiplier", "M4"),
-    (
-        "Drone condition",
-        "chipped prop, vibration, payload, trim and sensor biases",
-        "M4",
-    ),
-    (
-        "Second drone",
-        "downwash and collisions in alliance practice",
-        "M7",
-    ),
-];
+const LATER: [(&str, &str, &str); 1] = [(
+    "Second drone",
+    "downwash and collisions in alliance practice",
+    "M7",
+)];
 
 const PA_PER_KPA: f64 = 1000.0;
+/// new vents start this high, about where the drone flies
+const NEW_VENT_HEIGHT_M: f64 = 1.0;
+/// and this far outside the net
+const NEW_VENT_OUTSIDE_M: f64 = 0.5;
+/// frames the screenshot hook keeps scrolling to its group (layout settles)
+const FOCUS_FRAMES: u32 = 30;
 
 #[derive(Resource)]
 pub struct PhysicsUi {
@@ -59,6 +47,19 @@ pub struct PhysicsUi {
     synced: bool,
     save_name: String,
     message: Option<(bool, String)>,
+    /// sim-core's effect sizes for the environment they were computed for
+    effects: Option<(Environment, Vec<FactorEffect>)>,
+    /// draw the factors from the selected preset's ranges at every run start
+    pub randomize: bool,
+    /// runs drawn so far (the run number of the last draw)
+    run: u64,
+    last_draw: Option<(u64, String, Vec<Draw>)>,
+    /// resets seen (SimLink::resets), each starts a run
+    seen_resets: u64,
+    /// screenshot hook: open and scroll to this group, or open all
+    pub focus: Option<Group>,
+    pub open_all: bool,
+    focus_frames: u32,
 }
 
 impl PhysicsUi {
@@ -75,16 +76,17 @@ impl PhysicsUi {
             synced: false,
             save_name: String::new(),
             message: None,
+            effects: None,
+            randomize: false,
+            run: 0,
+            last_draw: None,
+            seen_resets: 0,
+            focus: None,
+            open_all: false,
+            focus_frames: 0,
         }
     }
-}
 
-/// user presets live next to the settings file
-pub fn user_dir() -> Option<std::path::PathBuf> {
-    data_dir().map(|d| d.join("presets"))
-}
-
-impl PhysicsUi {
     /// fill the form from the preset loaded from `<stem>.toml` (not applied)
     pub fn select_by_file(&mut self, stem: &str) -> bool {
         let file = format!("{stem}.toml");
@@ -101,9 +103,56 @@ impl PhysicsUi {
         self.synced = true;
         true
     }
+
+    /// sim-core's effect sizes for `env`, recomputed only when it changes
+    fn effects_for(&mut self, link: &SimLink, env: &Environment) -> &[FactorEffect] {
+        if self.effects.as_ref().is_none_or(|(e, _)| e != env) {
+            self.effects = Some((*env, sim_core::effects::all(&link.profile, env)));
+        }
+        self.effects
+            .as_ref()
+            .map_or(&[], |(_, list)| list.as_slice())
+    }
+
+    /// start a randomized run: draw from the selected preset, fill the form,
+    /// apply it and log the draw. false without a preset
+    fn new_run(&mut self, link: &SimLink) -> bool {
+        let Some(p) = self.selected.and_then(|i| self.presets.get(i)) else {
+            return false;
+        };
+        self.run += 1;
+        let seed = link.emulator().map_or(0, |e| e.config().seed);
+        let r = randomize(&p.preset, seed, self.run);
+        info!(
+            "[physics] {}",
+            log_line(&p.preset.name, seed, self.run, &r.draws)
+        );
+        self.form = PhysicsForm::from_preset(&r.preset);
+        bridge::set_environment(link, self.form.to_environment());
+        link.set_battery(self.form.battery_start_pct);
+        self.last_draw = Some((seed, p.preset.name.clone(), r.draws));
+        true
+    }
 }
 
-fn effect_label(ui: &mut egui::Ui, pal: &Palette, active: bool, fraction: f64, what: &str) {
+/// user presets live next to the settings file
+pub fn user_dir() -> Option<std::path::PathBuf> {
+    data_dir().map(|d| d.join("presets"))
+}
+
+/// every reset starts a run; with Randomize on it gets fresh draws
+pub fn randomize_runs(link: Res<SimLink>, mut st: ResMut<PhysicsUi>) {
+    let resets = link.resets();
+    if st.seen_resets == resets {
+        return;
+    }
+    st.seen_resets = resets;
+    if st.randomize {
+        st.new_run(&link);
+    }
+}
+
+fn effect_label_air(ui: &mut egui::Ui, pal: &Palette, active: bool, fraction: f64, what: &str) {
     if !active {
         ui.colored_label(pal.off, "no effect");
         return;
@@ -119,6 +168,23 @@ fn effect_label(ui: &mut egui::Ui, pal: &Palette, active: bool, fraction: f64, w
     ui.colored_label(colour, text);
 }
 
+/// sim-core's line for an air factor if it has one (the effects may move
+/// there), else the app's own
+fn air_effect(
+    ui: &mut egui::Ui,
+    pal: &Palette,
+    fx: &[FactorEffect],
+    factor: Fx,
+    on: bool,
+    realism: Realism,
+    own: impl FnOnce(&mut egui::Ui),
+) {
+    match effect_text(fx, factor, on, realism) {
+        t @ EffectText::Shown(_) => effect_label(ui, pal, &t),
+        _ => own(ui),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
     mut contexts: EguiContexts,
@@ -127,6 +193,7 @@ pub fn draw(
     mut ui_state: ResMut<PhysicsUi>,
     link: Res<SimLink>,
     settings: Res<Settings>,
+    layout: Res<SceneLayout>,
 ) -> Result {
     if *state.get() != AppState::Flying || !panels.physics {
         return Ok(());
@@ -143,16 +210,29 @@ pub fn draw(
     }
     let mut open = panels.physics;
     let screen = ctx.content_rect();
+    let s = &layout.0;
+    let (fx0, fx1) = s.field_x_range();
+    let (fy0, _) = s.field_y_range();
+    let (fcx, fcy) = s.field_centre();
+    let place = Placement {
+        vent: [
+            (fx0 + fx1) / 2.0,
+            fy0 - NEW_VENT_OUTSIDE_M,
+            NEW_VENT_HEIGHT_M,
+        ],
+        vent_heading_deg: 90.0,
+        patch: [fcx, fcy],
+    };
     // right of the training hud (top left), which stays readable
     egui::Window::new("Physics")
         .open(&mut open)
         .default_pos([430.0, 10.0])
-        .default_width(440.0)
+        .default_width(540.0)
         .default_height(screen.height() - 40.0)
         .resizable(true)
         .show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                body(ui, &pal, ui_state, &link, running);
+                body(ui, &pal, ui_state, &link, running, place);
             });
         });
     panels.physics = open;
@@ -165,6 +245,7 @@ fn body(
     st: &mut PhysicsUi,
     link: &SimLink,
     running: Option<Environment>,
+    place: Placement,
 ) {
     let profile = &link.profile;
     // ---------------------------------------------------- realism
@@ -223,6 +304,10 @@ fn body(
             st.form = PhysicsForm::from_preset(&st.presets[i].preset);
         }
     });
+    let has_ranges = st
+        .selected
+        .and_then(|i| st.presets.get(i))
+        .is_some_and(|p| p.preset.has_ranges());
     if let Some(p) = st.selected.and_then(|i| st.presets.get(i)) {
         ui.label(egui::RichText::new(&p.preset.description).small());
         ui.label(
@@ -233,14 +318,42 @@ fn body(
             .italics(),
         );
     }
+    let seed = link.emulator().map_or(0, |e| e.config().seed);
+    ui.add_enabled(
+        has_ranges,
+        egui::Checkbox::new(&mut st.randomize, "Randomize every run"),
+    )
+    .on_hover_text(format!(
+        "draw each factor from the preset's ranges at the start of every run (Apply, and every reset with R), \
+         from the run seed {seed}; each draw is logged"
+    ))
+    .on_disabled_hover_text("choose a preset with ranges");
+    if !has_ranges {
+        st.randomize = false;
+    }
+    if let Some((seed, name, draws)) = &st.last_draw {
+        egui::CollapsingHeader::new(format!("Run {} drawn from {name} (seed {seed})", st.run))
+            .id_salt("last-draw")
+            .show(ui, |ui| {
+                for d in draws {
+                    ui.label(
+                        egui::RichText::new(format!("{}  {}", d.key, d.text))
+                            .small()
+                            .monospace(),
+                    );
+                }
+            });
+    }
     for e in &st.errors {
         ui.colored_label(pal.bad, format!("preset not loaded: {e}"));
     }
     ui.separator();
 
-    // ---------------------------------------------------- factors
+    // ---------------------------------------------------- air factors
     let env = st.form.to_environment();
+    let fx_list = st.effects_for(link, &env).to_vec();
     let fx = effects::air_effects(&env);
+    let realism = env.realism;
     let f = &mut st.form;
     egui::Grid::new("factors")
         .num_columns(4)
@@ -261,7 +374,10 @@ fn body(
                     .step_by(0.5)
                     .suffix(" °C"),
             );
-            effect_label(ui, pal, fx.active && f.temperature.on, fx.temperature, "thrust");
+            let on = f.temperature.on;
+            air_effect(ui, pal, &fx_list, Fx::AirTemperature, on, realism, |ui| {
+                effect_label_air(ui, pal, fx.active && on, fx.temperature, "thrust");
+            });
             ui.end_row();
 
             ui.checkbox(&mut f.humidity.on, "");
@@ -272,7 +388,10 @@ fn body(
                     .step_by(1.0)
                     .suffix(" %"),
             );
-            effect_label(ui, pal, fx.active && f.humidity.on, fx.humidity, "thrust");
+            let on = f.humidity.on;
+            air_effect(ui, pal, &fx_list, Fx::Humidity, on, realism, |ui| {
+                effect_label_air(ui, pal, fx.active && on, fx.humidity, "thrust");
+            });
             ui.end_row();
 
             ui.checkbox(&mut f.air_on, "");
@@ -304,7 +423,10 @@ fn body(
                     }
                 });
             });
-            effect_label(ui, pal, fx.active && f.air_on, fx.pressure, "thrust");
+            let on = f.air_on;
+            air_effect(ui, pal, &fx_list, Fx::Pressure, on, realism, |ui| {
+                effect_label_air(ui, pal, fx.active && on, fx.pressure, "thrust");
+            });
             ui.end_row();
 
             let (cap, res) = effects::battery_temperature_effect(&profile.battery, &env);
@@ -319,15 +441,18 @@ fn body(
                 .step_by(0.5)
                 .suffix(" °C"),
             );
-            if env.realism == Realism::Realistic && f.battery_temperature.on {
-                ui.label(format!("capacity {}, resistance x{res:.2}", percent_text(cap - 1.0)))
-                    .on_hover_text(format!(
-                        "sim-core battery model; the profile's temperature coefficients are assumed. reference {:.0} °C",
-                        profile.battery.reference_temperature
-                    ));
-            } else {
-                ui.colored_label(pal.off, "no effect");
-            }
+            let on = f.battery_temperature.on;
+            air_effect(ui, pal, &fx_list, Fx::BatteryTemperature, on, realism, |ui| {
+                if realism == Realism::Realistic && on {
+                    ui.label(format!("capacity {}, resistance x{res:.2}", percent_text(cap - 1.0)))
+                        .on_hover_text(format!(
+                            "sim-core battery model; the profile's temperature coefficients are assumed. reference {:.0} °C",
+                            profile.battery.reference_temperature
+                        ));
+                } else {
+                    ui.colored_label(pal.off, "no effect");
+                }
+            });
             ui.end_row();
 
             let (thrust, volts) = effects::battery_thrust_change(&profile.battery, f.battery_start_pct / 100.0);
@@ -338,8 +463,10 @@ fn body(
                     .step_by(1.0)
                     .suffix(" %"),
             );
-            ui.label(format!("max thrust {} ({volts:.2} V at rest)", percent_text(thrust)))
-                .on_hover_text("full throttle vs a full battery, before load sag: max rotor speed goes with the battery voltage");
+            air_effect(ui, pal, &fx_list, Fx::BatteryStart, true, realism, |ui| {
+                ui.label(format!("max thrust {} ({volts:.2} V at rest)", percent_text(thrust)))
+                    .on_hover_text("full throttle vs a full battery, before load sag: max rotor speed goes with the battery voltage");
+            });
             ui.end_row();
         });
 
@@ -364,21 +491,53 @@ fn body(
         )
         .small(),
     );
+    ui.separator();
+
+    // ---------------------------------------------------- m4 groups
+    let focus_scroll = st.focus.is_some() && st.focus_frames < FOCUS_FRAMES;
+    if focus_scroll {
+        st.focus_frames += 1;
+    }
+    let max_payload_g = profile.airframe.max_payload * 1000.0;
+    let c = factors::Ctx {
+        pal,
+        limits: limits(),
+        fx: &fx_list,
+        realism,
+        place,
+        max_payload_g,
+        focus: st.focus,
+        open_all: st.open_all,
+        scroll: focus_scroll,
+    };
+    factors::draw_groups(ui, &c, &mut st.form);
+    ui.separator();
 
     // ---------------------------------------------------- apply
-    let changed = running.is_some_and(|r| r != env);
+    let env = st.form.to_environment();
+    let changed = running.is_some_and(|r| !same_environment(&r, &env));
     ui.horizontal(|ui| {
         let apply = ui.add_enabled(
             running.is_some(),
             egui::Button::new(egui::RichText::new("Apply").size(16.0)),
         );
         if apply.clicked() {
-            bridge::set_environment(link, env);
-            link.set_battery(st.form.battery_start_pct);
-            st.message = Some((
-                false,
-                "applied: air from the next physics step, battery set now".into(),
-            ));
+            if st.randomize && st.new_run(link) {
+                st.message = Some((
+                    false,
+                    format!(
+                        "applied run {}: fresh draws from the preset's ranges",
+                        st.run
+                    ),
+                ));
+            } else {
+                bridge::set_environment(link, env);
+                link.set_battery(st.form.battery_start_pct);
+                st.message = Some((
+                    false,
+                    "applied: the environment from the next physics step, battery set now".into(),
+                ));
+            }
         }
         if ui
             .add_enabled(running.is_some(), egui::Button::new("Revert"))

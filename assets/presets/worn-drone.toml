@@ -1,0 +1,101 @@
+# physics preset. every value is assumed: these describe practice
+# conditions, not measured venues or any official setting. a factor or group
+# that is missing is switched off (neutral). `range` is what Randomize draws
+# from at the start of every run. format: docs/app-ui.md
+name = "Worn drone"
+description = "A tired team drone in a normal room: a battery near retirement, a chipped prop, tape on the frame and a knocked sensor board. Standard air, no drafts."
+
+[realism]
+value = "realistic"
+source = "assumed"
+note = "every modelled effect on (SPEC, Realism modes)"
+
+[battery_start]
+value = 100.0
+unit = "%"
+source = "assumed"
+note = "a freshly charged battery"
+
+[battery_health.capacity]
+value = 70.0
+unit = "%"
+source = "assumed"
+note = "a worn battery near retirement"
+range = [60.0, 85.0]
+
+[battery_health.resistance]
+value = 1.8
+unit = "1"
+source = "assumed"
+note = "a worn battery near retirement"
+range = [1.4, 2.5]
+
+[condition.motor_thrust]
+value = [100.0, 100.0, 94.0, 100.0]
+unit = "%"
+source = "assumed"
+note = "FR RR RL FL. a chipped rear left prop"
+range = [90.0, 100.0]
+
+[condition.vibration]
+value = 0.4
+unit = "1"
+source = "assumed"
+note = "the chipped prop shakes the frame"
+range = [0.2, 0.6]
+
+[condition.payload]
+value = 2.0
+unit = "g"
+source = "assumed"
+note = "tape and a team marker on the frame"
+range = [0.0, 4.0]
+
+[condition.com_offset]
+value = [5.0, -3.0, 0.0]
+unit = "mm"
+source = "assumed"
+note = "the payload sits forward and right of centre"
+range = [-8.0, 8.0]
+
+[condition.trim_offset]
+value = [1.0, -0.5]
+unit = "deg"
+source = "assumed"
+note = "roll, pitch. a slightly bent frame"
+range = [-2.0, 2.0]
+
+[condition.gyro_bias]
+value = [0.5, -0.3, 0.2]
+unit = "deg/s"
+source = "assumed"
+note = "uncalibrated gyro after a crash"
+range = [-1.0, 1.0]
+
+[condition.accel_bias]
+value = [0.1, -0.1, 0.0]
+unit = "m/s2"
+source = "assumed"
+note = "the board shifted in its mount"
+range = [-0.3, 0.3]
+
+[condition.range_bias]
+value = 10.0
+unit = "mm"
+source = "assumed"
+note = "a smudged range sensor window"
+range = [-20.0, 20.0]
+
+[condition.pressure_bias]
+value = 30.0
+unit = "Pa"
+source = "assumed"
+note = "weather change since power on, about 2.5 m of barometric height"
+range = [-60.0, 60.0]
+
+[condition.flow_scale]
+value = 4.0
+unit = "%"
+source = "assumed"
+note = "optical flow lens slightly out of focus"
+range = [-8.0, 8.0]

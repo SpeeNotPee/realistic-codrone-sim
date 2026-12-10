@@ -12,7 +12,7 @@
 //! scripts and the radio link keep wall time; slow motion is for pilots.
 
 use sim_core::clock::DT;
-use sim_core::{Command, Environment, Notice, Profile, Sim, Snapshot, Wall};
+use sim_core::{ColorClass, Command, Environment, Notice, Profile, Sim, Snapshot, Wall, World};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
@@ -57,6 +57,13 @@ pub enum PhysicsMsg {
     /// a new environment for every drone (and for drones reset later). boxed,
     /// the M4 groups make Environment much bigger than the other messages
     SetEnvironment(Box<Environment>),
+    /// a new world (walls, boxes, nets) for every drone; kept over resets
+    SetWorld(Box<World>),
+    /// the colour card under one drone (None = the bare floor)
+    SetFloorColor {
+        drone: usize,
+        color: Option<ColorClass>,
+    },
 }
 
 /// what the other threads can read
@@ -74,6 +81,9 @@ pub struct PhysicsShared {
     step_nanos: AtomicU64,
     /// the environment the drones fly in now
     pub environment: Mutex<Environment>,
+    /// the first drone's world as of the last change (set_world, add_wall,
+    /// clear_walls, floor colour)
+    pub world: Mutex<World>,
 }
 
 impl PhysicsShared {
@@ -122,6 +132,8 @@ pub struct Physics {
     drones: Vec<DroneSim>,
     profile: Profile,
     env: Environment,
+    /// a world changed since the last publish (Emulator::world reads it)
+    world_changed: std::cell::Cell<bool>,
 }
 
 impl Physics {
@@ -137,6 +149,7 @@ impl Physics {
             drones,
             profile: profile.clone(),
             env,
+            world_changed: std::cell::Cell::new(false),
         }
     }
 
@@ -153,6 +166,22 @@ impl Physics {
             time_scale: AtomicU64::new(1.0f64.to_bits()),
             step_nanos: AtomicU64::new(0),
             environment: Mutex::new(self.env),
+            world: Mutex::new(
+                self.drones
+                    .first()
+                    .map(|d| d.sim.world().clone())
+                    .unwrap_or_default(),
+            ),
+        }
+    }
+
+    /// publish the first drone's world after a change to any world
+    fn publish_world(&self, shared: &PhysicsShared) {
+        if !self.world_changed.replace(false) {
+            return;
+        }
+        if let (Some(d), Ok(mut w)) = (self.drones.first(), shared.world.lock()) {
+            *w = d.sim.world().clone();
         }
     }
 
@@ -177,6 +206,7 @@ impl Physics {
                 if let Some(d) = self.drones.get_mut(drone) {
                     let _ = reply.send(d.sim.add_wall_ahead(distance));
                 }
+                self.world_changed.set(true);
             }
             PhysicsMsg::ClearWalls { drone } => {
                 for (i, d) in self.drones.iter_mut().enumerate() {
@@ -184,6 +214,19 @@ impl Physics {
                         d.sim.clear_walls();
                     }
                 }
+                self.world_changed.set(true);
+            }
+            PhysicsMsg::SetWorld(world) => {
+                for d in &mut self.drones {
+                    d.sim.set_world((*world).clone());
+                }
+                self.world_changed.set(true);
+            }
+            PhysicsMsg::SetFloorColor { drone, color } => {
+                if let Some(d) = self.drones.get_mut(drone) {
+                    d.sim.set_floor_color(color);
+                }
+                self.world_changed.set(true);
             }
             PhysicsMsg::SetEnvironment(env) => {
                 let env = *env;
@@ -203,6 +246,7 @@ impl Physics {
                 *s = d.sim.snapshot();
             }
         }
+        self.publish_world(shared);
     }
 
     /// handle every queued message. false = the senders are gone
@@ -223,16 +267,16 @@ impl Physics {
     fn reset(&mut self, drone: usize) {
         let (profile, env) = (&self.profile, self.env);
         if let Some(d) = self.drones.get_mut(drone) {
-            let walls = d.sim.walls().to_vec();
+            // the world (walls, boxes, nets, floor colour) stays
+            let world = d.sim.world().clone();
             d.sim = Sim::new(profile, env, d.seed);
-            for w in walls {
-                d.sim.add_wall(w);
-            }
+            d.sim.set_world(world);
         }
     }
 
     /// one tick for every drone, snapshots published, notices logged
     fn step(&mut self, shared: &PhysicsShared) {
+        self.publish_world(shared);
         for (i, d) in self.drones.iter_mut().enumerate() {
             d.sim.step();
             let snap = d.sim.snapshot();

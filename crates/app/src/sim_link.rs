@@ -107,6 +107,8 @@ pub struct SimLink {
     /// the ready json (the same text as the discovery file)
     pub ready_line: Option<String>,
     pub discovery_path: Option<std::path::PathBuf>,
+    /// resets so far; each starts a new run (Randomize draws then)
+    resets: std::sync::atomic::AtomicU64,
 }
 
 impl SimLink {
@@ -133,6 +135,7 @@ impl SimLink {
             start_error: None,
             ready_line: None,
             discovery_path: None,
+            resets: std::sync::atomic::AtomicU64::new(0),
         };
         let config = match Config::from_cli(&options) {
             Ok(c) => c,
@@ -230,6 +233,13 @@ impl SimLink {
         if let Some(e) = &self.emulator {
             e.reset(self.drone);
         }
+        self.resets
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// how many times `reset` ran: each one starts a new run
+    pub fn resets(&self) -> u64 {
+        self.resets.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// 0 = paused, 0.25, 0.5, 1

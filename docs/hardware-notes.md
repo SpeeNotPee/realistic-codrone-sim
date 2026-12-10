@@ -181,6 +181,21 @@ These would replace `assumed` parameters in `profiles/cde-default.toml`.
 - **Motor packets:** with the **props off**, what `set_motor_speed` values do, whether they work in the air, and whether they time out.
 - **Edition:** which model number a JROTC drone reports (P1 0x000C1002 or P3 0x000C1003). codrone-edu 2.10 crashes on P3.
 
+## Checks proposed during M4
+
+Every sensor and environment value below is assumed until one of these runs (details in `docs/sensors.md` and `docs/environment.md`):
+
+- **Range sensors:** field of view and update rate; whether the 10-25 cm ground reading is the floor or the drone's body; reach on dark, glossy and bright floors and in sunlight; how the field netting reads.
+- **Optical flow:** rate, minimum height and quality over the check-9 floors and in dim light. Our sim trusts the flow by quality; whether the real firmware has a hard cutoff is unknown.
+- **IMU:** gyro and accelerometer noise and bias at rest (60 s RawMotion log); heading drift over 5 min.
+- **Barometer and temperature:** 10 min Altitude log at rest; drone temperature after power-on and in hover.
+- **Colour sensors:** readings in room light and sunlight; whether the firmware classifies like the library's kNN.
+- **Battery:** discharge logs of a new and an aged battery at known temperatures.
+- **Worn prop:** hover duty with a chipped prop vs a new one.
+- **Air:** an anemometer profile of a fan or vent; a hover in front of a fan at known air speed (fits the rotor drag).
+- **Lost signal (check 10, extended):** the real LostConnection defaults and what the drone does at each stage.
+- **Venue data:** lux at a tournament gym, air speed near vents and doors, 2.4 GHz loss in a crowded hall.
+
 ## Hardware checks for this project
 
 Status of the checks listed in `docs/SPEC.md`. Paste the raw output under each check when it runs.

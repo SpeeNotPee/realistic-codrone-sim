@@ -4,7 +4,7 @@
 
 use crate::sim_link::SimLink;
 pub use device_emulator::{LinkStats, PilotStatus, ScreenView, SoundEvent};
-use sim_core::Environment;
+use sim_core::{Environment, World};
 
 /// the environment the sim runs now
 pub fn environment(link: &SimLink) -> Option<Environment> {
@@ -39,4 +39,11 @@ pub fn pilot_status(link: &SimLink) -> Option<PilotStatus> {
 /// the emulated radio link
 pub fn link_stats(link: &SimLink) -> Option<LinkStats> {
     link.emulator()?.link_stats(link.drone)
+}
+
+/// the scene's solid geometry for the range sensors (gym walls, the field
+/// net); kept over resets, control port walls go on top. true once sent
+pub fn set_world(emulator: &device_emulator::Emulator, world: World) -> bool {
+    emulator.set_world(world);
+    true
 }

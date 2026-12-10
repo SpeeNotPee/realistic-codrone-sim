@@ -96,6 +96,25 @@ The library's receive thread dies on enum values it doesn't know, a reply with a
 - **Old Windows Pythons:** before Python 3.11, `time.sleep(0.001)` on Windows takes about 15 ms, so library calls built from short sleeps (`controller_draw_image`, `circle_turn`) are genuinely slower there, with real hardware too. The tests measure the sleep cost in the script and allow for it, plus 2 ms for sleeps that end early.
 - **CI runs the conformance suite** on Ubuntu and Windows, Python 3.9 to 3.13, `codrone-edu` 2.10 and 2.11, with `CODRONE_SIM_REQUIRE=1` so a missing binary fails instead of skipping. `pytest-xdist` is in the `test` extras.
 
+## 2026-12-10: M4 sensor and environment decisions
+
+- **Environment groups:** drafts, lighting, floor, radio, battery health and drone condition live in `sim_core::Environment` as `Copy` groups, each with its own `enabled` switch (spec: isolate one effect). A disabled group is neutral, and Ideal mode ignores all of them. A test (`tests/ideal_clean.rs`) proves Ideal with every factor at an extreme is bit-identical to plain Ideal.
+- **Effect sizes come from sim-core only** (`sim_core::effects::all`), computed with the same model code the sim runs. The panel shows them next to each group.
+- **Sensors** (`sim_core::sensors`) run at their own (assumed) rates and report through the real packets. Base noise and drift belong to Realistic mode itself; a disabled Lighting/Floor group means the reference conditions the measured drift belongs to (300 lux, the reference floor).
+- **Ray casts use `parry3d-f64` 0.31.1** (default features off). The world holds walls, boxes and net panels (a net is a partial target with an infrared hit probability); the app loads the gym and the field net into it.
+- **Colour samples are read at run time** from the user's installed codrone_edu `data/` folder (`--color-data`, `$CODRONE_SIM_COLOR_DATA`, then a venv). They are never copied into the repo; `profiles/surface-colors.toml` is the fallback. Realistic mode classifies with kNN, k = 9, like the library.
+- **On the ground the front range reads the floor 10-25 cm ahead** through the cone geometry, as measured, not the timeout value.
+- **The firmware flies on a fused estimate in Realistic mode** (estimator error becomes real drift; Ideal stays exact). `flow_bias_spread` is the one parameter fitted to a measurement (hover drift 4.6 cm/s); it reproduces 4.5 cm/s over 6 seeds.
+- **Estimator fixes found during M4 integration** (all assumed, all in `profiles/cde-default.toml`):
+  - Optical flow is trusted in proportion to its quality (full trust at the reference quality), like a Kalman gain, instead of all-or-nothing at 0.15. The cliff made a little extra vibration switch the position hold off, and the drone then ran away at 3.6 m/s.
+  - The accelerometer tilt correction is 5 s instead of 1 s, in line with open-source flight controllers (accel gains of about 0.2-0.25). A quad's accelerometer reads "level" while it accelerates, so a fast correction lets the tilt estimate follow a real tilt.
+  - The tilt filter learns the roll and pitch gyro bias (an integral term, 20 s), like Mahony/DCM filters. Yaw bias still drifts the heading (no compass).
+- **Drafts act only through airspeed** (drone velocity minus air velocity) in the body and rotor drag; the firmware never sees the air. Vents and fans are turbulent round jets (Pope 2000), doorways plane jets; turbulence is Gauss-Markov (Dryden shape), gusts are 1-cos pulses. Each group has its own random stream and draws nothing when off.
+- **Drone condition:** a worn prop scales thrust and drag torque together; a centre-of-mass offset is a steady moment; a trim offset tilts the thrust axis; payload is capped at the published 5 g. Vibration only adds IMU noise and lowers flow quality (it shakes the body by microns).
+- **Radio conditions** sit on top of the measured link in Realistic mode: jitter, independent up and down loss, Poisson interference bursts. Lost signal follows the LostConnection stages (centre, land, stop) with the library's times, assumed until hardware check 10.
+- **Presets describe venues; drone wear is separate.** The worst-case venue keeps the drone and battery healthy. A fifth preset, "Worn drone", holds the battery health and drone condition. Stacked together, the two leave about 40 s of hover before a motor saturates, which is realistic but useless for training.
+- **Randomize** draws every value that has a range from its own generator seeded by (run seed, run number, value name) at Apply and each reset, and logs the draw.
+
 ## 2026-12-09: M3 app and controller decisions
 
 - **App structure:** one Bevy plugin per module in `crates/app` (scene, drone view, cameras, HUD, perf, pilot input, UI panels, sound). The app runs the device emulator in-process, so `codrone-sim run` flies the app through the same discovery file as the headless binary.

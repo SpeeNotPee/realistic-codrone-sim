@@ -8,7 +8,7 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 - [x] M1: Flight core, headless (done 2026-12-08)
 - [x] M2: The real library flies the headless simulator (done 2026-12-08)
 - [x] M3: Playable app with the real controller (done 2026-12-10)
-- [ ] M4: Sensor and environment realism
+- [x] M4: Sensor and environment realism (done 2026-12-10)
 - [ ] M5: Courses and scoring
 - [ ] M6: Calibration
 - [ ] M7: Alliance, replays and batch testing
@@ -119,6 +119,29 @@ Acceptance: Bevy app with the gym and netted field, all cameras, both flight vie
 - `cargo clippy --workspace --all-targets -D warnings` clean, also `controller-io --no-default-features`
 - Python unit and conformance suites: 450 passed
 - Headless screenshots (llvmpipe) of the menu, every camera, both views, quality presets, each panel and the controller-screen copy
+
+## M4 checklist
+
+Acceptance: the physics sanity tests pass, every factor shows its effect size in the panel, and Ideal mode stays clean.
+
+- [x] Sensors (`sim_core::sensors`), reported in the real packets:
+  - front range cone, bottom range (0 while landed), with noise, reach, reflectivity, sunlight and netting
+  - optical flow with quality from floor, light, height and vibration
+  - IMU noise, bias and drift; barometer; drone temperature with self-heating
+  - colour sensors from the installed library's samples, landed only
+  - `docs/sensors.md`
+- [x] Fused estimator: the firmware flies on it in Realistic mode, so drift is real. Realistic hover drift is 4.5 cm/s over 6 seeds vs 4.6 measured
+- [x] World shapes for the range sensors (walls, boxes, net panels via parry3d-f64); the app loads the gym and field net
+- [x] Drafts (wind, gusts, turbulence, vents, fans, doorways), battery health and temperature, drone condition (prop wear, payload, CoM and trim offset, sensor biases); `docs/environment.md`
+- [x] Radio conditions (latency, jitter, loss, bursts) with the lost-signal stages
+- [x] Effect sizes for every factor from `sim_core::effects`, shown in the Physics panel
+- [x] Presets (Ideal, Home practice, Typical tournament gym, Worst-case venue, Worn drone) with ranges and Randomize; the scene follows floor, light and vents; HUD sensor readouts and range cone
+- [x] Physics sanity tests (`tests/sanity.rs`, both realism modes) and Ideal-stays-clean (`tests/ideal_clean.rs`) pass
+
+**Local results (2026-12-10):**
+- Rust: all workspace tests pass; clippy and fmt clean
+- Python unit and conformance suites: 450 passed (including the Realistic flights)
+- Bench: hover 0.32 µs/step in Ideal and 0.56 µs/step in Realistic (0.28 % of the 200 µs budget)
 
 ## Session log
 

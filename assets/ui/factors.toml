@@ -1,0 +1,221 @@
+# control ranges of the physics panel's M4 factor groups (drafts, lighting,
+# floor, radio, battery health, drone condition). presets are validated
+# against them and the sliders use them. format { min, max, start, unit,
+# source, note }: `start` is where a control starts when its group or item is
+# switched on from neutral (missing = the neutral value).
+# sources: "spec" = the factor table in docs/SPEC.md, "published" = Robolink's
+# tech specs, "assumed" = no document gives it; the note says why.
+# the air factors (temperature, humidity, pressure, elevation, battery) use
+# the spec's ranges in crates/app/src/ui/presets.rs.
+
+# ------------------------------------------------ drafts
+
+[wind_speed]
+min = 0.0
+max = 2.0
+unit = "m/s"
+source = "spec"
+note = "SPEC factor table: steady wind 0-2 m/s"
+
+[gust_strength]
+min = 0.0
+max = 2.0
+unit = "m/s"
+source = "assumed"
+note = "the spec gives no range; peak extra speed of a gust, the same span as the steady wind"
+
+[turbulence]
+min = 0.0
+max = 1.0
+unit = "m/s"
+source = "assumed"
+note = "rms; the spec gives no range. indoor air movement is mostly under 0.3 m/s, 1 m/s leaves room for a busy hall"
+
+[vent_speed]
+min = 0.0
+max = 8.0
+start = 2.0
+unit = "m/s"
+source = "assumed"
+note = "air speed at the outlet. hvac outlets blow a few m/s, a strong pedestal fan up to about 6-8 m/s; not measured"
+
+[vent_radius]
+min = 0.05
+max = 1.5
+start = 0.2
+unit = "m"
+source = "assumed"
+note = "from a small diffuser to half the width of a double doorway"
+
+[vent_reach]
+min = 0.5
+max = 15.0
+start = 4.0
+unit = "m"
+source = "assumed"
+note = "distance at which the jet has died out; a gym is 20-30 m across"
+
+[position_xy]
+min = -30.0
+max = 30.0
+unit = "m"
+source = "assumed"
+note = "vent and sun patch positions, sim frame (origin at the drone start). larger than the scene's gym so any venue fits"
+
+[position_z]
+min = 0.0
+max = 10.0
+unit = "m"
+source = "assumed"
+note = "vent height above the floor; the scene's gym is 7.5 m high"
+
+# ------------------------------------------------ lighting
+
+[illuminance]
+min = 10.0
+max = 2000.0
+start = 500.0
+unit = "lux"
+source = "assumed"
+note = "general light on the floor. 500 lux is the scene's gym lighting (assets/scenes/free-flight.toml); 10 lux a room with the lights off, 2000 lux above typical sports hall lighting"
+
+[sun_illuminance]
+min = 1000.0
+max = 100000.0
+start = 30000.0
+unit = "lux"
+source = "assumed"
+note = "a sunlit patch on the floor. direct sunlight is roughly 30,000-100,000 lux outdoors; less through glass"
+
+[sun_radius]
+min = 0.1
+max = 3.0
+start = 0.6
+unit = "m"
+source = "assumed"
+note = "size of a patch of sun from a window or skylight"
+
+# ------------------------------------------------ radio
+
+[extra_latency]
+min = 0.0
+max = 500.0
+unit = "ms"
+source = "assumed"
+note = "one way, on top of the measured link. the spec gives no range; 500 ms makes piloting near impossible"
+
+[jitter]
+min = 0.0
+max = 200.0
+unit = "ms"
+source = "assumed"
+note = "+- on top of the measured link. the spec gives no range"
+
+[loss]
+min = 0.0
+max = 100.0
+unit = "%"
+source = "spec"
+note = "SPEC factor table: packet loss in percent, so 0-100 %"
+
+[bursts]
+min = 0.0
+max = 60.0
+unit = "1/min"
+source = "assumed"
+note = "interference bursts per minute; the spec gives no range. one a second is a hostile room"
+
+[burst_length]
+min = 0.0
+max = 5000.0
+unit = "ms"
+source = "assumed"
+note = "how long one burst blocks the link; 5 s outlasts the lost-signal timeouts"
+
+# ------------------------------------------------ battery health
+
+[capacity]
+min = 30.0
+max = 100.0
+unit = "%"
+source = "assumed"
+note = "usable capacity of new. lipo packs are usually retired near 70-80 %; 30 % covers a badly worn pack"
+
+[resistance]
+min = 1.0
+max = 4.0
+unit = "1"
+source = "assumed"
+note = "internal resistance as a multiple of new; aged packs commonly reach 1.5-3x"
+
+# ------------------------------------------------ drone condition
+
+[motor_thrust]
+min = 50.0
+max = 100.0
+unit = "%"
+source = "assumed"
+note = "thrust of each motor and prop of healthy. a chipped prop loses a few percent; below half the drone can't fly level"
+
+[vibration]
+min = 0.0
+max = 1.0
+unit = "1"
+source = "assumed"
+note = "0 = none, 1 = badly damaged props (sim-core DroneCondition.vibration)"
+
+[payload]
+min = 0.0
+max = 5.0
+unit = "g"
+source = "published"
+note = "payload under 5 g, tech specs v1.1 (profiles/cde-default.toml airframe.max_payload; a test keeps them equal)"
+
+[com_offset]
+min = -20.0
+max = 20.0
+unit = "mm"
+source = "assumed"
+note = "centre of mass offset per axis, body frame. a misplaced payload or battery shifts it a few mm"
+
+[trim_offset]
+min = -5.0
+max = 5.0
+unit = "deg"
+source = "assumed"
+note = "built in roll and pitch bias (bent frame, sensor mounting)"
+
+[gyro_bias]
+min = -5.0
+max = 5.0
+unit = "deg/s"
+source = "assumed"
+note = "fixed gyro offset per axis on top of the modelled noise and drift"
+
+[accel_bias]
+min = -1.0
+max = 1.0
+unit = "m/s2"
+source = "assumed"
+note = "fixed accelerometer offset per axis on top of the modelled noise"
+
+[range_bias]
+min = -50.0
+max = 50.0
+unit = "mm"
+source = "assumed"
+note = "added to both range sensors"
+
+[pressure_bias]
+min = -200.0
+max = 200.0
+unit = "Pa"
+source = "assumed"
+note = "barometer offset; 12 Pa is about 1 m of height"
+
+[flow_scale]
+min = -20.0
+max = 20.0
+unit = "%"
+source = "assumed"
+note = "optical flow scale error, +5 % reads 5 % fast"

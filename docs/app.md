@@ -156,12 +156,20 @@ mini-map picture-in-picture. The field of view (all perspective cameras) is
 - **Match view**: only the timer and the score, like a real match. Both are
   placeholders until M5 brings the match flow and scoring.
 - **Training view**: battery (% and volts), speed level, flight state, true
-  and estimated height, horizontal and vertical speed, front and bottom range
-  readings (past the sensor's reach shows `--`), link quality (commands and
-  replies that got through, command delay, round trip), true and estimated
-  position and the drift between them, the gesture in progress and the last
-  pilot action (e.g. "L1 held 1.2 / 3.0 s"), the stick overlay and held
-  buttons of the active device.
+  and estimated height, horizontal and vertical speed, what the sensors read
+  last (`Snapshot::sensors`, the same values a script gets): front and bottom
+  range (`timeout (9999 mm)` when nothing is within reach, `0.00 m (off while
+  landed)` for the bottom sensor on the ground), optical-flow quality and
+  speed, barometer pressure, the drone's internal temperature, the air moving
+  past the drone when there is any (`Snapshot::wind`), the colour classes
+  while landed; then link quality (commands and replies that got through,
+  command delay, round trip), true and estimated position and the drift
+  between them, the gesture in progress and the last pilot action (e.g. "L1
+  held 1.2 / 3.0 s"), the stick overlay and held buttons of the active
+  device. The 3D view draws the front range sensor's cone (`sensor_view.rs`):
+  from the sensor along the nose, the profile's `range_cone_half_angle`, as
+  long as the reading (blue) or out to `range_max` on a timeout (grey).
+  Settings > Interface switches it off; the match view never shows it.
 
 Both show the camera, the pilot device and a pause / slow-motion indicator.
 
@@ -206,6 +214,41 @@ and red at the rear (assumed, hardware check). Props spin at the snapshot's
 motor speeds and turn into a translucent disc above 60 rad/s. The disc is
 always drawn (transparent while the blades show) so its pipeline is built at
 startup, not at the first takeoff.
+
+## The room follows the environment
+
+`scene/env_visuals.rs` reads the environment the sim runs (not the physics
+form) every frame and rebuilds only what changed, so the room shows what the
+sensors get. It follows the enabled M4 groups in both realism modes (Ideal
+switches the effects off, not the room); a disabled group looks like the scene
+file.
+
+- **Floor surface**: the gym floor's material: maple strips (hardwood), grey
+  2 ft foam tiles (competition mat), dark blue-grey carpet, near-white glossy
+  30 cm tiles (low roughness, high reflectance) or light grey concrete.
+  Procedural textures, made on first use and cached (one 512 px texture each).
+  Look only: the optical and infrared properties are sim-core's data.
+- **Light level**: the overhead light and the ambient light follow the lux
+  value with the scene file's direct / ambient split, and the ceiling panels
+  dim with it. The camera exposure stays fixed (`lights.exposure_ev100`), so a
+  dim room looks dim.
+- **Sun patches**: unlit additive discs on the floor with a soft rim, brighter
+  the more they outshine the room (log scale, capped so the floor shows
+  through). No extra lights, so every quality preset can draw them.
+- **Vents, fans, doorways**: a grille for a vent, a disc on a stand for a fan,
+  a dark opening for a doorway, each with a sky-blue arrow along the jet
+  (0.25 m per m/s, at most the reach). The arrows are training aids and only
+  show in the training view.
+
+## The sim world
+
+`scene/world.rs` builds the range sensors' world from the scene file at
+startup and hands it to the emulator (`Emulator::set_world`): the four gym
+walls and the bleacher rows as boxes, and the field net as four net panels
+from the floor to `net.height` that return an infrared ray with
+`net.ir_hit_probability` (assumed 0.1, about the area the cords cover; a
+hardware check). The world stays over resets; walls a script adds through the
+control port go on top.
 
 ## Threads and latency
 
@@ -306,8 +349,9 @@ LD_LIBRARY_PATH=$HOME/.local/lib/xvfb-extra/usr/lib/x86_64-linux-gnu \
 | `frames.rs` | the one sim (z up) to bevy (y up) conversion, positions and rotations |
 | `sim_link.rs` | the emulator, the input hub, routing, banners |
 | `pilot_input.rs` | key bindings, keyboard flight, sim keys |
-| `scene.rs`, `scene/` | the scene file, procedural textures, the gym and field |
+| `scene.rs`, `scene/` | the scene file, procedural textures, the gym and field, the room following the environment (`env_visuals`), the sim world (`world`) |
 | `drone_view.rs` | the drone model, props, LEDs, blob shadow |
+| `sensor_view.rs` | the front range cone (training view) |
 | `camera.rs` | the cameras, mini-map, grid |
 | `hud.rs` | match and training views, banners |
 | `perf.rs` | quality presets, resolution scale, frame cap, overlay, benchmark |

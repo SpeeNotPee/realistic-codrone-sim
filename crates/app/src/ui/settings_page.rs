@@ -203,6 +203,12 @@ fn interface(ui: &mut egui::Ui, u: &mut super::UiSettings, data: &UiData) {
                 "show a copy when a script draws on it",
             );
             ui.end_row();
+            ui.label("Range cone");
+            ui.checkbox(
+                &mut u.show_range_cone,
+                "show the front range sensor's cone in the training view",
+            );
+            ui.end_row();
         });
     ui.label(
         egui::RichText::new(

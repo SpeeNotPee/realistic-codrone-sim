@@ -19,7 +19,7 @@ use crate::screen::{HEIGHT, WIDTH};
 use crate::server::{self, Clock, DroneShared, lock};
 use controller_io::PilotInput;
 use serde::Serialize;
-use sim_core::{Environment, Realism, Snapshot};
+use sim_core::{Environment, Realism, Snapshot, World};
 use std::net::{SocketAddr, TcpListener};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -134,6 +134,14 @@ pub struct LinkStats {
     /// how long a command takes to reach the firmware, ms
     pub command_delay_ms: f64,
     pub realism: Realism,
+    /// of `packets`, lost on the air to the radio conditions (loss, bursts)
+    pub air_lost: u64,
+    /// times the link went quiet long enough for the drone's lost-signal
+    /// behaviour (sticks centred), and how many of those made it land
+    pub lost_signal: u64,
+    pub lost_signal_landings: u64,
+    /// the drone is in its lost-signal behaviour right now
+    pub link_lost: bool,
 }
 
 /// a running emulator
@@ -158,6 +166,24 @@ fn environment(config: &Config) -> Environment {
     }
 }
 
+/// the profile with the colour samples of `config.color_data` when they load
+/// (the user's codrone_edu data folder), else as it is (bundled table)
+fn with_color_data(config: &Config) -> sim_core::Profile {
+    let mut profile = config.profile.clone();
+    if let Some(dir) = &config.color_data {
+        match crate::colors::load_color_data(dir) {
+            Ok(model) => {
+                eprintln!("[device-emulator] colour samples from {}", model.source());
+                profile.colors = model;
+            }
+            Err(e) => eprintln!(
+                "[device-emulator] colour samples not loaded ({e}); using profiles/surface-colors.toml"
+            ),
+        }
+    }
+    profile
+}
+
 impl Emulator {
     pub fn start(config: Config) -> std::io::Result<Emulator> {
         let listeners = (0..config.drones)
@@ -173,12 +199,13 @@ impl Emulator {
         let control_port = control_listener.local_addr()?.port();
 
         let env = environment(&config);
+        let profile = with_color_data(&config);
         let ids: Vec<u8> = (1..=config.drones as u8).collect();
         let seeds: Vec<u64> = ids
             .iter()
             .map(|&id| stream_seed(config.seed, id, Stream::Physics))
             .collect();
-        let physics = Physics::new(&config.profile, env, &seeds);
+        let physics = Physics::new(&profile, env, &seeds);
         let shared: Arc<PhysicsShared> = Arc::new(physics.shared());
         let (tx, rx) = mpsc::channel();
         let signal = Arc::new(StopSignal::default());
@@ -191,7 +218,7 @@ impl Emulator {
             let port = listener.local_addr()?.port();
             let device = Device::new(&DeviceSetup {
                 drone_id: ids[i],
-                profile: config.profile.clone(),
+                profile: profile.clone(),
                 env,
                 realism: config.realism,
                 edition: config.edition,
@@ -307,6 +334,21 @@ impl Emulator {
         *lock(&self.physics.environment)
     }
 
+    /// replace every drone's world: walls, boxes and net panels the range
+    /// sensors see (the app loads the gym walls and the field net). from the
+    /// next tick; kept over resets. walls the control port adds go on top
+    pub fn set_world(&self, world: World) {
+        *lock(&self.physics.world) = world.clone();
+        if let Some(d) = self.drones.first() {
+            d.send_physics(PhysicsMsg::SetWorld(Box::new(world)));
+        }
+    }
+
+    /// the first drone's world as the physics thread last published it
+    pub fn world(&self) -> World {
+        lock(&self.physics.world).clone()
+    }
+
     /// 1.0 wall clock, 0.5 / 0.25 slow motion, 0 paused (clamped to
     /// physics::TIME_SCALE_RANGE). scripts and the radio keep wall time
     pub fn set_time_scale(&self, scale: f64) {
@@ -362,6 +404,10 @@ impl Emulator {
             recent_round_trip_ms: link.recent_round_trip().map(|d| d.as_secs_f64() * 1000.0),
             command_delay_ms: link.command_delay().as_secs_f64() * 1000.0,
             realism: link.realism(),
+            air_lost: c.air_lost,
+            lost_signal: c.lost_signal,
+            lost_signal_landings: c.lost_signal_landings,
+            link_lost: link.lost_signal() != crate::link::LostSignal::Connected,
         })
     }
 

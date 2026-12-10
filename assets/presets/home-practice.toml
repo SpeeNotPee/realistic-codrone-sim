@@ -1,8 +1,9 @@
 # physics preset. every value is assumed: these describe practice
-# conditions, not measured venues or any official setting. a factor that is
-# missing is switched off (standard air for it). format: docs/app-ui.md
+# conditions, not measured venues or any official setting. a factor or group
+# that is missing is switched off (neutral). `range` is what Randomize draws
+# from at the start of every run. format: docs/app-ui.md
 name = "Home practice"
-description = "Realistic physics in a heated room at sea level. Calm air and a good floor arrive with the M4 factors."
+description = "Realistic physics in a heated room at sea level: calm air, a practice mat and ordinary room light. Radio, battery and drone as new."
 
 [realism]
 value = "realistic"
@@ -14,12 +15,14 @@ value = 21.0
 unit = "C"
 source = "assumed"
 note = "a heated living room; measure yours with a room thermometer"
+range = [18.0, 24.0]
 
 [relative_humidity]
 value = 40.0
 unit = "%"
 source = "assumed"
 note = "heated indoor air is commonly 30 to 50 %; a hygrometer gives the real value"
+range = [30.0, 50.0]
 
 [elevation]
 value = 0.0
@@ -32,3 +35,33 @@ value = 100.0
 unit = "%"
 source = "assumed"
 note = "a freshly charged battery"
+range = [90.0, 100.0]
+
+# calm air: no wind or vents, only the slight movement of a closed room
+[drafts.wind_speed]
+value = 0.0
+unit = "m/s"
+source = "assumed"
+note = "doors and windows closed"
+range = [0.0, 0.1]
+
+[drafts.turbulence]
+value = 0.02
+unit = "m/s"
+source = "assumed"
+note = "convection in a closed, heated room; not measured"
+range = [0.0, 0.05]
+
+[lighting.illuminance]
+value = 300.0
+unit = "lux"
+source = "assumed"
+note = "ordinary room lighting is roughly 150-500 lux; a lux meter app gives yours"
+range = [150.0, 500.0]
+
+# a good floor: textured and matte, which optical flow tracks well
+[floor.surface]
+value = "competition_mat"
+source = "assumed"
+note = "a practice mat like the field's; hardwood is the other good floor"
+range = ["competition_mat", "gym_hardwood"]

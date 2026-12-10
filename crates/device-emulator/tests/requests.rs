@@ -119,11 +119,16 @@ fn replies_only_carry_enum_values_the_library_knows() {
 }
 
 #[test]
-fn landed_ranges_read_zero_below_and_the_timeout_ahead() {
+fn landed_ranges_read_zero_below_and_the_floor_ahead() {
     let emu = start();
     let mut pc = Pc::connect(emu.drone_ports()[0]);
     match ask_retry(&mut pc, DRONE, DataType::Range).1 {
-        Packet::Range(r) => assert_eq!((r.front, r.bottom), (9999, 0)),
+        // the real drone reads 10-25 cm ahead on the ground (hardware-notes.md):
+        // the range cone's lower edge meets the floor
+        Packet::Range(r) => {
+            assert_eq!(r.bottom, 0);
+            assert!((100..=250).contains(&r.front), "front {}", r.front);
+        }
         p => panic!("{p:?}"),
     }
 }

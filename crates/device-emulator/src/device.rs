@@ -9,7 +9,7 @@
 use crate::args::Edition;
 use crate::colors::{DEFAULT_SURFACE, SurfaceTable, card_color};
 use crate::inputs::{JoystickReporter, StickPositions};
-use crate::link::RadioLink;
+use crate::link::{LostSignal, RadioLink};
 use crate::pilot::{PilotAction, PilotContext, PilotFirmware, PilotStatus};
 use crate::replies;
 use crate::screen::Screen;
@@ -314,11 +314,15 @@ impl Device {
             profile: s.profile.clone(),
             env: s.env,
             edition: s.edition,
-            link: RadioLink::new(
-                &s.profile.link,
-                s.realism,
-                stream_seed(s.seed, s.drone_id, Stream::Link),
-            ),
+            link: {
+                let mut link = RadioLink::new(
+                    &s.profile.link,
+                    s.realism,
+                    stream_seed(s.seed, s.drone_id, Stream::Link),
+                );
+                link.set_radio(s.env.radio);
+                link
+            },
             controller: Controller::default(),
             drone: DroneExtras {
                 lost_connection: LostConnection {
@@ -376,10 +380,16 @@ impl Device {
         &self.link
     }
 
+    /// the environment the replies and the link work with
+    pub fn environment(&self) -> Environment {
+        self.env
+    }
+
     /// a new environment mid run: altitude replies and the link's realism follow
     pub fn set_environment(&mut self, env: Environment) {
         self.env = env;
         self.link.set_realism(env.realism);
+        self.link.set_radio(env.radio);
     }
 
     // ------------------------------------------------------------ pilot
@@ -420,9 +430,31 @@ impl Device {
 
     /// the controller firmware's clock tick
     pub fn pilot_tick(&mut self, now: Duration, snap: &Snapshot) -> Vec<Action> {
+        let mut out = self.lost_signal(now);
         let ctx = self.pilot_context(snap);
         let actions = self.pilot.tick(now, &ctx);
-        self.pilot_actions(now, actions, snap)
+        out.extend(self.pilot_actions(now, actions, snap));
+        out
+    }
+
+    /// the controller's keep-alive on the pilot clock: when the radio
+    /// conditions starve the link past the drone's LostConnection times, the
+    /// drone centres its sticks, lands, then stops (link.rs, assumed until
+    /// hardware check 10)
+    fn lost_signal(&mut self, now: Duration) -> Vec<Action> {
+        let l = self.drone.lost_connection;
+        let times = [
+            f64::from(l.time_neutral),
+            f64::from(l.time_landing),
+            f64::from(l.time_stop),
+        ];
+        let command = match self.link.keep_alive(now, times) {
+            Some(LostSignal::Neutral) => Command::Control(Sticks::CENTRE),
+            Some(LostSignal::Landing) => Command::Land,
+            Some(LostSignal::Stopped) => Command::Stop,
+            Some(LostSignal::Connected) | None => return Vec::new(),
+        };
+        vec![Action::Firmware { at: now, command }]
     }
 
     pub fn pilot_status(&self, now: Duration, snap: &Snapshot) -> PilotStatus {
@@ -731,9 +763,15 @@ impl Device {
     // ------------------------------------------------------------ drone
 
     fn for_drone(&mut self, now: Duration, frame: &Frame, snap: &Snapshot) -> Vec<Action> {
-        if !self.link.offer(now) {
-            self.stats.radio_gap_drops += 1;
-            return Vec::new();
+        match self.link.offer_packet(now) {
+            Ok(()) => {}
+            Err(gap) => {
+                // the air's losses (radio conditions) count in the link
+                if gap {
+                    self.stats.radio_gap_drops += 1;
+                }
+                return Vec::new();
+            }
         }
         match self.drone_packet(now, frame, snap) {
             Ok(actions) => actions,
@@ -746,7 +784,7 @@ impl Device {
 
     fn drone_packet(&mut self, now: Duration, frame: &Frame, snap: &Snapshot) -> Handled {
         let packet = frame.packet().map_err(|e| e.to_string())?;
-        let at = now + self.link.command_delay();
+        let at = self.link.command_arrival(now);
         let fw = |command| Ok(vec![Action::Firmware { at, command }]);
         match packet {
             Packet::Request(r) => self.drone_request(now, r.data_type),
@@ -841,7 +879,7 @@ impl Device {
                 dt.name()
             ));
         }
-        let Some(rt) = self.link.request_round_trip() else {
+        let Some(rt) = self.link.request_round_trip(now) else {
             self.stats.radio_lost_replies += 1;
             return Ok(Vec::new());
         };
@@ -859,15 +897,12 @@ impl Device {
             DataType::State => Packet::State(replies::state(snap)),
             DataType::Attitude => Packet::Attitude(replies::attitude(snap)),
             DataType::Position => Packet::Position(replies::position(snap)),
-            DataType::Altitude => Packet::Altitude(replies::altitude(snap, &self.env, sensors)),
+            DataType::Altitude => Packet::Altitude(replies::altitude(snap, sensors)),
             DataType::Motion => Packet::Motion(replies::motion(snap)),
             DataType::RawMotion => Packet::RawMotion(replies::raw_motion(snap, sensors)),
             DataType::RawFlow => Packet::RawFlow(replies::raw_flow(snap)),
             DataType::Range => Packet::Range(replies::range(snap, sensors)),
-            DataType::CardColor => {
-                let surface = self.surfaces.get(&self.surface)?;
-                Packet::CardColor(card_color(surface, replies::landed(snap)))
-            }
+            DataType::CardColor => Packet::CardColor(card_color(snap.sensors.colors)),
             DataType::Trim => Packet::Trim(replies::trim(snap)),
             DataType::Count => Packet::Count(replies::count(snap, now)),
             DataType::Error => Packet::Error(replies::error(snap, now)),

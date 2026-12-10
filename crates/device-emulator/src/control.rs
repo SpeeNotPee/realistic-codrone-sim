@@ -188,6 +188,11 @@ impl ControlTarget {
                 dev.surface_names().join(", ")
             ));
         }
+        // the colour sensors read it from the drone's world in the physics
+        d.send_physics(PhysicsMsg::SetFloorColor {
+            drone: d.index,
+            color: crate::colors::floor_color_of(dev.surface()),
+        });
         Ok(json!({ "color": dev.surface() }))
     }
 
@@ -350,6 +355,26 @@ pub fn drone_state_json(s: &Snapshot) -> Value {
         },
         "gyro_calibrating": s.gyro_calibrating,
         "front_range_m": s.front_range,
+        "sensors": sensors_json(&s.sensors),
+    })
+}
+
+/// what the drone's sensors read (sim-core SensorReadings): ranges null when
+/// timed out, colours null in the air, rates in deg/s
+fn sensors_json(r: &sim_core::SensorReadings) -> Value {
+    json!({
+        "front_range_m": r.front_range_m,
+        "bottom_range_m": r.bottom_range_m,
+        "flow_velocity": vec3(r.flow_velocity),
+        "flow_quality": r.flow_quality,
+        "pressure_pa": r.pressure_pa,
+        "drone_temperature_c": r.drone_temperature_c,
+        "accel": vec3(r.accel),
+        "gyro": degrees(r.gyro),
+        "colors": r.colors.map(|c| json!({
+            "hsvl": c.hsvl,
+            "class": [c.class[0].name(), c.class[1].name()],
+        })),
     })
 }
 

@@ -50,6 +50,8 @@ pub struct Scene {
     pub net_post_spacing: f64,
     pub net_post_diameter: f64,
     pub net_opacity: f64,
+    /// chance an infrared range ray returns from the net (the rest pass)
+    pub net_ir_hit_probability: f64,
     pub gym_length: f64,
     pub gym_width: f64,
     pub gym_height: f64,
@@ -87,6 +89,7 @@ const REQUIRED: &[(&str, &str)] = &[
     ("net.post_spacing", "m"),
     ("net.post_diameter", "m"),
     ("net.opacity", "1"),
+    ("net.ir_hit_probability", "1"),
     ("gym.length", "m"),
     ("gym.width", "m"),
     ("gym.height", "m"),
@@ -161,6 +164,7 @@ impl Scene {
             net_post_spacing: v("net.post_spacing"),
             net_post_diameter: v("net.post_diameter"),
             net_opacity: v("net.opacity"),
+            net_ir_hit_probability: v("net.ir_hit_probability"),
             gym_length: v("gym.length"),
             gym_width: v("gym.width"),
             gym_height: v("gym.height"),
@@ -211,6 +215,7 @@ impl Scene {
         }
         for (k, x) in [
             ("net.opacity", self.net_opacity),
+            ("net.ir_hit_probability", self.net_ir_hit_probability),
             ("lights.ambient", self.ambient),
         ] {
             if !(0.0..=1.0).contains(&x) {

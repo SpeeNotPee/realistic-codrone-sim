@@ -29,7 +29,7 @@ Contents:
 codrone-sim-headless [--drones N] [--port-base P] [--control-port P]
                      [--realism ideal|realistic] [--seed S] [--profile PATH]
                      [--discovery-file PATH] [--no-discovery]
-                     [--edition standard|jrotc]
+                     [--edition standard|jrotc] [--color-data DIR]
 ```
 
 | Option | Default | Meaning |
@@ -43,6 +43,7 @@ codrone-sim-headless [--drones N] [--port-base P] [--control-port P]
 | `--discovery-file` | see below | where the ready JSON is written |
 | `--no-discovery` | off | don't write a discovery file |
 | `--edition` | standard | `jrotc` reports the JROTC model numbers and 5-byte addresses |
+| `--color-data` | see below | folder of codrone_edu style colour sample files (`red.txt` ...); default `$CODRONE_SIM_COLOR_DATA`, else an installed codrone_edu's `data` folder, else the bundled table |
 
 **Sockets.** Everything binds to `127.0.0.1` only.
 
@@ -117,8 +118,29 @@ python script -> codrone_edu -> patched pyserial --tcp--> drone port (one per dr
 
 - The drone samples its state half-way through the round trip; the reply leaves at the full round trip.
 - The gap rule is link behaviour, not noise, so it applies in ideal mode too. Lost packets are counted in `stats.drops.radio_gap`.
-- Random loss applies only to requests, and only in realistic mode (`stats.drops.radio_lost_replies`). Commands are never lost at random (assumed).
+- Random loss applies only to requests, and only in realistic mode (`stats.drops.radio_lost_replies`). Commands are never lost at random on the measured link (assumed); the radio conditions below can lose them.
 - Every random draw comes from a per-drone stream derived from `--seed`.
+
+### Radio conditions (M4)
+
+The environment's `radio` group (`extra_latency_ms`, `jitter_ms`, `loss`, `bursts_per_minute`, `burst_length_ms`) worsens the link on top of the measured values above. It applies only in realistic mode with the group enabled; otherwise `link.rs` neither runs nor draws anything for it, so the measured link is unchanged bit for bit (`link.rs` test `conditions_do_nothing_in_ideal_mode_or_disabled_and_leave_the_measured_draws_alone`). The conditions draw from their own stream, separate from the measured link's.
+
+| Condition | Model (`crates/device-emulator/src/link.rs`) |
+| --- | --- |
+| Extra latency, jitter | each hop takes `extra_latency_ms` plus a uniform ±`jitter_ms` (never below zero). Commands pay one hop and stay in order (a radio does not reorder packets); a request's reply pays two, so its round trip is the measured 6.5 ± 0.5 ms plus 2 × (extra ± jitter) |
+| Loss | every packet on the air is lost with probability `loss`: the uplink (script and pilot packets, commands and requests alike) and the downlink (telemetry replies) independently. A request is answered with probability (1 − 0.125)(1 − loss)² |
+| Interference bursts | bursts start as a Poisson process at `bursts_per_minute` and each lasts `burst_length_ms`. Everything on the air during a burst is lost, in both directions |
+| Lost signal | see below |
+
+A packet lost on the air still counts as accepted for the close-packet rule, because it was transmitted. Losses to the conditions are counted in `LinkStats.air_lost` (uplink) and `LinkStats.lost_replies` (downlink); `stats.drops.radio_gap` still counts only the close-packet rule.
+
+**Lost-signal behaviour (assumed, hardware check 10).** The real controller keeps talking to the drone even when no script sends anything, so the drone only loses the link when the radio itself fails. The emulator models that keep-alive on the controller firmware's clock (`pilot.control_interval`, 20 ms; the real radio rate is unknown): on each tick the drone hears the controller unless a burst is on or the tick's packet is lost. When it has heard nothing for the drone's LostConnection times (`firmware.lost_connection_times`, 1000 / 3000 / 6000 ms by default, or whatever a script set with a LostConnection packet; 0 switches a stage off), the drone
+
+1. centres its sticks after `timeNeutral` (`Command::Control(Sticks::CENTRE)`: it hovers in place),
+2. lands after `timeLanding` (`Command::Land`),
+3. stops its motors after `timeStop` (`Command::Stop`).
+
+Each stage fires once per silence; the first packet that gets through again ends it, and the pilot's or script's next command takes over. These commands go through the sim's input log like any other, so a replay repeats them. `LinkStats` reports `lost_signal` (silences that reached `timeNeutral`), `lost_signal_landings` and `link_lost` (the drone is in its lost-signal behaviour now). With light loss the keep-alive almost never starves: at 30 % loss a one-second silence needs 50 lost ticks in a row (0.3⁵⁰). In practice only bursts longer than `timeNeutral`, or a loss of 1, trigger it. `sim_core::effects` shows which stage a burst reaches.
 
 **Why 2.5 ms and not 3.5 ms.** Hardware measurements lost 0 and 2 ms gaps and passed 5 ms gaps. `land()` sends every Landing `time.sleep(0.003)` after a zero Control, and its 4 s retry loop resends the same pair, yet the real drone lands. So the real limit must be under 3 ms. With 3.5 ms the real library's `land()` never lands: in the M2 smoke check it returned after 8.1 s with the drone still hovering, after 171 radio-gap drops. `tests/flight.rs::the_library_land_sequence_lands_the_drone` pins this.
 
@@ -132,19 +154,19 @@ Frames from Base (`0x70`) or Tester (`0xA0`) are accepted. The library sends dro
 
 ### Requests answered by the drone
 
-These cross the radio: the gap rule applies, they take the drone round trip, and realistic mode can lose them. All values are ideal sensors in M2; noise arrives in M4.
+These cross the radio: the gap rule applies, they take the drone round trip, and realistic mode can lose them. Sensor values come from sim-core's sensor models (`Snapshot.sensors`, see `docs/sensors.md`): exact in ideal mode except for the hard limits, with noise, bias and drift in realistic mode. Each sensor holds its last sample between updates at its own rate.
 
 | Request | Size | Content |
 | --- | --- | --- |
 | State | 8 | modeSystem Running; modeFlight, modeControlFlight and modeMovement from the firmware; headless Headless/Normal; controlSpeed 1..3; sensorOrientation Normal, or Reversed while upside down; battery % (rounded, 0..100) |
 | Attitude | 6 | roll and pitch from the estimate, and yaw in the telemetry frame (deg) |
 | Position | 12 | estimated x, y in the telemetry frame (zeroed and aligned at takeoff) and estimated height as z (m, f32) |
-| Altitude | 16 | temperature = room air (self-heating is M4); pressure = room pressure at the drone's height (isothermal); altitude = the ISA pressure altitude of that pressure; rangeHeight = bottom range in m |
-| Motion | 18 | specific force ×10 (m/s² ×10, so about 98 on z at rest), body rates deg/s, angles as Attitude |
-| RawMotion | 12 | specific force in counts (`imu_accel_counts_per_g`) and rates in counts (`imu_gyro_counts_per_dps`) |
-| RawFlow | 8 | body-frame horizontal velocity, m/s (assumed meaning) |
-| Range | 12 | front and bottom in mm, the rest 0. Bottom is exactly 0 while landed (flight state Ready). Beyond `range_max` (1.5 m) a sensor reads `range_timeout_reading` (9999), and it never reads below `range_min_reading` (9) |
-| CardColor | 19 | while landed: the HSVL and colour class of the floor surface, for both sensors, with card = front×16 + rear. In the air: all zero, class Unknown (assumed) |
+| Altitude | 16 | temperature = the drone's own temperature (room air plus self heating, `sensors.temperature_*`); pressure = the barometer (room pressure at the drone's height, plus noise and drift in realistic mode); altitude = the ISA pressure altitude of that pressure; rangeHeight = bottom range in m |
+| Motion | 18 | accelerometer ×10 (m/s² ×10, so about 98 on z at rest), gyro deg/s, angles as Attitude |
+| RawMotion | 12 | accelerometer in counts (`imu_accel_counts_per_g`) and gyro in counts (`imu_gyro_counts_per_dps`) |
+| RawFlow | 8 | the optical flow sensor's body-frame horizontal velocity, m/s (assumed meaning) |
+| Range | 12 | front and bottom in mm, the rest 0. Each sensor looks along a cone (`sensors.range_cone_half_angle`); the closest valid return wins. Bottom is exactly 0 while landed (flight state Ready). On the ground the front cone meets the floor 10–25 cm ahead, as measured. Beyond `range_max` (1.5 m), or beyond the reach for that surface in realistic mode, a sensor reads `range_timeout_reading` (9999), and it never reads below `range_min_reading` (9) |
+| CardColor | 19 | while landed: the HSVL and colour class each colour sensor reads on the floor, with card = front×16 + rear. Realistic mode draws HSVL from the codrone_edu sample distributions and classifies by a 9-nearest-neighbour vote (`docs/sensors.md`). In the air: all zero, class Unknown (assumed) |
 | Trim | 8 | the stored trim |
 | Count | 14 | timeSystem = seconds since the emulator started; flight time, takeoffs, landings and accidents from the firmware |
 | Error | 16 | `Motion_Calibrating` (0x8) while the gyro calibrates after ClearBias, otherwise 0. State error flags stay 0 |
@@ -190,7 +212,7 @@ These cross the radio, then reach the firmware after `command_delay_share` × ro
 | LightDefault, LightMode*, LightManual | the drone LED state (mode, colour, interval), shown in `snapshot.leds.drone` |
 | LightEvent* | recorded in `snapshot.leds.drone_events` (temporary effects) |
 | Buzzer | recorded (`sounds`) |
-| LostConnection | stored, returned by LostConnection requests. The lost-link behaviour itself is not emulated |
+| LostConnection | stored, returned by LostConnection requests. The drone uses the stored times when the radio conditions starve the link (see [Radio conditions](#radio-conditions-m4)) |
 | Motor, MotorSingle | recorded (`snapshot.motors.last_motor_packet` / `last_motor_single`) and executed: raw value / `firmware.direct_motor_max` (1000) becomes the motor duty, **only while the drone sits landed** and isn't arming. Stop, e-stop and takeoff end it; in the air the packet is ignored with a notice. All assumed until checked on hardware with the props off. |
 | Weight | stored and logged (payload weight not emulated) |
 
@@ -283,7 +305,8 @@ The details are in `crates/sim-core/src/firmware`. Parameters are in the profile
 - **Control modes.** In Attitude mode, roll and pitch sticks command tilt angles while throttle and yaw command rates. The other modes are described in the packet table above.
 - **Counts.** Takeoffs, landings, accidents and flight time are kept for the lifetime of the drone; `reset` starts a fresh drone.
 - **LEDs.** The last LED state is held by the firmware and reported in the snapshot.
-- **Walls.** Walls are flat planes seen by the front range sensor, a ray along the nose from `front_range_offset` ahead of the centre of mass. `add_wall` places one square to the current heading, `distance_m` ahead of the sensor, so a level drone reads exactly that distance. Walls stay through `reset`.
+- **Walls and the world.** Walls are flat planes; boxes and net panels come from `Emulator::set_world` (sim-core `World`). Both range sensors look along cones from their mounting points (`front_range_offset` ahead of the centre of mass; the bottom sensor at the feet). `add_wall` places one square to the current heading, `distance_m` ahead of the sensor, so a level drone reads that distance (a wall closer than the floor seen on the ground, 10–25 cm, shows while landed). The whole world stays through `reset`. `Emulator::world` returns the current one.
+- **Colour data.** The colour sensors use the codrone_edu sample files found at start-up: `--color-data DIR`, else `$CODRONE_SIM_COLOR_DATA`, else the `codrone_edu/data` folder of an active or nearby Python environment. The files are read at run time and never copied into the repository. Without them, the bundled `profiles/surface-colors.toml` (one HSVL per colour, with `sensors.color_spread`) is used and the emulator says so on stderr.
 - **Battery.** `set_battery` puts the battery at that state of charge, at rest, so the reported % matches.
 - **Telemetry frame.** Position and yaw are zeroed and aligned at each takeoff (hardware notes).
 
@@ -320,7 +343,8 @@ The control port takes one JSON object per line and answers each with one JSON o
 - `motors`: `speed_rad_s`, `duty`, `last_motor_packet`, `last_motor_single`.
 - `trim`.
 - `counts`: `takeoffs`, `landings`, `accidents`, `flight_time_s`.
-- `gyro_calibrating`, `front_range_m`.
+- `gyro_calibrating`, `front_range_m` (the true distance along the nose, no limit; kept for old users).
+- `sensors`: what the drone's sensors read: `front_range_m` and `bottom_range_m` (null when timed out), `flow_velocity`, `flow_quality`, `pressure_pa`, `drone_temperature_c`, `accel` (m/s²), `gyro` (deg/s), `colors` (`hsvl` and `class` for both sensors; null in the air).
 - `leds`: `drone`, `controller`, `drone_events`.
 - `floor_color`.
 - `controller`: `mode`, `sticks`, `backlight`.
@@ -336,7 +360,9 @@ Each item is listed with where it lives. "Measured" items are excluded here; the
 | --- | --- |
 | Close-packet limit 2.5 ms (between the measured 2 ms lost and the 3 ms `land()` needs) | `link.min_packet_gap` |
 | Commands reach the firmware after half the round trip | `link.command_delay_share` |
-| Commands are never lost at random; only requests are | link model |
+| Commands are never lost at random on the measured link; only requests are (the radio conditions lose both) | link model |
+| Radio conditions: uniform jitter per hop, independent uplink and downlink loss, Poisson bursts of fixed length | `link.rs` |
+| The controller keeps the link alive at least every pilot clock tick (20 ms); the drone's lost-signal stages are centred sticks, land, motors off | `link.rs`, `device.rs` (hardware check 10) |
 | Flip shape and timing: boost 0.12 s, roll over 360° per 0.3 s to 300° at 0.5 hover thrust, Flip for 1.5 s, refused below 0.5 m | `firmware.flip_*` |
 | Trim: 0.05° per step | `firmware.trim_angle_per_step` |
 | Gyro calibration lasts 1 s | `firmware.gyro_calibration_time` |
@@ -346,7 +372,8 @@ Each item is listed with where it lives. "Measured" items are excluded here; the
 | The drone reports the controller's firmware date | `identity.firmware_date` |
 | ResetHeading and ClearBias re-zero the telemetry heading | sim-core `records.rs` |
 | Movement state is Hovering while flown on sticks and during a flip | sim-core firmware |
-| Colour sensors read zero and Unknown in the air; one fixed HSVL per surface (until M4) | `profiles/surface-colors.toml` |
+| Colour sensors read zero and Unknown in the air | `replies.rs` |
+| Sensor rates, noise, drift and reach (every `source = "assumed"` entry of `[sensors]`) | profile `[sensors]`, `profiles/floors.toml`, `docs/sensors.md` |
 | RawFlow is the body-frame velocity in m/s | `replies.rs` |
 | Buttons from the control port are pushed in either controller mode (the pilot path pushes them only in LINK, as measured) | `server.rs` |
 | The emulated controller firmware: Control every 20 ms while off centre, 3 neutral packets, events sent 3 times, hold times, quick-takeoff window, trim step, yaw sign, LED colours | profile `[pilot]`, `docs/controller.md` |
@@ -366,8 +393,6 @@ Each item is listed with where it lives. "Measured" items are excluded here; the
 - The lost-connection behaviour.
 - Payload weight.
 - Accident and Error states.
-- Sensor noise and drift.
-- Range sensor cones (a single ray for now).
 - Real glyphs for display strings.
 - Ping.
 - Swarm.

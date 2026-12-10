@@ -14,9 +14,9 @@ This document describes the desktop app's main menu, panels, settings page, the 
 | Controller screen copy | `ui/screen.rs` | whenever a script has drawn on the controller screen |
 | Audio | `sound.rs`, `sound/` | always |
 
-Everything the UI and the audio take from the running simulator goes through `ui/bridge.rs`, a thin layer over `SimLink` and the device-emulator's app API (`environment`, `set_environment`, `controller_screen`, `drain_sounds`, `pilot_status`, `link_stats`). The panels are egui windows drawn in bevy_egui's `EguiPrimaryContextPass`. They can be moved, resized and closed. Panel keys (F1 to F3), Esc and the other flight keys belong to the core plugins.
+Everything the UI and the audio take from the running simulator goes through `ui/bridge.rs`, a thin layer over `SimLink` and the device-emulator's app API (`environment`, `set_environment`, `set_world`, `controller_screen`, `drain_sounds`, `pilot_status`, `link_stats`). The panels are egui windows drawn in bevy_egui's `EguiPrimaryContextPass`. They can be moved, resized and closed. Panel keys (F1 to F3), Esc and the other flight keys belong to the core plugins.
 
-The logic behind the panels is kept out of the drawing code and unit tested: presets and their validation (`ui/presets.rs`), effect sizes (`ui/effects.rs`), the centre-and-extent check (`ui/extent.rs`), the stick history (`ui/history.rs`), the script runner (`ui/runner.rs`), the screen pixel conversion (`ui/screen.rs`), the synthesizer (`sound/synth.rs`), panning (`sound/spatial.rs`) and the sound event scheduling (`sound/events.rs`).
+The logic behind the panels is kept out of the drawing code and unit tested: presets and their validation (`ui/presets.rs`), the physics form and its round trips (`ui/form.rs`), Randomize (`ui/randomize.rs`), the M4 control ranges (`ui/limits.rs`), effect sizes (`ui/effects.rs`, and `ui/factors.rs` for sim-core's lines), the centre-and-extent check (`ui/extent.rs`), the stick history (`ui/history.rs`), the script runner (`ui/runner.rs`), the screen pixel conversion (`ui/screen.rs`), the synthesizer (`sound/synth.rs`), panning (`sound/spatial.rs`) and the sound event scheduling (`sound/events.rs`).
 
 ### Colours and text size
 
@@ -38,11 +38,12 @@ Below the buttons, a status line says whether the simulator runs and whether a s
 
 ## Physics panel
 
-The panel edits the environment that `sim_core::Environment` supports today and applies it through `Emulator::set_environment` and `Emulator::set_battery`.
+The panel edits every factor of `sim_core::Environment` and applies it through `Emulator::set_environment` and `Emulator::set_battery`. The form is `ui/form.rs` (`PhysicsForm`, in the spec's units), the editors of the M4 groups are `ui/factors.rs`.
 
 - **Realism switch.** Ideal or Realistic. The switch applies at once; the other changes wait for **Apply**.
 - **Presets.** A drop-down of the presets in `assets/presets/` plus the user's own presets. Choosing one fills the form; nothing changes in the sim until Apply.
-- **Factors.** Each factor has its own on/off switch. A factor that is off uses standard conditions (15 °C, dry air, 101.325 kPa, the profile's reference battery temperature), so pilots can isolate one effect.
+- **Randomize every run.** Enabled for presets that give ranges (see below). While it is on, Apply and every reset (R) start a new run: each factor with a range is drawn from it, the form is filled with the draw and applied, and the draw is logged (`[physics] randomize "Worst-case venue" run 3 seed 1: air_temperature 31.204 C, ...`) and listed under "Run N drawn from ...".
+- **Air factors.** Each factor has its own on/off switch. A factor that is off uses standard conditions (15 °C, dry air, 101.325 kPa, the profile's reference battery temperature), so pilots can isolate one effect.
 
 | Factor | Range (SPEC factor table) | Effect shown |
 | --- | --- | --- |
@@ -53,15 +54,29 @@ The panel edits the environment that `sim_core::Environment` supports today and 
 | Starting battery | 0 to 100 % | maximum thrust at full throttle against a full battery, and the open-circuit voltage |
 
 - **Totals.** The computed air density and the total thrust change against standard air (1.225 kg/m³). A note explains that the firmware compensates: in a hover a density change shows as throttle headroom, climb rate and battery drain, not as the drone dropping.
-- **Apply / Revert.** Apply sends the environment (it takes effect from the next physics step and the flight continues) and sets the battery charge. Revert refills the form from the running sim. A label says whether the form matches the sim.
-- **Save as preset.** Writes the form to the user's data folder (`~/.local/share/codrone-sim/presets/`, `%APPDATA%\CoDroneSim\presets\`) with `source = "user"`.
+- **M4 factor groups.** One collapsible section per group. The header carries the group's on/off switch, its name and its effect size; the controls are greyed out while the group is off. A group that is off is sim-core's neutral default for it (the form keeps its values, so switching it back on restores them).
+
+| Group | Controls (units, range) | Range source |
+| --- | --- | --- |
+| Drafts | steady wind 0–2 m/s and the direction it blows toward (0° = away from the pilot, 90° = to the pilot's left); gust strength 0–2 m/s; turbulence 0–1 m/s rms; up to 4 vents, fans or doorways, each with kind, position (x, y, z in the sim frame, m), direction (heading 0–360°, tilt −90–90°), outlet speed 0–8 m/s, radius (half width for a doorway) 0.05–1.5 m and reach 0.5–15 m | wind: spec; the rest assumed |
+| Lighting | illuminance 10–2,000 lux (log slider); up to 4 sun patches with centre (x, y, m), radius 0.1–3 m and illuminance 1,000–100,000 lux | assumed |
+| Floor surface | gym hardwood, competition mat, dark carpet, glossy tile, plain concrete | spec |
+| Radio link | extra latency 0–500 ms, jitter 0–200 ms, packet loss 0–100 %, interference bursts 0–60 per minute, burst length 0–5,000 ms (on top of the measured link) | loss: spec; the rest assumed |
+| Battery health | capacity 30–100 % of new, internal resistance 1–4 × new | assumed |
+| Drone condition | thrust per motor (FR, RR, RL, FL) 50–100 %; vibration 0–1; payload 0–5 g; centre of mass offset ±20 mm per axis; trim offset ±5° roll and pitch; sensor biases: gyro ±5 °/s, accelerometer ±1 m/s², range ±50 mm, barometer ±200 Pa, optical flow scale ±20 % | payload: published (tech specs v1.1, the profile's `airframe.max_payload`); the rest assumed |
+
+The ranges live in `assets/ui/factors.toml` (`{ min, max, start, unit, source, note }`, validated on load, bundled copy as the fallback, a test keeps it equal to the file and the payload limit equal to the profile's). `start` is where a new vent or sun patch starts; new vents are placed half a metre outside the net on the right at 1 m height, blowing across the field, new sun patches in the middle of the field. Hovering a slider shows the range's note and source.
+
+- **Apply / Revert.** Apply sends the environment (it takes effect from the next physics step and the flight continues) and sets the battery charge; with Randomize on it applies a fresh draw instead. Revert refills the form from the running sim. A label says whether the form matches the sim (compared up to rounding, `form::same_environment`).
+- **Save as preset.** Writes the form to the user's data folder (`~/.local/share/codrone-sim/presets/`, `%APPDATA%\CoDroneSim\presets\`) with `source = "user"`, every group that is on included. Saved presets carry no ranges.
 - **Time.** The time scale (real time, 0.5x, 0.25x, paused) is shown read-only; the keys that change it belong to the core plugins.
-- **Coming later.** Drafts, lighting, floor surface, radio link, battery health and drone condition are listed but disabled (M4); the second drone is M7.
+- **Coming later.** The second drone (M7).
 
 ### How the effect sizes are computed
 
-All numbers come from sim-core's own functions, so the panel shows exactly what the flight model does and nothing is exaggerated:
+All numbers come from sim-core, so the panel shows exactly what the flight model does and nothing is exaggerated:
 
+- The M4 groups show `sim_core::effects::all(profile, environment)`: every `FactorEffect` of the group's factor, joined with "; ". sim-core computes them with the model the sim runs; the list is recomputed whenever the form's environment changes (cached otherwise). A group that is on but has no entry shows "-"; a group that is off shows "off"; Ideal mode shows "no effect (Ideal)". If sim-core reports an air or battery factor, its line replaces the app's own.
 - Air density: `sim_core::environment::air_density` (the spec formula with the Buck equation). The motor model is T = k_T (ρ/ρ₀) ω², so at the same rotor speed thrust changes by ρ/ρ₀ − 1, with ρ₀ = `standard_air_density()`.
 - A factor's own effect is the change when only that factor goes back to its standard value, with the others as set. Warm air holds more water vapour, so the temperature and humidity effects overlap slightly; their product differs from the total by up to about one percentage point in the worst-case preset.
 - In Ideal mode the flight model uses standard air (`effective_air_density`), so every air factor shows "no effect".
@@ -72,18 +87,25 @@ Example values: 30 °C dry air at sea level is −4.9 % thrust; 0 °C is +5.5 %;
 
 ### Presets
 
-Preset files use the same `{ value, unit, source, note }` shape as the drone profile. Every value in the bundled presets is `assumed`: they describe plausible practice conditions, not measured venues, and none of them is an official setting. A factor missing from a file is switched off.
+Preset files use the same `{ value, unit, source, note }` shape as the drone profile, plus an optional `range` that Randomize draws from: `[low, high]` for numbers (per component for the arrays) or a list of choices for the floor surface. Every value in the bundled presets is `assumed`: they describe plausible practice conditions, not measured venues, and none of them is an official setting. A factor or group missing from a file is switched off.
 
-| Preset | Realism | Air temperature | Humidity | Elevation | Battery |
-| --- | --- | --- | --- | --- | --- |
-| Ideal | ideal | off (15 °C) | off (0 %) | off (sea level) | 100 % |
-| Home practice | realistic | 21 °C | 40 % | 0 m | 100 % |
-| Typical tournament gym | realistic | 24 °C | 50 % | 0 m | 100 % |
-| Worst-case venue | realistic | 32 °C | 80 % | 1,600 m | 100 % |
+M4 groups are tables: `[drafts.wind_speed]`, `[drafts.wind_direction]`, `[drafts.gust_strength]`, `[drafts.turbulence]`, `[[drafts.vents]]` (`kind`, `position` = [x, y, z] m, `heading` and `tilt` in degrees, `speed` m/s with an optional `speed_range`, `radius`, `reach` m, `source`, `note`), `[lighting.illuminance]`, `[[lighting.sun_patches]]` (`center` = [x, y] m, `radius` m, `illuminance` lux, `source`, `note`), `[floor.surface]` (`gym_hardwood`, `competition_mat`, `dark_carpet`, `glossy_tile`, `plain_concrete`), `[radio.extra_latency | jitter | loss | bursts_per_minute | burst_length]`, `[battery_health.capacity | resistance]`, `[condition.motor_thrust | vibration | payload | com_offset | trim_offset | gyro_bias | accel_bias | range_bias | pressure_bias | flow_scale]`. A group's table that is present switches the group on; a missing number in it is neutral.
 
-Notes from the files: the home values are a heated room; the gym runs a few degrees warmer and more humid with spectators (not measured at any event); the worst case is an unconditioned gym on a hot, humid day at a high venue such as Denver, the same elevation as the spec's physics sanity test. Teams should set their own venue's elevation. Battery temperature is off in every preset.
+| Preset | Realism | Air | Drafts | Lighting | Floor | Radio | Battery | Condition |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ideal | ideal | off | off | off | off | off | 100 %, as new | off |
+| Home practice | realistic | 21 °C (18–24), 40 % (30–50), 0 m | calm: no wind (0–0.1), turbulence 0.02 m/s (0–0.05) | 300 lux (150–500) | competition mat (or hardwood) | off | 100 % (90–100), as new | off |
+| Typical tournament gym | realistic | 24 °C (20–28), 50 % (35–65), 0 m | 0.2 m/s (0–0.5) toward 90° (any), gusts 0.3 (0–0.6), turbulence 0.1 (0.05–0.2); an hvac outlet high on the right wall, 3 m/s (2–4) | 500 lux (300–750), one sun patch 20,000 lux | gym hardwood (or mat) | +5 ms (0–15), jitter 3 ms (0–8), 2 % loss (0–5), 1 burst/min (0–3) of 200 ms (100–500) | 100 % (90–100); capacity 90 % (80–100), resistance 1.2× (1–1.5) | motors 97–100 %, vibration 0.05 (0–0.15), CoM ±3 mm, trim ±1° |
+| Worst-case venue | realistic | 32 °C (28–38), 80 % (60–90), 1,600 m (1,200–2,000) | 0.8 m/s (0.4–1.5) toward 135° (any), gusts 1.0 (0.5–1.5), turbulence 0.3 (0.15–0.5); a pedestal fan beside the net, 4 m/s (3–6); an open double door in the far wall, 1 m/s (0.5–1.5) | 150 lux (80–300), two sun patches 60,000 and 45,000 lux | glossy tile (or dark carpet, concrete) | +20 ms (10–40), jitter 10 ms (5–20), 8 % loss (3–15), 4 bursts/min (2–8) of 500 ms (300–1,000) | 100 % (85–100); health off | off |
+| Worn drone | realistic | standard air | off | off | off | off | 100 %; capacity 70 % (60–85), resistance 1.8× (1.4–2.5) | rear left motor 94 % (90–100), vibration 0.4 (0.2–0.6), payload 2 g (0–4), CoM [5, −3, 0] mm (±8), trim [1, −0.5]° (±2), small sensor biases |
 
-Validation on load (`Preset::validate`): known source (`published`, `measured`, `estimated`, `assumed`, `calibrated`, `user`; never `official`), a note on every assumed value, the expected unit, values inside the spec's ranges, pressure or elevation but not both, and no unknown fields. A broken file is reported in the panel and skipped. The bundled presets are also compiled into the binary, so a missing `assets` folder doesn't break the app; a test keeps the copies identical.
+Notes from the files: the home values are a heated room with the doors shut and a practice mat; the gym runs a few degrees warmer and more humid with spectators, with ventilation, a sunny window, a busy 2.4 GHz band and batteries after a season (none of it measured at any event); the worst case is an unconditioned gym on a hot, humid day at a high venue such as Denver (the same elevation as the spec's physics sanity test), half its lights off, doors open, a fan on, a shiny floor, a crowded radio band, a worn battery and a battered drone. Teams should set their own venue's values. Battery temperature is off in every preset.
+
+Validation on load (`Preset::validate`): known source (`published`, `measured`, `estimated`, `assumed`, `calibrated`, `user`; never `official`), a note on every assumed value, the expected unit, values inside the spec's or `factors.toml`'s ranges, a `range` inside the control range and around the value (and a list of known surfaces including the value for the floor), at most 4 vents and 4 sun patches, known vent kinds, pressure or elevation but not both, and no unknown fields. A broken file is reported in the panel and skipped. The bundled presets are also compiled into the binary, so a missing `assets` folder doesn't break the app; a test keeps the copies identical.
+
+### Randomize
+
+`ui/randomize.rs`. Each ranged value is drawn uniformly from its range with its own generator (`sim_core::rng::Rng`, xoshiro256**) seeded from the run seed (`--seed` or `sim.seed`), the run number (1, 2, ... in this session) and the value's name (e.g. `drafts.vents[0].speed`). So a run is reproducible from (seed, run number, preset), and giving one more factor a range doesn't change what the others draw. Values without a range keep the preset's value; positions of vents and sun patches are never drawn.
 
 ## Controller panel
 
@@ -110,7 +132,7 @@ Tabs:
 
 - **Video:** quality preset, resolution scale, VSync, frame-rate cap (the core plugins apply them).
 - **Audio:** master volume, mute, propeller level, effects level, low-battery beeps.
-- **Interface:** UI scale, colourblind-safe palette, whether to show the controller screen copy.
+- **Interface:** UI scale, colourblind-safe palette, whether to show the controller screen copy, whether to draw the front range sensor's cone in the training view.
 - **Controls:** the key bindings, read-only for now (the settings file can change them).
 - **Input:** the pilot device.
 
@@ -138,10 +160,11 @@ Every synthesis parameter is in `assets/ui/audio.toml`, marked `assumed` with a 
 
 ## Test hooks
 
-`CODRONE_SIM_OPEN_PANELS` opens panels at startup, for screenshots and tests: a comma-separated list of `physics`, `controller`, `scripts`, `perf` (these also switch to flight), `settings` or `settings:<tab>` (`video`, `audio`, `interface`, `controls`, `input`), and `preset:<file name>` (fills the physics form from `assets/presets/<file name>.toml` without applying it). For example:
+`CODRONE_SIM_OPEN_PANELS` opens panels at startup, for screenshots and tests: a comma-separated list of `physics`, `controller`, `scripts`, `perf` (these also switch to flight), `settings` or `settings:<tab>` (`video`, `audio`, `interface`, `controls`, `input`), `preset:<file name>` (fills the physics form from `assets/presets/<file name>.toml`, or a user preset of that file name, without applying it), `group:<name>` (opens the physics panel with that M4 group expanded and scrolled into view: `drafts`, `lighting`, `floor`, `radio`, `battery`, `condition`, or `all` to expand every group) and `apply` (applies the physics form to the sim at startup, after `preset:`). For example:
 
 ```bash
-CODRONE_SIM_OPEN_PANELS=physics,preset:worst-case-venue target/debug/realistic-codrone-sim --screenshot /tmp/physics.png --frames 60
+CODRONE_SIM_OPEN_PANELS=physics,preset:worst-case-venue,group:drafts target/debug/realistic-codrone-sim --screenshot /tmp/physics.png --frames 60
+CODRONE_SIM_OPEN_PANELS=preset:worst-case-venue,apply target/debug/realistic-codrone-sim --fly-demo --camera orbit --screenshot /tmp/vents.png --frames 60
 ```
 
 `CODRONE_SIM_ASSETS` points the UI at another `assets` folder.

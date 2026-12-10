@@ -136,6 +136,12 @@ unit = "1"
 source = "assumed"
 note = "how much of the background a net line hides, picked so the net is visible but see-through (SPEC graphics)"
 
+[net.ir_hit_probability]
+value = 0.1
+unit = "1"
+source = "assumed"
+note = "share of the range sensors' infrared rays that return from the netting (SPEC sensor notes: partial, probabilistic): about the area 2.5 mm cords cover on the 5 cm mesh. whether the real front sensor sees a net, and from how far, is a hardware check"
+
 # ------------------------------------------------------------------ gym (all assumed)
 
 [gym.length]

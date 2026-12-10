@@ -2,8 +2,10 @@
 //! assets/scenes/free-flight.toml, which cites the official documents (see
 //! `layout`). owner: core (B1)
 
+pub mod env_visuals;
 pub mod layout;
 pub mod textures;
+pub mod world;
 
 pub use layout::Scene;
 
@@ -19,7 +21,15 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         let scene = load_scene();
         app.insert_resource(SceneLayout(scene))
-            .add_systems(Startup, spawn_scene);
+            .add_systems(Startup, spawn_scene)
+            .add_systems(
+                Update,
+                (
+                    env_visuals::follow_environment,
+                    env_visuals::show_training_aids,
+                    world::load_world,
+                ),
+            );
     }
 }
 
@@ -95,6 +105,8 @@ const NET_CORD_SHARE: f32 = 0.05;
 const MARKING_LIFT: f64 = 0.001;
 const MARKING_THICKNESS: f64 = 0.002;
 const WALL_THICKNESS: f64 = 0.2;
+/// the bleachers run along this share of the gym's length
+const BLEACHER_SHARE: f64 = 0.6;
 
 fn spawn_scene(
     mut commands: Commands,
@@ -118,18 +130,25 @@ fn spawn_scene(
     ));
     let repeat_across = s.plank_width * f64::from(FLOOR_TEX_PLANKS);
     let repeat_along = s.plank_length * f64::from(FLOOR_TEX_BOARDS);
+    let hardwood = env_visuals::floor_look(
+        sim_core::environment::FloorSurface::GymHardwood,
+        s.plank_width,
+        s.plank_length,
+    );
     let floor_mat = materials.add(StandardMaterial {
         base_color_texture: Some(floor_tex),
-        perceptual_roughness: 0.45,
-        reflectance: 0.3,
+        perceptual_roughness: hardwood.roughness,
+        reflectance: hardwood.reflectance,
         uv_transform: Affine2::from_scale(Vec2::new(
             (s.gym_width / repeat_across) as f32,
             (s.gym_length / repeat_along) as f32,
         )),
         ..default()
     });
+    let hardwood_mat = floor_mat.clone();
     commands.spawn((
         Name::new("floor"),
+        env_visuals::SceneFloor,
         Mesh3d(meshes.add(Plane3d::new(
             Vec3::Y,
             Vec2::new((s.gym_width / 2.0) as f32, (s.gym_length / 2.0) as f32),
@@ -194,7 +213,12 @@ fn spawn_scene(
     ));
 
     spawn_net(&mut commands, s, &mut meshes, &mut materials, &mut images);
-    spawn_gym(&mut commands, s, &mut meshes, &mut materials);
+    let (panel_mat, panel_emissive) = spawn_gym(&mut commands, s, &mut meshes, &mut materials);
+    commands.insert_resource(env_visuals::RoomLook::new(
+        panel_mat,
+        panel_emissive,
+        hardwood_mat,
+    ));
 }
 
 fn spawn_net(
@@ -294,12 +318,13 @@ fn spawn_net(
     }
 }
 
+/// returns the light panels' material and glow (the lighting factor dims them)
 fn spawn_gym(
     commands: &mut Commands,
     s: &Scene,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-) {
+) -> (Handle<StandardMaterial>, LinearRgba) {
     let (gx0, gx1) = s.gym_x_range();
     let (gy0, gy1) = s.gym_y_range();
     let (gcx, gcy) = ((gx0 + gx1) / 2.0, (gy0 + gy1) / 2.0);
@@ -369,7 +394,7 @@ fn spawn_gym(
         perceptual_roughness: 0.7,
         ..default()
     });
-    let stand_len = s.gym_length * 0.6;
+    let stand_len = s.gym_length * BLEACHER_SHARE;
     for row in 0..s.bleacher_rows {
         let r = f64::from(row);
         let depth = s.bleacher_row_depth;
@@ -387,9 +412,10 @@ fn spawn_gym(
     // ceiling light panels (emissive, they don't light anything themselves) and
     // the one overhead light that does: straight down, so the drone's shadow
     // falls right under it like under high bay lights
+    let panel_emissive = LinearRgba::rgb(8.0, 8.0, 7.5);
     let panel_mat = materials.add(StandardMaterial {
         base_color: Color::WHITE,
-        emissive: LinearRgba::rgb(8.0, 8.0, 7.5),
+        emissive: panel_emissive,
         unlit: true,
         ..default()
     });
@@ -431,4 +457,5 @@ fn spawn_gym(
         brightness: (s.light_lux * s.ambient / std::f64::consts::PI) as f32,
         ..default()
     });
+    (panel_mat, panel_emissive)
 }

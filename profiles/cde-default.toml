@@ -35,7 +35,7 @@ note = "138.8 x 138.5 x 34.8 mm (length x, width y, height z), tech specs v1.1"
 value = 0.005
 unit = "kg"
 source = "published"
-note = "payload under 5 g, tech specs v1.1. not used by the M1 model"
+note = "payload under 5 g, tech specs v1.1. the drone condition's payload is clamped to this (sim-core condition.rs)"
 
 [airframe.inertia]
 value = [7.3e-5, 7.7e-5, 1.5e-4]
@@ -219,6 +219,78 @@ source = "assumed"
 note = "z/R is floored here because the formula blows up at z = R/4 and is not valid that close"
 
 # ceiling effect and downwash from another drone are NOT modelled in M1 (see aero.rs)
+
+# ---------------------------------------------------------------- moving air (M4 drafts, sim-core drafts.rs)
+# the air velocity at the drone enters the body and rotor drag as airspeed = drone velocity - air
+# velocity. docs/environment.md has the models and their sources
+
+[air.jet_spread_round]
+value = 0.094
+unit = "1"
+source = "estimated"
+note = "round turbulent jet (vents, fans): the velocity half width grows 0.094 m per m from the outlet, gaussian profile (Pope, Turbulent Flows, 2000, ch. 5, Hussein et al. 1994 data). with the jet momentum conserved this gives a centreline decay U_c/U_0 = 6.3 d/x (measured 5.8-6.1 d/x). textbook value, not measured on a gym vent"
+
+[air.jet_spread_plane]
+value = 0.10
+unit = "1"
+source = "estimated"
+note = "plane jet half width growth per m (Pope 2000, ch. 5), used for an open doorway: a sheet of air as wide as the door that spreads sideways. centreline decay from momentum conservation, U_c/U_0 = sqrt(w / (0.15 x))"
+
+[air.jet_turbulence_intensity]
+value = 0.25
+unit = "1"
+source = "estimated"
+note = "rms velocity fluctuation inside a self-similar round jet is about 25 % of the local centreline speed (Pope 2000, ch. 5, Hussein et al. 1994). added to the room turbulence while the drone is inside a vent, fan or doorway jet"
+
+[air.jet_reach_taper]
+value = 0.2
+unit = "1"
+source = "assumed"
+note = "a jet fades out smoothly over this last share of its reach (a smoothstep), instead of ending in a wall of still air"
+
+[air.doorway_height]
+value = 2.0
+unit = "m"
+source = "assumed"
+note = "an open doorway stands on the floor and blows evenly from the floor up to this height (a typical door is about 2 m tall); its width is 2 x the vent radius and its position z is not used"
+
+[air.turbulence_time]
+value = 0.5
+unit = "s"
+source = "assumed"
+note = "correlation time of the turbulence a hovering drone feels: a first order gauss-markov process per axis (the dryden spectrum's shape, filtered white noise). indoor eddies of about 0.5-1 m drifting at a few dm/s. calibrate from hover logs near a vent"
+
+[air.turbulence_length]
+value = 1.0
+unit = "m"
+source = "assumed"
+note = "eddy size: a drone moving through the air crosses eddies faster, 1/tau = 1/turbulence_time + airspeed/this (dryden's length/speed time scale, with a floor for hover)"
+
+[air.turbulence_vertical_share]
+value = 0.5
+unit = "1"
+source = "estimated"
+note = "vertical rms as a share of the horizontal rms near a floor: the dryden low altitude model (MIL-HDBK-1797) has sigma_w/sigma_u = (0.177 + 0.000823 h[ft])^0.4, about 0.5 at 1 m. applied indoors without a measurement"
+
+[air.gust_interval]
+value = 8.0
+unit = "s"
+source = "assumed"
+note = "mean time between gusts (exponential gaps). each gust is a 1-cosine pulse (the discrete gust shape of MIL-F-8785C) peaking at the environment's gust strength, along the steady wind or in a random level direction"
+
+[air.gust_duration]
+value = [1.0, 3.0]
+unit = "s"
+source = "assumed"
+note = "each gust lasts a uniform random time in this range (doors opening, hvac cycling). no indoor measurement"
+
+# ---------------------------------------------------------------- drone condition (M4, sim-core condition.rs)
+
+[condition.payload_offset]
+value = [0.0, 0.0, -0.015]
+unit = "m"
+source = "assumed"
+note = "where a payload sits, body frame from the nominal centre of mass: taped under the middle of the body (the feet are 15 mm below it). sets the payload's inertia (m d^2) and the small centre of mass shift. the published limit is airframe.max_payload"
 
 # ---------------------------------------------------------------- floor contact
 
@@ -542,7 +614,7 @@ note = "Motor/MotorSingle value for full duty. codrone_edu set_motor_speed docst
 value = [1000, 3000, 6000]
 unit = "ms"
 source = "assumed"
-note = "LostConnection timeNeutral, timeLanding, timeStop reported before a script sets them. placeholders, the real defaults are unknown; the lost signal behaviour itself is not emulated yet (hardware check 10)"
+note = "LostConnection timeNeutral, timeLanding, timeStop reported before a script sets them. placeholders, the real defaults are unknown. the device emulator's radio uses them once the link drops (interference bursts or loss starve it): centred sticks at timeNeutral, land at timeLanding, motors off at timeStop, 0 = that stage off. all assumed until hardware check 10"
 
 # ---------------------------------------------------------------- radio link and usb (device emulator)
 
@@ -729,6 +801,292 @@ unit = "count/(deg/s)"
 source = "assumed"
 note = "RawMotion gyro scale, a typical +-2000 deg/s imu setting"
 
+# M4 sensor models (sensors/ in sim-core, docs/sensors.md). Ideal mode uses only the
+# rates, the cone and the hard limits above; noise, bias and drift are Realistic only.
+# "reference" conditions = the floor and room light the measured drift came from.
+
+[sensors.range_rate]
+value = 30.0
+unit = "Hz"
+source = "assumed"
+note = "both time of flight range sensors, a typical 33 ms timing budget. update rates are a hardware check (SPEC)"
+
+[sensors.range_cone_half_angle]
+value = 6.5
+unit = "deg"
+source = "estimated"
+note = "half angle of the range sensor cone. with the front sensor at the centre of mass height (15 mm) the cone's lower edge meets the floor 13 cm ahead, matching the 10-25 cm the front sensor reads on the ground (hardware-notes.md). the real field of view is a hardware check"
+
+[sensors.range_noise]
+value = [0.003, 0.03]
+unit = "m"
+source = "assumed"
+note = "range noise (1 sigma) close up and at the edge of reach; it grows with (distance / reach)^2 in between (signal falls with 1/d^2)"
+
+[sensors.range_ambient_lux]
+value = 20000.0
+unit = "lux"
+source = "assumed"
+note = "ambient light on the target at which its infrared noise matches the reference return: reach scales with sqrt((1 + ref/E0) / (1 + E/E0)), so a 60 klux sun patch halves the reach and room light changes nothing"
+
+[sensors.flow_rate]
+value = 100.0
+unit = "Hz"
+source = "assumed"
+note = "optical flow output rate, typical of small flow sensors"
+
+[sensors.flow_min_height]
+value = 0.08
+unit = "m"
+source = "assumed"
+note = "below this the flow image is out of focus and has no quality (typical flow sensor minimum distance)"
+
+[sensors.flow_light_half]
+value = 40.0
+unit = "lux"
+source = "assumed"
+note = "floor illuminance at which flow quality is half its bright light value: quality = texture * lux / (lux + this)"
+
+[sensors.flow_min_quality]
+value = 0.05
+unit = "1"
+source = "assumed"
+note = "below this flow quality the sensor can't track at all and the estimator dead reckons on the imu. above it the estimator trusts the flow in proportion to quality (full trust at the reference quality), so worse floors and light give more drift without a cliff. was 0.15 with all-or-nothing trust, which made a little extra vibration switch the position hold off"
+
+[sensors.flow_noise]
+value = 0.02
+unit = "m/s"
+source = "assumed"
+note = "white noise per flow sample (1 sigma, per axis) at reference quality and height; scales with reference quality / quality and with height"
+
+[sensors.flow_bias_spread]
+value = 0.04
+unit = "m/s"
+source = "assumed"
+note = "slowly wandering flow error (1 sigma per axis) at reference quality and height, the main source of hover drift. tuned so the Realistic hover drift matches targets.hover_drift_spread (measured); scales like flow_noise"
+
+[sensors.flow_bias_time]
+value = 1.0
+unit = "s"
+source = "assumed"
+note = "correlation time of that wandering error; the measured 4.6 cm/s drift was fitted with a 1 s wander model (Codrone-TUI calibrate.py), so the same is used here"
+
+[sensors.flow_reference_height]
+value = 0.75
+unit = "m"
+source = "measured"
+note = "height the measured drift belongs to: the hover height, 73-77 cm (hardware-notes.md)"
+
+[sensors.reference_lux]
+value = 300.0
+unit = "lux"
+source = "assumed"
+note = "room light the measured drift belongs to (a home room, not recorded). a disabled Lighting group means this"
+
+[sensors.vibration_flow_loss]
+value = 0.5
+unit = "1"
+source = "assumed"
+note = "share of flow quality lost at full vibration (blurred image): quality * (1 - this * vibration)"
+
+[sensors.gyro_noise]
+value = 0.1
+unit = "deg/s"
+source = "assumed"
+note = "gyro white noise per 1 ms sample (1 sigma), a typical small mems imu after its own filter"
+
+[sensors.gyro_bias]
+value = 0.03
+unit = "deg/s"
+source = "assumed"
+note = "residual gyro bias after the at-rest calibration (1 sigma, wanders slowly); it integrates into heading drift (no compass), about 2 deg/min"
+
+[sensors.gyro_bias_time]
+value = 60.0
+unit = "s"
+source = "assumed"
+note = "correlation time of the residual gyro bias"
+
+[sensors.gyro_temp_coeff]
+value = 0.01
+unit = "deg/s/degC"
+source = "assumed"
+note = "gyro bias change per degree the board warms after calibration (typical mems figure)"
+
+[sensors.accel_noise]
+value = 0.02
+unit = "m/s^2"
+source = "assumed"
+note = "accelerometer white noise per 1 ms sample (1 sigma)"
+
+[sensors.accel_bias]
+value = 0.05
+unit = "m/s^2"
+source = "assumed"
+note = "accelerometer bias per axis drawn once per run (1 sigma); tilts the attitude estimate by about bias / g"
+
+[sensors.vibration_gyro]
+value = 5.0
+unit = "deg/s"
+source = "assumed"
+note = "extra gyro noise (1 sigma) at vibration 1 (badly damaged props)"
+
+[sensors.vibration_accel]
+value = 2.0
+unit = "m/s^2"
+source = "assumed"
+note = "extra accelerometer noise (1 sigma) at vibration 1"
+
+[sensors.imbalance_vibration]
+value = 2.0
+unit = "1"
+source = "assumed"
+note = "vibration added per unit of the worst motor's thrust loss (a chipped prop at 75 % thrust adds 0.5)"
+
+[sensors.baro_rate]
+value = 50.0
+unit = "Hz"
+source = "assumed"
+note = "barometer output rate"
+
+[sensors.baro_noise]
+value = 2.0
+unit = "Pa"
+source = "assumed"
+note = "barometer white noise per sample (1 sigma), about 17 cm, incl. prop wash"
+
+[sensors.baro_drift]
+value = 3.0
+unit = "Pa"
+source = "assumed"
+note = "slow barometer drift (1 sigma, thermal and weather), about 25 cm"
+
+[sensors.baro_drift_time]
+value = 120.0
+unit = "s"
+source = "assumed"
+note = "correlation time of that drift"
+
+[sensors.temperature_idle_rise]
+value = 3.0
+unit = "degC"
+source = "assumed"
+note = "drone temperature above the room once powered (mcu, radio). the real curve is to be calibrated (SPEC)"
+
+[sensors.temperature_rise_per_watt]
+value = 0.5
+unit = "degC/W"
+source = "assumed"
+note = "extra steady rise per watt drawn by the motors (about +8 C in hover at ~16 W)"
+
+[sensors.temperature_time]
+value = 120.0
+unit = "s"
+source = "assumed"
+note = "time constant of the drone's self heating"
+
+[sensors.color_rate]
+value = 20.0
+unit = "Hz"
+source = "assumed"
+note = "colour sensor update rate (landed only)"
+
+[sensors.color_ambient_leak]
+value = 0.02
+unit = "1"
+source = "assumed"
+note = "share of the room light that reaches the surface under a landed colour sensor (the body shades it)"
+
+[sensors.color_led_lux]
+value = 2000.0
+unit = "lux"
+source = "assumed"
+note = "illuminance of the colour sensor's own light on the surface; ambient light adds brightness on top of it (room light: under 1 %, a sun patch: a lot)"
+
+[sensors.color_spread]
+value = [4.0, 3.0, 3.0, 3.0]
+unit = "hsvl"
+source = "assumed"
+note = "colour noise (1 sigma, H S V L) when no codrone_edu sample folder is found and for floor backgrounds"
+
+[sensors.color_neighbours]
+value = 9
+unit = "count"
+source = "assumed"
+note = "the firmware's colour class is taken as a k nearest neighbour vote on the samples, k as in the library's own classifier (codrone_edu ColorClassifier(n_neighbors=9)); the real firmware classifier is unknown"
+
+[sensors.color_unknown_distance]
+value = 25.0
+unit = "hsvl"
+source = "assumed"
+note = "mean distance to the k nearest samples above which the class is unknown (plain floors)"
+
+[sensors.gyro_filter]
+value = 80.0
+unit = "Hz"
+source = "assumed"
+note = "firmware low pass on the gyro rates the rate loop uses"
+
+[sensors.fusion_flow_time]
+value = 0.08
+unit = "s"
+source = "assumed"
+note = "estimator: time constant pulling the imu velocity toward the flow velocity"
+
+[sensors.fusion_range_time]
+value = 0.2
+unit = "s"
+source = "assumed"
+note = "estimator: time constant pulling the height toward the bottom range"
+
+[sensors.fusion_accel_bias_time]
+value = 5.0
+unit = "s"
+source = "assumed"
+note = "estimator: how fast the height filter learns the accelerometer's vertical bias (so it doesn't become a climb rate error on the barometer alone)"
+
+[sensors.fusion_baro_time]
+value = 1.0
+unit = "s"
+source = "assumed"
+note = "estimator: time constant pulling the height toward the barometer when the bottom range has no reading (above the range limit). the real behaviour there is hardware check 8"
+
+[sensors.fusion_baro_offset_time]
+value = 5.0
+unit = "s"
+source = "assumed"
+note = "estimator: how fast the barometer's offset is learned while the bottom range reads (Z combines range and pressure, Robolink sensor guide)"
+
+[sensors.fusion_tilt_time]
+value = 5.0
+unit = "s"
+source = "assumed"
+note = "estimator: complementary filter time constant of the accelerometer's tilt correction. open source flight controllers use accel gains of about 0.2-0.25 (betaflight imu_dcm_kp 2500, ardupilot dcm, px4 attitude_estimator_q w_acc 0.2), i.e. about 4-5 s. a quad's accelerometer reads 'level' while it accelerates, so a fast correction (it was 1 s) lets the tilt estimate follow a real tilt and the drone runs away when the flow is weak. the real firmware's value is unknown"
+
+
+[sensors.fusion_gyro_bias_time]
+value = 20.0
+unit = "s"
+source = "assumed"
+note = "estimator: integral time of the tilt filter, which learns the roll and pitch gyro bias from the accelerometer (the integral term every mahony/dcm style filter has; ki = 1/(fusion_tilt_time * this)). without it a 0.5 deg/s bias left a 2.5 deg tilt error and a steady drift the firmware couldn't see. yaw bias isn't learnable without a compass and still drifts the heading"
+[sensors.fusion_velocity_decay]
+value = 2.0
+unit = "s"
+source = "assumed"
+note = "estimator: without usable flow the imu velocity decays to zero with this time constant (dead reckoning). the real behaviour is a hardware check"
+
+[sensors.fusion_still_accel]
+value = 0.5
+unit = "m/s^2"
+source = "assumed"
+note = "estimator: with the motors cut (Stop), an accelerometer within this of 1 g and a gyro under fusion_still_gyro mean the drone rests on something (it can't hover without motors): zero velocity, height 0, what lets the firmware see it has come down after an emergency stop or a fall. the real firmware's rule is unknown"
+
+[sensors.fusion_still_gyro]
+value = 6.0
+unit = "deg/s"
+source = "assumed"
+note = "estimator: gyro limit of that at-rest test"
+
 # ---------------------------------------------------------------- identity (Information packet)
 
 [identity.firmware_version]
@@ -799,3 +1157,21 @@ value = 1.3
 unit = "m/s"
 source = "measured"
 note = "pitch 25 gave about 34 cm/s, so full stick at S2 is about 1.26-1.35 m/s (hardware-notes.md, model fit 1.26). not used yet: the model follows the published 2.5 m/s x 70% = 1.75 m/s until calibrated"
+
+[targets.hover_drift_speed]
+value = [0.03, 0.10]
+unit = "m/s"
+source = "measured"
+note = "the drone wanders 3-10 cm/s while hovering or turning (hardware-notes.md, from the drone's own position over turns). Realistic mode only"
+
+[targets.hover_drift_spread]
+value = 0.046
+unit = "m/s"
+source = "measured"
+note = "fitted mean 4.6 cm/s (hardware-notes.md): the spread per axis of a wander speed that decays over about 1 s (Codrone-TUI calibrate.py _wander_spread). Realistic mode only"
+
+[targets.flow_distance_check]
+value = [1.37, 1.40]
+unit = "m"
+source = "measured"
+note = "optical flow distance against a tape: 137 cm reported, about 1.4 m measured (hardware-notes.md)"

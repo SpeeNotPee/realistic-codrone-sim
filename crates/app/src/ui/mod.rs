@@ -19,11 +19,15 @@ mod controller;
 pub mod data;
 mod effects;
 mod extent;
+mod factors;
+mod form;
 mod history;
+mod limits;
 mod menu;
 mod palette;
 mod physics;
 mod presets;
+mod randomize;
 mod runner;
 mod screen;
 mod scripts;
@@ -56,7 +60,10 @@ impl Plugin for UiPlugin {
             .insert_resource(scripts::ScriptsUi::new(&data, &last_script))
             .insert_resource(data)
             .add_systems(Startup, open_from_env)
-            .add_systems(Update, (controller::sample, scripts::poll))
+            .add_systems(
+                Update,
+                (controller::sample, scripts::poll, physics::randomize_runs),
+            )
             .add_systems(Last, scripts::stop_on_exit)
             .add_systems(
                 EguiPrimaryContextPass,
@@ -86,6 +93,8 @@ pub struct UiSettings {
     pub show_controller_screen: bool,
     /// the scripts panel's last script
     pub last_script: String,
+    /// draw the front range sensor's cone in the training view
+    pub show_range_cone: bool,
 }
 
 impl Default for UiSettings {
@@ -95,6 +104,7 @@ impl Default for UiSettings {
             colorblind_safe: true,
             show_controller_screen: true,
             last_script: String::new(),
+            show_range_cone: true,
         }
     }
 }
@@ -160,6 +170,10 @@ pub struct OpenRequest {
     pub flying: bool,
     pub settings: Option<SettingsTab>,
     pub preset: Option<String>,
+    /// physics panel group to open and scroll to ("all" opens every group)
+    pub group: Option<String>,
+    /// apply the physics form (e.g. the preset) to the sim at once
+    pub apply: bool,
     pub unknown: Vec<String>,
 }
 
@@ -176,6 +190,14 @@ pub fn parse_open_request(text: &str) -> OpenRequest {
             "flying" => {}
             "preset" => {
                 r.preset = Some(arg.to_string());
+                continue;
+            }
+            "group" => {
+                r.group = Some(arg.to_string());
+                r.panels.physics = true;
+            }
+            "apply" => {
+                r.apply = true;
                 continue;
             }
             "settings" => {
@@ -203,6 +225,7 @@ fn open_from_env(
     mut menu: ResMut<MenuState>,
     mut next: ResMut<NextState<AppState>>,
     mut physics: ResMut<physics::PhysicsUi>,
+    link: Res<crate::sim_link::SimLink>,
 ) {
     let Ok(text) = std::env::var("CODRONE_SIM_OPEN_PANELS") else {
         return;
@@ -227,6 +250,20 @@ fn open_from_env(
     {
         warn!("[ui] CODRONE_SIM_OPEN_PANELS: no preset file {name:?}");
     }
+    match r.group.as_deref() {
+        None => {}
+        Some("all") => physics.open_all = true,
+        Some(g) => match factors::Group::from_key(g) {
+            Some(g) => physics.focus = Some(g),
+            None => warn!("[ui] CODRONE_SIM_OPEN_PANELS: no physics group {g:?}"),
+        },
+    }
+    if r.apply {
+        let env = physics.form.to_environment();
+        info!("[ui] CODRONE_SIM_OPEN_PANELS: applying the physics form");
+        bridge::set_environment(&link, env);
+        link.set_battery(physics.form.battery_start_pct);
+    }
 }
 
 #[cfg(test)]
@@ -249,6 +286,11 @@ mod tests {
                 .as_deref(),
             Some("worst-case-venue")
         );
+        let a = parse_open_request("preset:home-practice,apply");
+        assert!(a.apply && !a.flying);
+        let g = parse_open_request("group:drafts");
+        assert_eq!(g.group.as_deref(), Some("drafts"));
+        assert!(g.flying && g.panels.physics);
     }
 
     #[test]

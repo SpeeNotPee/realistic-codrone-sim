@@ -1,0 +1,56 @@
+# Floor surfaces as the CoDrone EDU's downward sensors see them (sim-core
+# sensors/floors.rs, docs/sensors.md). One table per Environment FloorSurface,
+# plus `reference`: the floor the profile's measured drift came from, used
+# whenever the Floor group is disabled (a disabled group is neutral).
+#
+# per surface:
+#   flow_texture    - 0..1, how much trackable texture and contrast the optical
+#                     flow sensor finds in bright light (quality = texture x light)
+#   ir_reflectivity - infrared return relative to the range sensors' reference
+#                     target (1 = the 1.5 m reach); reach scales with its sqrt
+#   hsvl            - what a colour sensor reads on it (H 0..360, S V L 0..100)
+#   source, note    - where the numbers come from
+#
+# Every value here is assumed until hardware check 9 (floors and light) runs.
+
+[reference]
+flow_texture = 0.8
+ir_reflectivity = 1.0
+hsvl = [30, 25, 45, 39]
+source = "assumed"
+note = "the team's home floor where drift was measured (type not recorded); taken as gym hardwood like texture, the plain tan surface-colors.toml 'unknown' colour"
+
+[gym_hardwood]
+flow_texture = 0.8
+ir_reflectivity = 1.0
+hsvl = [30, 45, 70, 54]
+source = "assumed"
+note = "varnished maple with visible grain and court lines: good texture, the reference infrared return"
+
+[competition_mat]
+flow_texture = 0.6
+ir_reflectivity = 0.8
+hsvl = [210, 40, 45, 36]
+source = "assumed"
+note = "matte foam field mat, fine but low contrast texture, grey blue"
+
+[dark_carpet]
+flow_texture = 0.3
+ir_reflectivity = 0.25
+hsvl = [20, 20, 15, 14]
+source = "assumed"
+note = "dark low pile carpet: little contrast for the flow sensor and a weak infrared return"
+
+[glossy_tile]
+flow_texture = 0.25
+ir_reflectivity = 0.7
+hsvl = [40, 10, 85, 81]
+source = "assumed"
+note = "plain polished tile: specular glare and almost no texture; mirror like reflection sends grazing infrared away"
+
+[plain_concrete]
+flow_texture = 0.45
+ir_reflectivity = 0.8
+hsvl = [35, 8, 60, 58]
+source = "assumed"
+note = "sealed grey concrete, fine grain with little contrast"

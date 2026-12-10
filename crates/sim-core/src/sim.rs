@@ -8,9 +8,10 @@
 //! ```
 //!
 //! each tick: queued commands -> firmware (reads the estimate only) -> motor
-//! duties -> motors (lag, battery voltage) -> forces (thrust with ground
-//! effect, rotor and body drag, gravity) -> rigid body + floor -> battery ->
-//! new estimate.
+//! duties -> motors (lag, battery voltage, worn props) -> air at the drone
+//! (drafts) -> forces (thrust with ground effect, rotor and body drag on the
+//! airspeed through that air, gravity, centre of mass moment) -> rigid body
+//! + floor -> battery -> new estimate.
 //!
 //! the world around the drone is the floor plus the flat walls in `world`,
 //! which the front range sensor looks at (`Snapshot::front_range`).
@@ -24,15 +25,19 @@ use crate::battery::Battery;
 use crate::body::{MassProps, RigidBody};
 use crate::clock::{self, DT, ticks};
 use crate::command::{Command, ControlMode, Led, Notice, Trim};
+use crate::condition::{Condition, ConditionBase};
 use crate::contact::{FloorContact, foot_points, step_body};
-use crate::environment::{Environment, STANDARD_GRAVITY, standard_air_density};
-use crate::estimator::{Estimate, Estimator};
+use crate::drafts::Air;
+use crate::environment::{Environment, Realism, STANDARD_GRAVITY, standard_air_density};
+use crate::estimator::{Estimate, Estimator, Phase};
 use crate::firmware::{Counts, Firmware, FlightState, MovementState, TelemetryFrame};
 use crate::frames;
 use crate::math::Vec3;
 use crate::motors::{MotorSet, motor_positions, rotor_wrench};
-use crate::profile::{Aero, BatteryParams, Contact, Profile};
+use crate::profile::{Aero, AirParams, BatteryParams, Contact, Profile};
 use crate::rng::Rng;
+use crate::sensors::color::ColorClass;
+use crate::sensors::{SensorInput, SensorReadings, Sensors};
 use crate::world::{Wall, World};
 
 /// battery as the outside world sees it
@@ -87,6 +92,14 @@ pub struct Snapshot {
     /// m from the front range sensor to the nearest wall straight ahead of the
     /// nose, None if there's none. no range limit applied here
     pub front_range: Option<f64>,
+    /// air velocity at the drone (drafts: wind, gusts, turbulence, vents),
+    /// world frame, m/s. zero in still air and in Ideal mode
+    pub wind: Vec3,
+    /// what every sensor read last (each at its own rate), in SI units:
+    /// ranges with the 1.5 m limit and timeouts, flow, imu, barometer, the
+    /// drone's temperature, colour sensors while landed. the telemetry
+    /// replies are built from these
+    pub sensors: SensorReadings,
 }
 
 impl Snapshot {
@@ -149,6 +162,16 @@ pub struct Sim {
     world: World,
     /// the front range sensor's spot, body frame
     front_sensor: Vec3,
+    /// drafts: the moving air around the drone, with its own random stream
+    air: Air,
+    air_params: AirParams,
+    /// air velocity at the drone this tick, world
+    wind: Vec3,
+    /// payload, worn props, centre of mass, thrust tilt (drone condition)
+    condition_base: ConditionBase,
+    condition: Condition,
+    /// every sensor's model state and last reading
+    sensors: Sensors,
 }
 
 impl Sim {
@@ -161,15 +184,16 @@ impl Sim {
         let mut estimator = Estimator::new(p);
         let estimate = estimator.update(&body, battery.voltage(), &mut rng);
         let density = env.effective_air_density();
+        let condition_base = ConditionBase::from_profile(p);
+        let condition = Condition::new(&condition_base, &env);
+        let mut motors = MotorSet::new(&p.motors, DT);
+        motors.set_thrust_factors(condition.thrust_factors);
         Sim {
             tick: 0,
             rng,
             body,
-            mass: MassProps {
-                mass: p.airframe.mass,
-                inertia: p.airframe.inertia,
-            },
-            motors: MotorSet::new(&p.motors, DT),
+            mass: condition.mass,
+            motors,
             spin: p.motors.spin,
             rotor_positions: motor_positions(&p.motors, p.airframe.cg_height),
             prop_radius: p.motors.prop_diameter / 2.0,
@@ -199,6 +223,12 @@ impl Sim {
             duty: [0.0; 4],
             world: World::default(),
             front_sensor: Vec3::new(p.sensors.front_range_offset, 0.0, 0.0),
+            air: Air::new(seed),
+            air_params: p.air.clone(),
+            wind: Vec3::ZERO,
+            condition_base,
+            condition,
+            sensors: Sensors::new(p, &env, &body, &World::default()),
         }
     }
 
@@ -213,6 +243,13 @@ impl Sim {
         self.handle_commands(tick);
         self.duty = self.firmware.update(&self.estimate, tick);
         self.motors.step(self.duty, self.battery.voltage());
+        self.wind = self.air.step(
+            &self.env,
+            &self.air_params,
+            self.body.position,
+            self.body.velocity,
+            DT,
+        );
         let (force, torque) = self.forces();
         let v_before = self.body.velocity;
         self.contact = step_body(
@@ -229,12 +266,43 @@ impl Sim {
             .body
             .attitude
             .rotate_inv(accel + Vec3::new(0.0, 0.0, STANDARD_GRAVITY));
-        self.battery
-            .step(self.motors.electrical_power(self.density_ratio), DT);
-        self.estimate = self
-            .estimator
-            .update(&self.body, self.battery.voltage(), &mut self.rng);
+        let motor_power = self.motors.electrical_power(self.density_ratio);
+        self.battery.step(motor_power, DT);
+        self.sense_and_estimate(tick, motor_power);
         self.tick += 1;
+    }
+
+    /// sensors take their samples (each at its own rate), then the estimator
+    /// turns them into what the firmware believes. Ideal: the truth, no rng
+    fn sense_and_estimate(&mut self, tick: u64, motor_power: f64) {
+        let landed = self.firmware.flight_state() == FlightState::Ready;
+        let readings = self.sensors.update(
+            &SensorInput {
+                tick,
+                body: &self.body,
+                specific_force: self.specific_force,
+                landed,
+                world: &self.world,
+                env: &self.env,
+                motor_power,
+                estimated_height: self.estimate.height,
+            },
+            &mut self.rng,
+        );
+        let volts = self.battery.voltage();
+        self.estimate = match self.env.realism {
+            Realism::Ideal => self.estimator.update(&self.body, volts, &mut self.rng),
+            Realism::Realistic => {
+                let fresh = self.sensors.fresh();
+                let phase = match self.firmware.flight_state() {
+                    FlightState::Ready => Phase::Landed,
+                    FlightState::Stop => Phase::MotorsOff,
+                    _ => Phase::Flying,
+                };
+                self.estimator
+                    .fuse(&self.body, &readings, fresh, phase, volts)
+            }
+        };
     }
 
     /// step for a duration (rounded to whole ticks)
@@ -278,6 +346,8 @@ impl Sim {
             led: self.firmware.led(),
             frame: self.firmware.telemetry_frame(),
             front_range: self.front_range(),
+            wind: self.wind,
+            sensors: self.sensors.readings(),
         }
     }
 
@@ -305,6 +375,24 @@ impl Sim {
         self.world.walls()
     }
 
+    /// everything the range sensors can see besides the floor (walls,
+    /// boxes, nets) and the colour under the drone
+    pub fn world(&self) -> &World {
+        &self.world
+    }
+
+    /// replace the whole world (the app loads the gym walls and the field
+    /// net into it). the sensors see it from their next sample
+    pub fn set_world(&mut self, world: World) {
+        self.world = world;
+    }
+
+    /// the colour card or pad under the drone (None = the bare floor). the
+    /// colour sensors read it while landed
+    pub fn set_floor_color(&mut self, color: Option<ColorClass>) {
+        self.world.set_floor_color(color);
+    }
+
     /// the environment this drone flies in now
     pub fn environment(&self) -> Environment {
         self.env
@@ -319,6 +407,10 @@ impl Sim {
         self.density = env.effective_air_density();
         self.density_ratio = self.density / standard_air_density();
         self.battery.set_environment(&self.battery_params, &env);
+        self.condition = Condition::new(&self.condition_base, &env);
+        self.mass = self.condition.mass;
+        self.motors
+            .set_thrust_factors(self.condition.thrust_factors);
     }
 
     /// set the battery's charge (0..1), at rest. the reported % follows
@@ -374,15 +466,22 @@ impl Sim {
             *t = f * ground * ceiling_effect_factor(None);
         }
         let torques = self.motors.torques(self.density_ratio);
-        let (rotor_force, torque) =
+        let (mut rotor_force, mut torque) =
             rotor_wrench(&self.rotor_positions, &self.spin, &thrusts, &torques);
-        // still air in M1: drafts and downwash would be subtracted here
-        let airspeed = q.rotate_inv(self.body.velocity);
+        if let Some(tilt) = self.condition.thrust_tilt {
+            rotor_force = tilt.rotate(rotor_force);
+        }
+        // drafts: drag acts on the airspeed, the drone's velocity through the air
+        let airspeed = q.rotate_inv(self.body.velocity - self.wind);
         let total: f64 = thrusts.iter().sum();
         let drag =
             body_drag(&self.aero, self.density, airspeed) + rotor_drag(&self.aero, total, airspeed);
+        let aero_force = rotor_force + drag;
+        if self.condition.com_offset != Vec3::ZERO {
+            torque += self.condition.moment_of(aero_force);
+        }
         let weight = Vec3::new(0.0, 0.0, -self.mass.mass * STANDARD_GRAVITY);
-        (q.rotate(rotor_force + drag) + weight, torque)
+        (q.rotate(aero_force) + weight, torque)
     }
 }
 

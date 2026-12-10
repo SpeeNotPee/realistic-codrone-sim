@@ -27,6 +27,9 @@ pub struct MotorSet {
     /// share of the gap to the target closed per step, 1 - exp(-dt/tau)
     alpha: f64,
     p: Motors,
+    /// share of healthy thrust and drag torque per prop (drone condition),
+    /// 1 for a healthy one
+    factors: [f64; 4],
 }
 
 impl MotorSet {
@@ -35,7 +38,18 @@ impl MotorSet {
             speeds: [0.0; 4],
             alpha: 1.0 - (-dt / p.time_constant).exp(),
             p: p.clone(),
+            factors: [1.0; 4],
         }
+    }
+
+    /// worn or chipped props: each one's thrust and drag torque at a given
+    /// speed scale by its factor (0..1, both go with the blade area; assumed)
+    pub fn set_thrust_factors(&mut self, factors: [f64; 4]) {
+        self.factors = factors;
+    }
+
+    pub fn thrust_factors(&self) -> [f64; 4] {
+        self.factors
     }
 
     /// rad/s, order FR RR RL FL
@@ -53,14 +67,20 @@ impl MotorSet {
 
     /// thrust of each prop in free air, N
     pub fn thrusts(&self, density_ratio: f64) -> [f64; 4] {
-        self.speeds
-            .map(|w| self.p.thrust_coeff * density_ratio * w * w)
+        let mut out = [0.0; 4];
+        for ((t, w), f) in out.iter_mut().zip(self.speeds).zip(self.factors) {
+            *t = self.p.thrust_coeff * density_ratio * w * w * f;
+        }
+        out
     }
 
     /// aerodynamic torque on each prop, N m (always >= 0, sign comes from spin)
     pub fn torques(&self, density_ratio: f64) -> [f64; 4] {
-        self.speeds
-            .map(|w| self.p.torque_coeff * density_ratio * w * w)
+        let mut out = [0.0; 4];
+        for ((q, w), f) in out.iter_mut().zip(self.speeds).zip(self.factors) {
+            *q = self.p.torque_coeff * density_ratio * w * w * f;
+        }
+        out
     }
 
     /// what the battery has to supply, W: shaft power / efficiency + avionics
@@ -194,6 +214,30 @@ mod tests {
         let shaft = 4.0 * p.torque_coeff * w * w * w;
         let expect = shaft / p.efficiency + p.avionics_power;
         assert!((m.electrical_power(1.0) - expect).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_worn_prop_loses_thrust_and_torque_by_its_factor() {
+        let p = p();
+        let mut m = MotorSet::new(&p, DT);
+        for _ in 0..500 {
+            m.step([0.6; 4], 3.9);
+        }
+        let healthy = (m.thrusts(1.0), m.torques(1.0), m.electrical_power(1.0));
+        m.set_thrust_factors([1.0; 4]);
+        assert_eq!(
+            (m.thrusts(1.0), m.torques(1.0), m.electrical_power(1.0)),
+            healthy,
+            "factor 1 is bit for bit healthy"
+        );
+        m.set_thrust_factors([0.8, 1.0, 0.0, 1.0]);
+        assert_eq!(m.thrust_factors(), [0.8, 1.0, 0.0, 1.0]);
+        let t = m.thrusts(1.0);
+        let q = m.torques(1.0);
+        assert!((t[0] / healthy.0[0] - 0.8).abs() < 1e-12 && t[1] == healthy.0[1]);
+        assert!((q[0] / healthy.1[0] - 0.8).abs() < 1e-12);
+        assert_eq!((t[2], q[2]), (0.0, 0.0), "a dead motor");
+        assert!(m.electrical_power(1.0) < healthy.2, "same speed, less drag");
     }
 
     #[test]

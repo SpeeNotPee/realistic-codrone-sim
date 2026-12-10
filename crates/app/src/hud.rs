@@ -66,12 +66,59 @@ pub fn flight_state_name(f: FlightState) -> &'static str {
     }
 }
 
-/// a range reading as the hud shows it: metres, or "--" past the sensor's reach
-pub fn range_text(m: Option<f64>, max: f64) -> String {
+/// a range sensor reading from Snapshot::sensors: metres, or the timeout
+/// (the drone reports 9999 mm)
+pub fn range_reading_text(m: Option<f64>, timeout_mm: f64) -> String {
     match m {
-        Some(d) if d <= max => format!("{d:.2} m"),
-        _ => format!("-- (> {max:.1} m)"),
+        Some(d) => format!("{d:.2} m"),
+        None => format!("timeout ({timeout_mm:.0} mm)"),
     }
+}
+
+/// air moving past the drone below this is shown as still, m/s
+const STILL_AIR: f64 = 0.005;
+
+/// the sensor rows of the training view, from what the sensors read last
+pub fn sensor_rows(s: &Snapshot, timeout_mm: f64) -> Vec<(&'static str, String)> {
+    let r = &s.sensors;
+    let landed = s.flight_state == FlightState::Ready;
+    let bottom = match r.bottom_range_m {
+        Some(d) if landed && d == 0.0 => "0.00 m (off while landed)".to_string(),
+        other => range_reading_text(other, timeout_mm),
+    };
+    let flow = r.flow_velocity;
+    let mut rows = vec![
+        (
+            "Front range",
+            range_reading_text(r.front_range_m, timeout_mm),
+        ),
+        ("Bottom range", bottom),
+        (
+            "Optical flow",
+            format!(
+                "quality {:.0} %  ({:.2} m/s)",
+                r.flow_quality * 100.0,
+                flow.x.hypot(flow.y)
+            ),
+        ),
+        ("Pressure", format!("{:.3} kPa", r.pressure_pa / 1000.0)),
+        ("Drone temp", format!("{:.1} °C", r.drone_temperature_c)),
+    ];
+    let w = s.wind;
+    if w.norm() > STILL_AIR {
+        let toward = w.y.atan2(w.x).to_degrees().rem_euclid(360.0);
+        rows.push((
+            "Air at drone",
+            format!("{:.2} m/s toward {toward:.0}°", w.norm()),
+        ));
+    }
+    if let Some(c) = &r.colors {
+        rows.push((
+            "Colours",
+            format!("front {}, back {}", c.class[0].name(), c.class[1].name()),
+        ));
+    }
+    rows
 }
 
 /// packets that got through, % (None before any)
@@ -250,7 +297,7 @@ fn training_panel(ui: &mut egui::Ui, link: &SimLink, echo: &PilotEcho) {
         return;
     };
     let status = link.pilot_status();
-    let range_max = link.profile.sensors.range_max;
+    let timeout_mm = link.profile.sensors.range_timeout_reading;
     let (h_speed, v_speed) = speeds(s);
     let d = drift(s);
     let e = s.estimate.position;
@@ -258,7 +305,7 @@ fn training_panel(ui: &mut egui::Ui, link: &SimLink, echo: &PilotEcho) {
     let link_text = link
         .link_stats()
         .map_or("n/a".to_string(), |l| link_text(&l));
-    let rows: Vec<(&str, String)> = vec![
+    let mut rows: Vec<(&str, String)> = vec![
         (
             "Battery",
             format!("{:.0} %  ({:.2} V)", s.battery.percent, s.battery.voltage),
@@ -276,8 +323,6 @@ fn training_panel(ui: &mut egui::Ui, link: &SimLink, echo: &PilotEcho) {
             "Speed",
             format!("{h_speed:.2} m/s  (vertical {v_speed:+.2} m/s)"),
         ),
-        ("Front range", range_text(s.front_range, range_max)),
-        ("Bottom range", range_text(Some(s.height), range_max)),
         ("Link", link_text),
         (
             "True position",
@@ -295,6 +340,12 @@ fn training_panel(ui: &mut egui::Ui, link: &SimLink, echo: &PilotEcho) {
             ),
         ),
     ];
+    // what the sensors read (what a script sees), after the flight rows
+    let at = rows
+        .iter()
+        .position(|r| r.0 == "Link")
+        .unwrap_or(rows.len());
+    rows.splice(at..at, sensor_rows(s, timeout_mm));
     egui::Grid::new("training-grid")
         .num_columns(2)
         .spacing([12.0, 3.0])
@@ -409,10 +460,71 @@ mod tests {
         assert_eq!(delivered_percent(10, 20), Some(0.0));
     }
 
+    fn snapshot() -> Snapshot {
+        sim_core::Sim::new(
+            &sim_core::Profile::cde_default(),
+            sim_core::Environment::ideal(),
+            1,
+        )
+        .snapshot()
+    }
+
     #[test]
-    fn range_text_marks_readings_past_the_reach() {
-        assert_eq!(range_text(Some(0.5), 1.5), "0.50 m");
-        assert!(range_text(Some(3.0), 1.5).starts_with("--"));
-        assert!(range_text(None, 1.5).starts_with("--"));
+    fn range_readings_show_the_timeout() {
+        assert_eq!(range_reading_text(Some(0.534), 9999.0), "0.53 m");
+        assert_eq!(range_reading_text(None, 9999.0), "timeout (9999 mm)");
+        assert_eq!(range_reading_text(Some(0.0), 9999.0), "0.00 m");
+    }
+
+    #[test]
+    fn sensor_rows_come_from_the_sensor_readings() {
+        let mut s = snapshot();
+        s.sensors.front_range_m = None;
+        s.sensors.bottom_range_m = Some(0.0);
+        s.sensors.flow_quality = 0.823;
+        s.sensors.pressure_pa = 101_325.0;
+        s.sensors.drone_temperature_c = 27.34;
+        s.flight_state = FlightState::Ready;
+        let rows = sensor_rows(&s, 9999.0);
+        let get = |k: &str| {
+            rows.iter()
+                .find(|r| r.0 == k)
+                .map(|r| r.1.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(get("Front range"), "timeout (9999 mm)");
+        assert!(
+            get("Bottom range").starts_with("0.00 m") && get("Bottom range").contains("landed")
+        );
+        assert!(
+            get("Optical flow").contains("82 %"),
+            "{}",
+            get("Optical flow")
+        );
+        assert_eq!(get("Pressure"), "101.325 kPa");
+        assert_eq!(get("Drone temp"), "27.3 °C");
+        // in the air the bottom range is a plain reading and colours go away
+        s.flight_state = FlightState::Flight;
+        s.sensors.bottom_range_m = Some(0.5);
+        s.sensors.colors = None;
+        let rows = sensor_rows(&s, 9999.0);
+        assert!(
+            rows.iter()
+                .any(|r| r.0 == "Bottom range" && r.1 == "0.50 m")
+        );
+        assert!(rows.iter().all(|r| r.0 != "Colours"));
+    }
+
+    #[test]
+    fn landed_colour_readings_name_both_sensors() {
+        let mut s = snapshot();
+        s.flight_state = FlightState::Ready;
+        s.sensors.colors = Some(sim_core::ColorReading {
+            hsvl: [[0, 0, 0, 0]; 2],
+            class: [sim_core::ColorClass::Red, sim_core::ColorClass::Blue],
+        });
+        let rows = sensor_rows(&s, 9999.0);
+        let c = rows.iter().find(|r| r.0 == "Colours").unwrap();
+        assert!(c.1.contains("front") && c.1.contains("back"), "{}", c.1);
     }
 }

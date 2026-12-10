@@ -1,8 +1,9 @@
 # physics preset. every value is assumed: these describe practice
-# conditions, not measured venues or any official setting. a factor that is
-# missing is switched off (standard air for it). format: docs/app-ui.md
+# conditions, not measured venues or any official setting. a factor or group
+# that is missing is switched off (neutral). `range` is what Randomize draws
+# from at the start of every run. format: docs/app-ui.md
 name = "Worst-case venue"
-description = "Realistic physics in thin air: a hot, humid gym at high elevation. The least thrust headroom of the presets."
+description = "The harshest venue: a hot, humid, dim gym at high elevation with a fan, an open door, sun patches on a glossy floor and a crowded radio band. The drone and battery are healthy; stack the Worn drone groups on top only on purpose, together they leave about 40 s of hover."
 
 [realism]
 value = "realistic"
@@ -14,21 +15,139 @@ value = 32.0
 unit = "C"
 source = "assumed"
 note = "an unconditioned gym on a hot day. warm air is thinner"
+range = [28.0, 38.0]
 
 [relative_humidity]
 value = 80.0
 unit = "%"
 source = "assumed"
 note = "a humid day. moist air is slightly lighter (about 1 to 1.5 %, SPEC factor table)"
+range = [60.0, 90.0]
 
 [elevation]
 value = 1600.0
 unit = "m"
 source = "assumed"
 note = "a high venue such as Denver (about 1600 m); the same elevation as the spec's physics sanity test"
+range = [1200.0, 2000.0]
 
 [battery_start]
 value = 100.0
 unit = "%"
 source = "assumed"
 note = "teams start a match on a charged battery"
+range = [85.0, 100.0]
+
+[drafts.wind_speed]
+value = 0.8
+unit = "m/s"
+source = "assumed"
+note = "doors propped open for air on a hot day; not measured"
+range = [0.4, 1.5]
+
+[drafts.wind_direction]
+value = 135.0
+unit = "deg"
+source = "assumed"
+note = "the way the air moves, counterclockwise from +x (away from the pilot)"
+range = [0.0, 360.0]
+
+[drafts.gust_strength]
+value = 1.0
+unit = "m/s"
+source = "assumed"
+note = "gusts through the open door"
+range = [0.5, 1.5]
+
+[drafts.turbulence]
+value = 0.3
+unit = "m/s"
+source = "assumed"
+note = "fans and open doors stir the hall; not measured"
+range = [0.15, 0.5]
+
+[[drafts.vents]]
+kind = "fan"
+position = [2.5, -4.5, 1.0]
+heading = 90.0
+tilt = 0.0
+speed = 4.0
+speed_range = [3.0, 6.0]
+radius = 0.25
+reach = 6.0
+source = "assumed"
+note = "a pedestal fan beside the net cooling the spectators, blowing across the field"
+
+[[drafts.vents]]
+kind = "doorway"
+position = [16.6, 3.0, 1.0]
+heading = 180.0
+tilt = 0.0
+speed = 1.0
+speed_range = [0.5, 1.5]
+radius = 0.9
+reach = 12.0
+source = "assumed"
+note = "an open double door in the far wall letting outside air in toward the pilot"
+
+[lighting.illuminance]
+value = 150.0
+unit = "lux"
+source = "assumed"
+note = "half the hall lights off or failing; not measured"
+range = [80.0, 300.0]
+
+[[lighting.sun_patches]]
+center = [1.8, -1.2]
+radius = 1.0
+illuminance = 60000.0
+source = "assumed"
+note = "strong sun through a skylight near the start"
+
+[[lighting.sun_patches]]
+center = [4.2, 1.6]
+radius = 0.7
+illuminance = 45000.0
+source = "assumed"
+note = "a second patch from a high window on the far half"
+
+[floor.surface]
+value = "glossy_tile"
+source = "assumed"
+note = "a shiny floor reflects the lights and gives optical flow little texture"
+range = ["glossy_tile", "dark_carpet", "plain_concrete"]
+
+[radio.extra_latency]
+value = 20.0
+unit = "ms"
+source = "assumed"
+note = "a crowded 2.4 GHz band; not measured"
+range = [10.0, 40.0]
+
+[radio.jitter]
+value = 10.0
+unit = "ms"
+source = "assumed"
+note = "a crowded 2.4 GHz band; not measured"
+range = [5.0, 20.0]
+
+[radio.loss]
+value = 8.0
+unit = "%"
+source = "assumed"
+note = "a crowded 2.4 GHz band; not measured"
+range = [3.0, 15.0]
+
+[radio.bursts_per_minute]
+value = 4.0
+unit = "1/min"
+source = "assumed"
+note = "frequent interference bursts; not measured"
+range = [2.0, 8.0]
+
+[radio.burst_length]
+value = 500.0
+unit = "ms"
+source = "assumed"
+note = "long dropouts; not measured"
+range = [300.0, 1000.0]

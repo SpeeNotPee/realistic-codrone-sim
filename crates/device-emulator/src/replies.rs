@@ -2,7 +2,8 @@
 //! layouts and units of docs/protocol.md. only enum values the library knows
 //! ever go out (an unknown one kills its receive thread).
 //!
-//! sensors are ideal in M2 (noise arrives in M4); units on the wire:
+//! sensor values come from `Snapshot::sensors` (sim-core sensors: noise,
+//! drift and limits per realism mode); units on the wire:
 //! angles deg, rates deg/s, accel m/s2 x10, position m in the frame zeroed at
 //! takeoff, range mm (9999 = timed out, bottom 0 while landed), pressure Pa.
 
@@ -14,12 +15,12 @@ use cde_protocol::packets::{
     Altitude, Attitude, Bias, Count, Error, Information, Motion, Position, Range, RawFlow,
     RawMotion, State, Trim, Version,
 };
-use sim_core::environment::{STANDARD_GRAVITY, pressure_altitude, pressure_at_height};
+use sim_core::environment::{STANDARD_GRAVITY, pressure_altitude};
 use sim_core::firmware::{FlightState, MovementState};
 use sim_core::frames::{self, ACCEL_TELEMETRY_SCALE};
 use sim_core::math::Vec3;
 use sim_core::profile::{Identity, SensorParams};
-use sim_core::{ControlMode, Environment, Snapshot};
+use sim_core::{ControlMode, Snapshot};
 use std::time::Duration;
 
 const MM_PER_M: f64 = 1000.0;
@@ -140,8 +141,8 @@ pub fn position(s: &Snapshot) -> Position {
 }
 
 pub fn motion(s: &Snapshot) -> Motion {
-    let a = s.specific_force * ACCEL_TELEMETRY_SCALE;
-    let w = s.estimate.body_rates;
+    let a = s.sensors.accel * ACCEL_TELEMETRY_SCALE;
+    let w = s.sensors.gyro;
     let (roll, pitch, yaw) = angles(s);
     Motion {
         accel_x: i16_of(a.x),
@@ -157,8 +158,8 @@ pub fn motion(s: &Snapshot) -> Motion {
 }
 
 pub fn raw_motion(s: &Snapshot, p: &SensorParams) -> RawMotion {
-    let a = s.specific_force * (p.imu_accel_counts_per_g / STANDARD_GRAVITY);
-    let w = s.estimate.body_rates;
+    let a = s.sensors.accel * (p.imu_accel_counts_per_g / STANDARD_GRAVITY);
+    let w = s.sensors.gyro;
     let g = |r: f64| i16_of(r.to_degrees() * p.imu_gyro_counts_per_dps);
     RawMotion {
         accel_x: i16_of(a.x),
@@ -173,7 +174,7 @@ pub fn raw_motion(s: &Snapshot, p: &SensorParams) -> RawMotion {
 /// optical flow: the body frame horizontal velocity, m/s (assumed meaning;
 /// the library calls these get_flow_velocity_x/y)
 pub fn raw_flow(s: &Snapshot) -> RawFlow {
-    let v = s.estimate.attitude.rotate_inv(s.estimate.velocity);
+    let v = s.sensors.flow_velocity;
     RawFlow {
         x: v.x as f32,
         y: v.y as f32,
@@ -191,15 +192,17 @@ fn range_mm(distance: Option<f64>, p: &SensorParams) -> i16 {
 
 /// bottom range in mm: exactly 0 while landed
 pub fn bottom_mm(s: &Snapshot, p: &SensorParams) -> i16 {
-    if landed(s) {
+    if landed(s) || s.sensors.bottom_range_m == Some(0.0) {
         0
     } else {
-        range_mm(Some(s.height.max(0.0)), p)
+        range_mm(s.sensors.bottom_range_m, p)
     }
 }
 
+/// front range in mm (on the ground the cone sees the floor 10-25 cm ahead,
+/// as on the real drone)
 pub fn front_mm(s: &Snapshot, p: &SensorParams) -> i16 {
-    range_mm(s.front_range, p)
+    range_mm(s.sensors.front_range_m, p)
 }
 
 /// the library reads front and bottom only; the others stay 0 (the EDU has
@@ -212,12 +215,12 @@ pub fn range(s: &Snapshot, p: &SensorParams) -> Range {
     }
 }
 
-/// temperature is the room's in M2 (self heating is M4), pressure follows the
-/// drone's height, altitude is the barometric elevation of that pressure
-pub fn altitude(s: &Snapshot, env: &Environment, p: &SensorParams) -> Altitude {
-    let pressure = pressure_at_height(env.pressure_pa, env.air_temperature_c, s.height.max(0.0));
+/// the drone's own temperature and the barometer (sim-core sensors), the
+/// altitude is the barometric elevation of that pressure
+pub fn altitude(s: &Snapshot, p: &SensorParams) -> Altitude {
+    let pressure = s.sensors.pressure_pa;
     Altitude {
-        temperature: env.air_temperature_c as f32,
+        temperature: s.sensors.drone_temperature_c as f32,
         pressure: pressure as f32,
         altitude: pressure_altitude(pressure) as f32,
         range_height: (f64::from(bottom_mm(s, p)) / MM_PER_M) as f32,
@@ -291,7 +294,7 @@ mod tests {
     use super::*;
     use cde_protocol::enums::model_number;
     use cde_protocol::wire::Payload;
-    use sim_core::{Command, Profile, Sim};
+    use sim_core::{Command, Environment, Profile, Sim};
 
     fn landed_snapshot() -> Snapshot {
         let mut sim = Sim::new(&Profile::cde_default(), Environment::ideal(), 1);
@@ -335,7 +338,7 @@ mod tests {
         let r = range(&snap, &p.sensors);
         assert_eq!(r.front, 9999);
         assert!((r.bottom - 750).abs() < 50, "bottom {}", r.bottom);
-        let a = altitude(&snap, &Environment::ideal(), &p.sensors);
+        let a = altitude(&snap, &p.sensors);
         assert_eq!(a.temperature, 15.0);
         assert!(
             (101_325.0 - a.pressure - 9.0).abs() < 1.0,
@@ -348,23 +351,28 @@ mod tests {
     }
 
     #[test]
-    fn landed_range_reads_zero_below_and_timeout_ahead() {
+    fn landed_range_reads_zero_below_and_the_floor_ahead() {
         let p = Profile::cde_default();
         let snap = landed_snapshot();
         let r = range(&snap, &p.sensors);
-        assert_eq!((r.front, r.bottom), (9999, 0));
+        assert_eq!(r.bottom, 0);
+        // the real drone reads 10-25 cm ahead on the ground (hardware-notes.md):
+        // the range cone's lower edge meets the floor
+        assert!((100..=250).contains(&r.front), "front {}", r.front);
         assert_eq!(r.encode().len(), 12);
         let mut close = snap;
-        close.front_range = Some(0.0004);
+        close.sensors.front_range_m = Some(0.0004);
         assert_eq!(range(&close, &p.sensors).front, 9, "never exactly 0");
-        close.front_range = Some(1.2);
+        close.sensors.front_range_m = Some(1.2);
         assert_eq!(range(&close, &p.sensors).front, 1200);
-        close.front_range = Some(1.6);
+        close.sensors.front_range_m = Some(1.6);
         assert_eq!(
             range(&close, &p.sensors).front,
             9999,
             "past 1.5 m it times out"
         );
+        close.sensors.front_range_m = None;
+        assert_eq!(range(&close, &p.sensors).front, 9999);
     }
 
     #[test]
@@ -403,12 +411,7 @@ mod tests {
             (state(&snap).encode().len(), 8),
             (attitude(&snap).encode().len(), 6),
             (position(&snap).encode().len(), 12),
-            (
-                altitude(&snap, &Environment::ideal(), &p.sensors)
-                    .encode()
-                    .len(),
-                16,
-            ),
+            (altitude(&snap, &p.sensors).encode().len(), 16),
             (motion(&snap).encode().len(), 18),
             (raw_motion(&snap, &p.sensors).encode().len(), 12),
             (raw_flow(&snap).encode().len(), 8),

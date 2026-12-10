@@ -14,6 +14,7 @@ mod hud;
 mod perf;
 mod pilot_input;
 mod scene;
+mod sensor_view;
 mod settings;
 mod shared;
 mod sim_link;
@@ -76,6 +77,7 @@ fn main() -> AppExit {
         pilot_input::PilotInputPlugin,
         scene::ScenePlugin,
         drone_view::DroneViewPlugin,
+        sensor_view::SensorViewPlugin,
         camera::CameraPlugin,
         hud::HudPlugin,
         perf::PerfPlugin,
