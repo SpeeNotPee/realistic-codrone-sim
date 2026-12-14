@@ -26,7 +26,7 @@ use crate::body::{MassProps, RigidBody};
 use crate::clock::{self, DT, ticks};
 use crate::command::{Command, ControlMode, Led, Notice, Trim};
 use crate::condition::{Condition, ConditionBase};
-use crate::contact::{FloorContact, foot_points, step_body};
+use crate::contact::{ContactReport, FloorContact, foot_points, step_body};
 use crate::drafts::Air;
 use crate::environment::{Environment, Realism, STANDARD_GRAVITY, standard_air_density};
 use crate::estimator::{Estimate, Estimator, Phase};
@@ -34,6 +34,7 @@ use crate::firmware::{Counts, Firmware, FlightState, MovementState, TelemetryFra
 use crate::frames;
 use crate::math::Vec3;
 use crate::motors::{MotorSet, motor_positions, rotor_wrench};
+use crate::pieces::{PieceCounts, PieceSetup, Pieces};
 use crate::profile::{Aero, AirParams, BatteryParams, Contact, Profile};
 use crate::rng::Rng;
 use crate::sensors::color::ColorClass;
@@ -100,6 +101,11 @@ pub struct Snapshot {
     /// drone's temperature, colour sensors while landed. the telemetry
     /// replies are built from these
     pub sensors: SensorReadings,
+    /// what the drone touches: floor, elements, nets, what it rests on (M5)
+    pub contact: ContactReport,
+    /// game piece scoring counts (balls in goals, bean bags cleared), all
+    /// zero without pieces (M5). positions: `Sim::pieces`
+    pub pieces: PieceCounts,
 }
 
 impl Snapshot {
@@ -172,6 +178,8 @@ pub struct Sim {
     condition: Condition,
     /// every sensor's model state and last reading
     sensors: Sensors,
+    /// alliance field game pieces (M5, owner G); empty everywhere else
+    pieces: Pieces,
 }
 
 impl Sim {
@@ -229,6 +237,7 @@ impl Sim {
             condition_base,
             condition,
             sensors: Sensors::new(p, &env, &body, &World::default()),
+            pieces: Pieces::default(),
         }
     }
 
@@ -348,7 +357,38 @@ impl Sim {
             front_range: self.front_range(),
             wind: self.wind,
             sensors: self.sensors.readings(),
+            contact: self.contact_report(),
+            pieces: self.pieces.counts(),
         }
+    }
+
+    /// what the drone touches (M5 groundwork: the floor and the feet only;
+    /// owner P reports elements, nets and support)
+    fn contact_report(&self) -> ContactReport {
+        let b = &self.body;
+        let mut feet = [Vec3::ZERO; 4];
+        let mut down = [false; 4];
+        for (i, f) in self.feet.iter().enumerate() {
+            feet[i] = b.position + b.attitude.rotate(*f);
+            down[i] = self.contact.touching && feet[i].z <= 1e-3;
+        }
+        ContactReport {
+            floor: self.contact.touching,
+            feet,
+            feet_down: down,
+            ..ContactReport::default()
+        }
+    }
+
+    /// the game pieces (alliance field); empty unless `set_pieces` gave some
+    pub fn pieces(&self) -> &Pieces {
+        &self.pieces
+    }
+
+    /// new game pieces for this drone's field (M5, owner G wires them into
+    /// `step`). the seed is derived from the sim's own run seed by the owner
+    pub fn set_pieces(&mut self, setup: &PieceSetup) {
+        self.pieces = Pieces::new(setup, 0);
     }
 
     /// add a flat wall to this drone's world

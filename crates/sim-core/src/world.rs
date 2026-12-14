@@ -12,7 +12,7 @@
 //! plane math. everything here is plain copyable data so a `World` can be
 //! cloned into the sim, handed between threads and compared in tests.
 
-use crate::math::Vec3;
+use crate::math::{Quat, Vec3};
 use crate::sensors::color::ColorClass;
 use parry3d_f64::math::{Pose, Vector};
 use parry3d_f64::query::{Ray, RayCast};
@@ -169,6 +169,88 @@ fn cast(shape: &Cuboid, pose: &Pose, o: Vec3, d: Vec3, max: f64) -> Option<(f64,
     Some((hit.time_of_impact, Vec3::new(n.x, n.y, n.z)))
 }
 
+/// which course element a solid, floor patch or contact belongs to: the
+/// index of the element in its course file's element list (the courses crate
+/// hands them out when it builds a world). M5
+pub type ElementId = u32;
+
+/// a solid's shape in its own frame, centred on the solid's position. M5,
+/// owner P (collisions) may add shapes
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SolidShape {
+    /// box with these half extents along its own x, y, z
+    Cuboid { half: Vec3 },
+    /// cylinder along its own z
+    Cylinder { radius: f64, half_height: f64 },
+    /// capsule between two points of its own frame (poles, rods, tubes, wires)
+    Capsule { a: Vec3, b: Vec3, radius: f64 },
+}
+
+/// how a solid behaves when the drone meets it. M5, owner P
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SolidKind {
+    /// hard: the drone bounces off it or rests on it
+    Rigid,
+    /// netting: catches the drone softly, infrared mostly passes through
+    Net { hit_probability: f64 },
+    /// fabric or foam that gives (arch banners, the tunnel, pop-up cubes)
+    Soft,
+}
+
+/// a field element's solid part: what the drone can hit or land on and the
+/// range sensors can see. M5, owner P
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Solid {
+    pub shape: SolidShape,
+    /// world position of the shape's centre, m
+    pub position: Vec3,
+    /// world attitude of the shape's frame
+    pub attitude: Quat,
+    pub kind: SolidKind,
+    /// infrared reflectivity relative to the sensors' reference target
+    pub reflectivity: f64,
+    /// what the colour sensors read when the drone sits on it (cube tops),
+    /// None = not a colour target
+    pub color: Option<ColorClass>,
+    pub element: Option<ElementId>,
+}
+
+/// where a floor patch lies, on the floor plane (z of the centre ignored)
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PatchShape {
+    Disc {
+        center: Vec3,
+        radius: f64,
+    },
+    Ring {
+        center: Vec3,
+        inner: f64,
+        outer: f64,
+    },
+    /// rectangle with half sizes along its own x and y, turned yaw rad
+    Rect {
+        center: Vec3,
+        half: [f64; 2],
+        yaw: f64,
+    },
+}
+
+/// a flat thing on the floor that differs from the bare floor (landing pads,
+/// programming mats, track pieces): what the colour sensors, the optical
+/// flow and the bottom range see there. M5, owner P
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FloorPatch {
+    pub shape: PatchShape,
+    /// height of its top above the floor, m (a mat is a few mm)
+    pub thickness: f64,
+    pub color: Option<ColorClass>,
+    /// optical-flow texture there (0..1), None = the floor's own
+    pub flow_texture: Option<f64>,
+    /// infrared reflectivity there, None = the floor's own
+    pub ir_reflectivity: Option<f64>,
+    pub element: Option<ElementId>,
+}
+
 /// what a ray hit
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hit {
@@ -187,6 +269,10 @@ pub struct World {
     walls: Vec<Wall>,
     boxes: Vec<WorldBox>,
     nets: Vec<NetPanel>,
+    /// field elements' solid parts (M5)
+    solids: Vec<Solid>,
+    /// pads, mats and track pieces on the floor (M5)
+    patches: Vec<FloorPatch>,
     /// a colour card or pad under the drone wherever it lands (the control
     /// port's set_floor_color); None = the bare floor
     floor_color: Option<ColorClass>,
@@ -231,15 +317,39 @@ impl World {
         &self.nets
     }
 
-    /// walls, boxes and nets all gone
+    /// M5: not yet seen by the sensors or the contact model (owner P)
+    pub fn add_solid(&mut self, s: Solid) {
+        self.solids.push(s);
+    }
+
+    pub fn solids(&self) -> &[Solid] {
+        &self.solids
+    }
+
+    /// M5: not yet seen by the sensors (owner P)
+    pub fn add_patch(&mut self, p: FloorPatch) {
+        self.patches.push(p);
+    }
+
+    pub fn patches(&self) -> &[FloorPatch] {
+        &self.patches
+    }
+
+    /// walls, boxes, nets, solids and patches all gone
     pub fn clear(&mut self) {
         self.walls.clear();
         self.boxes.clear();
         self.nets.clear();
+        self.solids.clear();
+        self.patches.clear();
     }
 
     pub fn is_empty(&self) -> bool {
-        self.walls.is_empty() && self.boxes.is_empty() && self.nets.is_empty()
+        self.walls.is_empty()
+            && self.boxes.is_empty()
+            && self.nets.is_empty()
+            && self.solids.is_empty()
+            && self.patches.is_empty()
     }
 
     /// distance (m) to the nearest surface (wall, box or net) along a ray

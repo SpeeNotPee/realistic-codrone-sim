@@ -23,6 +23,7 @@ pub mod firmware;
 pub mod frames;
 pub mod math;
 pub mod motors;
+pub mod pieces;
 pub mod profile;
 pub mod rng;
 pub mod sensors;
@@ -30,11 +31,16 @@ pub mod sim;
 pub mod world;
 
 pub use command::{Command, ControlMode, FlipDirection, Led, Notice, PositionMove, Sticks, Trim};
+pub use contact::{ContactReport, Support};
 pub use environment::{Environment, Realism};
 pub use firmware::{Counts, FlightState, MovementState, TelemetryFrame};
 pub use math::{Quat, Vec3};
+pub use pieces::{PieceCounts, PieceRef, PieceSetup, PiecesSnapshot};
 pub use profile::Profile;
 pub use sensors::SensorReadings;
 pub use sensors::color::{ColorClass, ColorReading};
 pub use sim::{BatterySnapshot, InputLog, LoggedCommand, Sim, Snapshot, replay};
-pub use world::{NetPanel, Wall, World, WorldBox};
+pub use world::{
+    ElementId, FloorPatch, NetPanel, PatchShape, Solid, SolidKind, SolidShape, Wall, World,
+    WorldBox,
+};

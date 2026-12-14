@@ -12,9 +12,47 @@
 use crate::body::{MassProps, RigidBody};
 use crate::math::Vec3;
 use crate::profile::{Contact, Profile};
+use crate::world::ElementId;
 
 /// rounds of the sequential impulse solver per step. a solver setting, not physics
 const SOLVER_ROUNDS: usize = 8;
+
+/// most elements a contact report lists at once
+pub const MAX_TOUCHED: usize = 8;
+
+/// what carries the drone's weight while it rests
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Support {
+    Floor,
+    Element(ElementId),
+}
+
+/// what the drone touches this tick, for scoring and the app. M5, owner P
+/// fills it (until then only `floor`, `feet` and `feet_down` are set)
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ContactReport {
+    /// a foot or the body is on the floor (or a floor patch)
+    pub floor: bool,
+    /// elements the drone touches: the first MAX_TOUCHED, sorted, no repeats
+    pub elements: [Option<ElementId>; MAX_TOUCHED],
+    /// the drone touches a net
+    pub net: bool,
+    /// what carries the drone's weight while it rests, None while flying
+    pub support: Option<Support>,
+    /// fastest impact speed into anything this tick, m/s
+    pub impact_speed: f64,
+    /// world positions of the four feet (order FR RR RL FL)
+    pub feet: [Vec3; 4],
+    /// which feet touch something
+    pub feet_down: [bool; 4],
+}
+
+impl ContactReport {
+    /// the elements touched, in order
+    pub fn touched(&self) -> impl Iterator<Item = ElementId> + '_ {
+        self.elements.iter().flatten().copied()
+    }
+}
 
 /// what the floor did this step
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

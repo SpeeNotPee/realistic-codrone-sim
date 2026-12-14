@@ -8,7 +8,9 @@
 mod args;
 mod automation;
 mod camera;
+mod course;
 mod drone_view;
+mod editor;
 mod frames;
 mod hud;
 mod perf;
@@ -84,6 +86,8 @@ fn main() -> AppExit {
         automation::AutomationPlugin,
         ui::UiPlugin,
         sound::SoundPlugin,
+        course::CoursePlugin,
+        editor::EditorPlugin,
     ));
     app.run()
 }

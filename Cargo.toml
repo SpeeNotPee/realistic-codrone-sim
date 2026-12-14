@@ -40,6 +40,7 @@ gilrs = "0.11.2"
 # crates of this workspace
 cde-protocol = { path = "crates/cde-protocol" }
 controller-io = { path = "crates/controller-io" }
+courses = { path = "crates/courses" }
 device-emulator = { path = "crates/device-emulator" }
 sim-core = { path = "crates/sim-core" }
 

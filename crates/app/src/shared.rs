@@ -14,12 +14,17 @@ impl Plugin for SharedPlugin {
     }
 }
 
-/// main menu or flying. the sim keeps running in the menu (scripts may be connected)
+/// main menu, flying or the course editor. the sim keeps running in the menu
+/// (scripts may be connected)
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum AppState {
     #[default]
     Menu,
     Flying,
+    /// M5 course editor (owner U1's menu enters it, U2 owns it). groundwork:
+    /// U1 drops this allow once the menu sets it
+    #[allow(dead_code)]
+    Editor,
 }
 
 /// spec ui: match view shows only timer and score, training view shows everything

@@ -258,6 +258,7 @@ dependencies = [
  "bevy",
  "bevy_egui",
  "controller-io",
+ "courses",
  "device-emulator",
  "egui_plot",
  "serde",
@@ -2366,6 +2367,11 @@ dependencies = [
 [[package]]
 name = "courses"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sim-core",
+]
 
 [[package]]
 name = "cpal"
