@@ -1,7 +1,8 @@
 //! headless automation and start options: `--screenshot PATH [--frames N]`
 //! saves the window after N frames and exits (used to check the views under
 //! xvfb), `--fly` / `--camera` / `--view` skip the menu, `--fly-demo` takes off
-//! on the pilot path and hovers. owner: core (B1)
+//! on the pilot path and hovers. the course hooks (CODRONE_SIM_COURSE,
+//! CODRONE_SIM_MATCH) load a course and start a match. owner: core (B1)
 
 use crate::args::AppArgs;
 use crate::pilot_input::{PilotDevicePref, ScriptedPilot};
@@ -57,10 +58,67 @@ fn report_startup(launched: Res<Launched>, state: Res<State<AppState>>, mut fram
     }
 }
 
+/// what the course hooks ask for at startup (screenshots and tests)
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CourseHooks {
+    /// CODRONE_SIM_COURSE: a course file (absolute, relative to the working
+    /// directory or to assets/courses) or a mission / drill id
+    pub course: Option<String>,
+    /// CODRONE_SIM_MATCH=start (or stop:<s>): start a match at once
+    pub start_match: bool,
+    /// CODRONE_SIM_MATCH=stop:<s>: stop the match after this much match
+    /// time, so the end of match summary shows
+    pub stop_after_s: Option<f64>,
+    /// CODRONE_SIM_MENU: a menu page to open (drills, competition,
+    /// setup:<course file or mission>)
+    pub menu: Option<String>,
+}
+
+/// CODRONE_SIM_COURSE and CODRONE_SIM_MATCH, parsed
+pub fn parse_course_hooks(course: Option<&str>, match_hook: Option<&str>) -> CourseHooks {
+    let mut h = CourseHooks {
+        course: course
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .map(String::from),
+        ..CourseHooks::default()
+    };
+    if let Some(m) = match_hook.map(str::trim) {
+        let (word, arg) = m.split_once(':').unwrap_or((m, ""));
+        match word {
+            "start" => h.start_match = true,
+            "stop" => {
+                h.start_match = true;
+                h.stop_after_s = arg
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|s| s.is_finite() && *s >= 0.0);
+                if h.stop_after_s.is_none() {
+                    warn!("[app] CODRONE_SIM_MATCH=stop:<seconds>, not {m:?}");
+                }
+            }
+            "" => {}
+            other => warn!("[app] CODRONE_SIM_MATCH: unknown value {other:?}"),
+        }
+    }
+    h
+}
+
+pub fn course_hooks() -> CourseHooks {
+    let mut h = parse_course_hooks(
+        std::env::var("CODRONE_SIM_COURSE").ok().as_deref(),
+        std::env::var("CODRONE_SIM_MATCH").ok().as_deref(),
+    );
+    h.menu = std::env::var("CODRONE_SIM_MENU")
+        .ok()
+        .filter(|m| !m.trim().is_empty());
+    h
+}
+
 fn start_state(args: Res<AppArgs>, mut next: ResMut<NextState<AppState>>, view: Res<FlightView>) {
-    if args.fly {
+    if args.fly || course_hooks().course.is_some() {
         next.set(AppState::Flying);
-        info!("[app] free flight, {:?} view", *view);
+        info!("[app] flying, {:?} view", *view);
     }
 }
 
@@ -167,6 +225,19 @@ fn take_screenshot(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn course_hooks_parse() {
+        let h = parse_course_hooks(Some(" drills/hover-box.json "), Some("start"));
+        assert_eq!(h.course.as_deref(), Some("drills/hover-box.json"));
+        assert!(h.start_match && h.stop_after_s.is_none());
+        let s = parse_course_hooks(None, Some("stop:12.5"));
+        assert!(s.start_match && s.course.is_none());
+        assert_eq!(s.stop_after_s, Some(12.5));
+        assert_eq!(parse_course_hooks(Some(""), None), CourseHooks::default());
+        assert!(!parse_course_hooks(None, Some("later")).start_match);
+        assert_eq!(parse_course_hooks(None, Some("stop:x")).stop_after_s, None);
+    }
 
     #[test]
     fn the_demo_holds_l1_then_releases_and_waits_for_the_hover() {

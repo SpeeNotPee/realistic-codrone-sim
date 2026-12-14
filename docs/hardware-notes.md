@@ -196,6 +196,16 @@ Every sensor and environment value below is assumed until one of these runs (det
 - **Lost signal (check 10, extended):** the real LostConnection defaults and what the drone does at each stage.
 - **Venue data:** lux at a tournament gym, air speed near vents and doors, 2.4 GHz loss in a crowded hall.
 
+## Checks proposed during M5
+
+Every field position scaled from a drawing and every game-piece and contact value is a guess until one of these runs (details in `docs/fast-track-fields.md`, `docs/collisions.md`, `docs/game-pieces.md` and `docs/scoring.md`).
+
+- **Field elements (tape measure on a real Fast Track field):** straight track piece length and the turn radii; track width, rim height and how far the loose piece lifts the loading end; mini keyhole sizes and their offsets on the spiral pole; whether "bottom of the keyhole" means the outer or inner edge of the ring; arch foot size and where the feet stand beside tracks 1 and 4; low switch rest angle and travel; high switch tip angle and wire slack (documents give 62 and 44 in, the geometry needs about 56 and 39 in); block size (manual 3.25 in vs the kit list's "6 in block"); pilot and observer station extents and the start strip as set up at events.
+- **Elevated surfaces:** hover at 75 cm and fly slowly over the large cube: does the drone climb by the cube height and sink after it? `land()` on a cube: time from Landing to Ready. `takeoff()` from a cube: hover height above the top. Colour sensor and bottom range over landing pads, mats and cube tops.
+- **Hits:** side hit on 1 in PVC at about 1 m/s and at full speed (rebound speed from video); full speed into a net (stretch, rebound, does it fall); a motor-cut drop onto a cube from 0.75 m; the tilt at which the frame touches before the feet; frame friction on PVC, painted wood and fabric.
+- **Game pieces:** how far and how fast a hovering CoDrone EDU pushes a ball at 5, 10 and 20 cm height with the ball 10 cm behind and 10 cm beside; where a ball released on a loading zone stops; spring-scale force to tip a low switch and a loaded high switch; the angle at which a bean bag slides off a plate; whether hovering 10-20 cm over a bean bag end tips and clears it.
+- **Referee readings:** the missed-step rule (3.3.3), what interrupts the spiral bonus (4.2.2), the direction of the second blue-arch pass in the alliance flight path on the v1.2 layout, whether a skid on a cube's top edge counts as a cube landing, and the countdown the event's timer uses.
+
 ## Hardware checks for this project
 
 Status of the checks listed in `docs/SPEC.md`. Paste the raw output under each check when it runs.

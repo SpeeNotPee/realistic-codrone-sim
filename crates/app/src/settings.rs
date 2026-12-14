@@ -21,6 +21,8 @@ pub struct Settings {
     pub input: crate::pilot_input::InputSettings,
     /// realism and seed of the emulator the app starts
     pub sim: crate::sim_link::SimSettings,
+    /// course editor: grid, snapping, view, last file, sandbox key (owner U2)
+    pub editor: crate::editor::EditorSettings,
 }
 
 /// the same folder the emulator writes its discovery file to

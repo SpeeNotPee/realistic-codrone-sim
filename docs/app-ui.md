@@ -7,6 +7,8 @@ This document describes the desktop app's main menu, panels, settings page, the 
 | Part | Module | Shown when |
 | --- | --- | --- |
 | Main menu | `ui/menu.rs` | `AppState::Menu` |
+| Drills, competition and match setup pages | `course/ui.rs` | opened from the menu |
+| Match timer, score, countdown, course panel, end of match summary | `course/ui.rs` | in flight on a course |
 | Settings page | `ui/settings_page.rs` | opened from the menu |
 | Physics panel | `ui/physics.rs` | in flight, `OpenPanels.physics` (F1) |
 | Controller panel | `ui/controller.rs` | in flight, `OpenPanels.controller` (F2) |
@@ -26,15 +28,49 @@ The UI scale (Settings > Interface) sets egui's zoom factor, which scales all te
 
 ## Main menu
 
-The menu lists the spec's entries in order: Free flight, Practice, Competition, Scripts, Calibration, Course editor, Settings and Quit.
+The menu lists the spec's entries in order: Free flight, Practice drills, Competition, Scripts, Calibration, Course editor, Settings and Quit.
 
-- **Free flight** switches to `AppState::Flying`.
-- **Practice, Competition and Course editor** are shown but disabled until M5; **Calibration** until M6.
+- **Free flight** loads `assets/courses/free-flight.json` (the competition field enclosure and pilot station in the gym) and switches to `AppState::Flying`. Without that file the scene file's field is flown.
+- **Practice drills** and **Competition** open the course lists and the match setup (below).
 - **Scripts** switches to flight with the Scripts panel open, so the field is visible while a script flies.
+- **Calibration** is shown but disabled until M6.
+- **Course editor** switches to `AppState::Editor` (`docs/editor.md`).
 - **Settings** opens the settings page.
 - **Quit** exits the app.
 
-Below the buttons, a status line says whether the simulator runs and whether a script is connected. The simulator keeps running while the menu is shown.
+Below the buttons, a status line says whether the simulator runs and whether a script is connected, and a warning shows if the element library didn't load. The simulator keeps running while the menu is shown.
+
+## Game modes and matches
+
+The match flow runs in the emulator (`courses::matchflow` and the scorer, on the physics thread), so a match scores the same in the app and headless. The app starts and stops matches and shows what the emulator reports (`SimLink::match_state`, converted in `course/emu.rs`).
+
+**Course lists.** Practice drills lists `assets/courses/drills/*.json`, Competition lists `assets/courses/fast-track/*.json` (solo piloting, solo autonomous, alliance first). Each entry shows the course name, the mission, a short description and the personal best at the realism the sim runs now. A file that doesn't load is listed with the reason and can't be chosen. The lists are read again whenever a page opens, so new files show up without a restart.
+
+**Match setup.** The course, its mission and file, the start battery (from the course's start entry, 100 % if it gives none; adjustable), the realism (Ideal, or Realistic with the physics panel's factors) and the personal best for that combination. **Start match** loads the course, places the drone on its start spot, sets the battery and the realism and starts the countdown. **Fly without a match** loads the course only; Enter starts a match later.
+
+**In flight.**
+
+- *Countdown*: a large 3, 2, 1 in the middle of the screen, then GO for a second (both views). The countdown length is 3 s (assumed: the manual starts a match on a referee's signal).
+- *Timer and live score*: top centre, both views. The timer counts down from the match length by started seconds (1:30 at the start, 0:00 only when time is up); FINAL shows after the end.
+- *Course panel* (training view only, top right): the course, mode and personal best; a progress checklist of the rules' tasks (done marks, counts against their limits); the newest events with their match time and points; the referee buttons of the rules' manual entries while the match runs (judgments the sim can't measure, such as a red card); and, on fields with loading stations, one button per station for the visual observers to load a ball, with the balls left in its supply.
+- *Keys*: Enter starts a match when none runs; R puts the drone back on its start spot, landed (during a match the match is told and goes on, as for a reset in solo autonomous); B and N load a ball at loading station 1 and 2 (fixed keys, not in the remappable list). **Stop match** in the course panel ends a running match at once (its landing is judged and the summary shows).
+- *Highlights*: in the training view an element glows for a moment when an event happens at it, for example a gate as it's passed.
+
+**End of match summary.** When the match ends (time up, a drill done, or stopped) a window shows the course, mission, realism and match time used, the score breakdown line by line with the total, a drill's main result (score or time), the score timeline as a step plot over match time (`egui_plot`), and the personal best: the first run, a new best (with the old one), or the standing best. **Run again** starts a new match on the same course, **Keep flying** closes the window, **Main menu** goes back to the menu.
+
+**Personal bests** are kept per course file, mission and realism in `bests.toml` in the data folder (next to `settings.toml`). A higher score wins, and on the same score less match time; drills whose rules rank by time compare the time every task was done in, and a finished run beats an unfinished one. Free flight records nothing. A broken file is reported in the log and a new list started.
+
+```toml
+[[best]]
+course = "drills/gate-run.json"
+mission = "drill_gate_run"
+realism = "ideal"
+score = 40
+elapsed_s = 21.4
+at = 1797269814
+time_s = 21.4
+by_time = true
+```
 
 ## Physics panel
 
@@ -167,4 +203,15 @@ CODRONE_SIM_OPEN_PANELS=physics,preset:worst-case-venue,group:drafts target/debu
 CODRONE_SIM_OPEN_PANELS=preset:worst-case-venue,apply target/debug/realistic-codrone-sim --fly-demo --camera orbit --screenshot /tmp/vents.png --frames 60
 ```
 
-`CODRONE_SIM_ASSETS` points the UI at another `assets` folder.
+`CODRONE_SIM_ASSETS` points the UI (and the course catalog) at another `assets` folder.
+
+The course hooks load a course and drive the match flow for screenshots and tests:
+
+- `CODRONE_SIM_COURSE=<file or id>`: fly a course file (absolute, relative to the working directory or to `assets/courses`) or the catalog course of a mission or drill id; goes straight to flight.
+- `CODRONE_SIM_MATCH=start`: start a match on it at once; `stop:<s>` also stops it after that much match time, so the end of match summary shows.
+- `CODRONE_SIM_MENU=drills`, `competition` or `setup:<course file or mission>`: open that menu page.
+
+```bash
+CODRONE_SIM_COURSE=solo_piloting CODRONE_SIM_MATCH=start target/debug/realistic-codrone-sim --view match --screenshot /tmp/match.png --frames 90
+CODRONE_SIM_COURSE=drills/hover-box.json CODRONE_SIM_MATCH=stop:5 target/debug/realistic-codrone-sim --fly-demo --screenshot /tmp/summary.png --frames 200
+```

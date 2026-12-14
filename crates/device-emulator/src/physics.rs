@@ -10,9 +10,20 @@
 //! battery, environment) are still handled and published. changing the
 //! scale re-bases the wall clock lock, so nothing is caught up afterwards.
 //! scripts and the radio link keep wall time; slow motion is for pilots.
+//!
+//! courses (M5): with a course set, the thread also runs its match every
+//! tick (`course::CourseRun`), on sim time, so pausing and slow motion
+//! follow. the match state is published when it changes, its clock every
+//! tick, the game pieces at about 60 Hz.
 
+use crate::course::{CourseRun, CourseSetup};
+use courses::matchflow::{MatchOptions, MatchPhase, MatchState};
+use courses::scoring::ManualEntry;
 use sim_core::clock::DT;
-use sim_core::{ColorClass, Command, Environment, Notice, Profile, Sim, Snapshot, Wall, World};
+use sim_core::{
+    ColorClass, Command, Environment, Notice, PieceSetup, PiecesSnapshot, Profile, Sim, Snapshot,
+    Wall, World,
+};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
@@ -27,6 +38,8 @@ const PERCENT: f64 = 100.0;
 const PAUSE_POLL: Duration = Duration::from_millis(2);
 /// step cost average: each new tick moves the mean this share of the way
 const STEP_COST_SMOOTHING: f64 = 1.0 / 64.0;
+/// the game pieces' poses are published every this many ticks (about 60 Hz)
+const PIECES_PUBLISH_TICKS: u32 = 16;
 /// slowest and fastest time scale accepted (0 = paused is separate)
 pub const TIME_SCALE_RANGE: (f64, f64) = (0.01, 4.0);
 
@@ -64,6 +77,29 @@ pub enum PhysicsMsg {
         drone: usize,
         color: Option<ColorClass>,
     },
+    /// a course (M5): its world for every drone, the game pieces for the
+    /// first, the drones on their starts and a new match in setup. None =
+    /// no course (the world stays)
+    SetCourse(Option<Box<CourseSetup>>),
+    /// drones to their starts (unless told not to), then the countdown
+    MatchStart(MatchOptions),
+    /// a running match ends now (landing judged), a countdown goes back
+    MatchStop,
+    /// a referee's call
+    Manual {
+        entry: ManualEntry,
+        reply: Sender<Result<(), String>>,
+    },
+    /// a visual observer loads a ball (the first drone's pieces)
+    LoadBall {
+        station: u8,
+        reply: Sender<bool>,
+    },
+    /// a drone back on its start spot, the match told (solo autonomous resets)
+    ResetToStart {
+        drone: usize,
+        reply: Sender<Result<(), String>>,
+    },
 }
 
 /// what the other threads can read
@@ -84,6 +120,14 @@ pub struct PhysicsShared {
     /// the first drone's world as of the last change (set_world, add_wall,
     /// clear_walls, floor colour)
     pub world: Mutex<World>,
+    /// the match as of its last change, None without a course (M5). its
+    /// clock fields are as of that change: `match_state` has the live ones
+    pub match_state: Mutex<Option<MatchState>>,
+    /// the match clock, every tick: f64 bits of time, time left, countdown
+    /// left, and the phase
+    match_clock: [AtomicU64; 4],
+    /// where the first drone's game pieces are (about 60 Hz)
+    pub pieces: Mutex<PiecesSnapshot>,
 }
 
 impl PhysicsShared {
@@ -99,6 +143,37 @@ impl PhysicsShared {
             0.0
         };
         self.time_scale.store(s.to_bits(), Ordering::Relaxed);
+    }
+
+    /// the match with its live clock, None without a course
+    pub fn match_state(&self) -> Option<MatchState> {
+        let mut st = self.match_state.lock().ok()?.clone()?;
+        let f = |i: usize| f64::from_bits(self.match_clock[i].load(Ordering::Relaxed));
+        st.time = f(0);
+        st.time_left = f(1);
+        st.countdown_left = f(2);
+        st.phase = match self.match_clock[3].load(Ordering::Relaxed) {
+            1 => MatchPhase::Countdown,
+            2 => MatchPhase::Running,
+            3 => MatchPhase::Ended,
+            _ => MatchPhase::Setup,
+        };
+        Some(st)
+    }
+
+    fn publish_clock(&self, run: &CourseRun) {
+        let g = &run.game;
+        let phase = match g.phase() {
+            MatchPhase::Setup => 0,
+            MatchPhase::Countdown => 1,
+            MatchPhase::Running => 2,
+            MatchPhase::Ended => 3,
+        };
+        let vals = [g.time(), g.time_left(), g.countdown_left()];
+        for (slot, v) in self.match_clock.iter().zip(vals) {
+            slot.store(v.to_bits(), Ordering::Relaxed);
+        }
+        self.match_clock[3].store(phase, Ordering::Relaxed);
     }
 
     /// recent mean cost of one physics tick, None before the first one
@@ -134,6 +209,14 @@ pub struct Physics {
     env: Environment,
     /// a world changed since the last publish (Emulator::world reads it)
     world_changed: std::cell::Cell<bool>,
+    /// the course and its match (M5)
+    course: Option<CourseRun>,
+    /// this tick's snapshots, one per drone (reused)
+    snaps: Vec<Snapshot>,
+    /// ticks since the pieces were last published
+    pieces_age: u32,
+    /// the course went away: publish no match (and no pieces)
+    course_cleared: bool,
 }
 
 impl Physics {
@@ -146,10 +229,14 @@ impl Physics {
             })
             .collect();
         Physics {
+            snaps: Vec::with_capacity(seeds.len()),
             drones,
             profile: profile.clone(),
             env,
             world_changed: std::cell::Cell::new(false),
+            course: None,
+            pieces_age: 0,
+            course_cleared: false,
         }
     }
 
@@ -172,7 +259,100 @@ impl Physics {
                     .map(|d| d.sim.world().clone())
                     .unwrap_or_default(),
             ),
+            match_state: Mutex::new(None),
+            match_clock: std::array::from_fn(|_| AtomicU64::new(0)),
+            pieces: Mutex::new(PiecesSnapshot::default()),
         }
+    }
+
+    /// the match state after a change, and the clock
+    fn publish_match(&mut self, shared: &PhysicsShared, force: bool) {
+        let Some(run) = &mut self.course else {
+            return;
+        };
+        shared.publish_clock(run);
+        let rev = run.game.revision();
+        if force || rev != run.published {
+            run.published = rev;
+            if let Ok(mut m) = shared.match_state.lock() {
+                *m = Some(run.state());
+            }
+        }
+    }
+
+    fn publish_pieces(&mut self, shared: &PhysicsShared, force: bool) {
+        self.pieces_age += 1;
+        if !force && self.pieces_age < PIECES_PUBLISH_TICKS {
+            return;
+        }
+        self.pieces_age = 0;
+        let Some(d) = self.drones.first() else {
+            return;
+        };
+        if !force && d.sim.pieces().is_empty() {
+            return;
+        }
+        if let Ok(mut p) = shared.pieces.lock() {
+            *p = d.sim.pieces().snapshot();
+        }
+    }
+
+    fn snapshots(&self) -> Vec<Snapshot> {
+        self.drones.iter().map(|d| d.sim.snapshot()).collect()
+    }
+
+    fn set_course(&mut self, setup: Option<Box<CourseSetup>>) {
+        match setup {
+            Some(setup) => {
+                let run = CourseRun::new(setup);
+                for (i, d) in self.drones.iter_mut().enumerate() {
+                    d.sim.set_world(run.setup.world.clone());
+                    // the field's pieces live with the first drone (M7: shared)
+                    if i == 0 {
+                        d.sim.set_pieces(&run.setup.pieces);
+                    }
+                    run.place(&mut d.sim, i, None);
+                }
+                self.course = Some(run);
+            }
+            None => {
+                if self.course.take().is_some()
+                    && let Some(d) = self.drones.first_mut()
+                {
+                    d.sim.set_pieces(&PieceSetup::default());
+                }
+                self.course_cleared = true;
+            }
+        }
+        self.world_changed.set(true);
+    }
+
+    fn match_start(&mut self, options: &MatchOptions) {
+        let Some(run) = &mut self.course else {
+            return;
+        };
+        if options.place {
+            for (i, d) in self.drones.iter_mut().enumerate() {
+                run.place(&mut d.sim, i, options.battery);
+            }
+        } else if let Some(pct) = options.battery {
+            for d in &mut self.drones {
+                d.sim.set_battery_charge((pct / PERCENT).clamp(0.0, 1.0));
+            }
+        }
+        run.start(options);
+    }
+
+    fn reset_to_start(&mut self, drone: usize) -> Result<(), String> {
+        let Some(run) = &mut self.course else {
+            return Err("no course is loaded".into());
+        };
+        let Some(d) = self.drones.get_mut(drone) else {
+            return Err(format!("no drone {}", drone + 1));
+        };
+        run.game.reset_drone(drone)?;
+        run.place(&mut d.sim, drone, None);
+        Ok(())
     }
 
     /// publish the first drone's world after a change to any world
@@ -235,18 +415,58 @@ impl Physics {
                     d.sim.set_environment(env);
                 }
             }
+            PhysicsMsg::SetCourse(setup) => self.set_course(setup),
+            PhysicsMsg::MatchStart(options) => self.match_start(&options),
+            PhysicsMsg::MatchStop => {
+                let snaps = self.snapshots();
+                if let Some(run) = &mut self.course {
+                    run.game.stop(&snaps);
+                }
+            }
+            PhysicsMsg::Manual { entry, reply } => {
+                let r = match &mut self.course {
+                    Some(run) => run.manual(&entry),
+                    None => Err("no course is loaded".into()),
+                };
+                let _ = reply.send(r);
+            }
+            PhysicsMsg::LoadBall { station, reply } => {
+                let ok = self
+                    .drones
+                    .first_mut()
+                    .is_some_and(|d| d.sim.load_ball(station));
+                let _ = reply.send(ok);
+            }
+            PhysicsMsg::ResetToStart { drone, reply } => {
+                let _ = reply.send(self.reset_to_start(drone));
+            }
         }
     }
 
     /// copy every drone's snapshot out without stepping (after messages
     /// handled while paused)
-    fn publish(&self, shared: &PhysicsShared) {
+    fn publish(&mut self, shared: &PhysicsShared) {
         for (i, d) in self.drones.iter().enumerate() {
             if let Ok(mut s) = shared.snapshots[i].lock() {
                 *s = d.sim.snapshot();
             }
         }
         self.publish_world(shared);
+        if self.course.is_some() {
+            self.publish_match(shared, false);
+            self.publish_pieces(shared, true);
+        } else if std::mem::take(&mut self.course_cleared) {
+            self.clear_published(shared);
+        }
+    }
+
+    fn clear_published(&self, shared: &PhysicsShared) {
+        if let Ok(mut m) = shared.match_state.lock() {
+            *m = None;
+        }
+        if let Ok(mut p) = shared.pieces.lock() {
+            *p = PiecesSnapshot::default();
+        }
     }
 
     /// handle every queued message. false = the senders are gone
@@ -271,21 +491,37 @@ impl Physics {
             let world = d.sim.world().clone();
             d.sim = Sim::new(profile, env, d.seed);
             d.sim.set_world(world);
+            // with a course: fresh pieces and the drone on its start
+            if let Some(run) = &self.course {
+                if drone == 0 {
+                    d.sim.set_pieces(&run.setup.pieces);
+                }
+                run.place(&mut d.sim, drone, None);
+            }
         }
     }
 
     /// one tick for every drone, snapshots published, notices logged
     fn step(&mut self, shared: &PhysicsShared) {
         self.publish_world(shared);
+        self.snaps.clear();
         for (i, d) in self.drones.iter_mut().enumerate() {
             d.sim.step();
             let snap = d.sim.snapshot();
             if let Ok(mut s) = shared.snapshots[i].lock() {
                 *s = snap;
             }
+            self.snaps.push(snap);
             for (tick, notice) in d.sim.drain_notices() {
                 log_notice(shared, i, tick, notice);
             }
+        }
+        if let Some(run) = &mut self.course {
+            run.step(&self.snaps);
+            self.publish_match(shared, false);
+            self.publish_pieces(shared, false);
+        } else if std::mem::take(&mut self.course_cleared) {
+            self.clear_published(shared);
         }
         shared.ticks.fetch_add(1, Ordering::Relaxed);
     }

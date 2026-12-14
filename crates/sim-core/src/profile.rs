@@ -167,12 +167,38 @@ pub struct Aero {
     pub ground_effect_min_ratio: f64,
 }
 
+/// floor contact (M1) and the course's solids (M5, contact.rs)
 #[derive(Clone, Debug, PartialEq)]
 pub struct Contact {
+    /// the floor (and floor patches)
     pub restitution: f64,
     pub friction: f64,
-    /// m/s
+    /// m/s, slower impacts don't bounce (floor and solids)
     pub bounce_speed: f64,
+    /// rigid solids (pipe frames, cube walls, pillars)
+    pub rigid: SurfaceLaw,
+    /// fabric and foam (arch banners, the tunnel, pop-up cubes)
+    pub soft: SurfaceLaw,
+    /// netting: a spring and damper that catches the drone
+    pub net: NetLaw,
+    /// m, the frame's underside above the bottom of the feet (the hull box
+    /// is airframe.size from there up)
+    pub hull_clearance: f64,
+}
+
+/// how a hard surface answers an impact
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceLaw {
+    pub restitution: f64,
+    pub friction: f64,
+}
+
+/// how a net catches: N/m, N s/m and the friction along it
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NetLaw {
+    pub stiffness: f64,
+    pub damping: f64,
+    pub friction: f64,
 }
 
 /// the firmware model's settings. angles in rad, rates in rad/s
@@ -770,10 +796,28 @@ fn load_aero(l: &mut Loader) -> Result<Aero, ProfileError> {
 }
 
 fn load_contact(l: &mut Loader) -> Result<Contact, ProfileError> {
+    let hull_clearance = l.num("contact.hull_clearance", "m")?;
+    if !(0.0..0.03).contains(&hull_clearance) {
+        return Err(bad("contact.hull_clearance", "must be in 0..0.03 m"));
+    }
     Ok(Contact {
         restitution: l.fraction("contact.restitution", "1")?,
         friction: l.positive("contact.friction", "1")?,
         bounce_speed: l.positive("contact.bounce_speed", "m/s")?,
+        rigid: SurfaceLaw {
+            restitution: l.fraction("contact.rigid_restitution", "1")?,
+            friction: l.positive("contact.rigid_friction", "1")?,
+        },
+        soft: SurfaceLaw {
+            restitution: l.fraction("contact.soft_restitution", "1")?,
+            friction: l.positive("contact.soft_friction", "1")?,
+        },
+        net: NetLaw {
+            stiffness: l.positive("contact.net_stiffness", "N/m")?,
+            damping: l.positive("contact.net_damping", "N s/m")?,
+            friction: l.positive("contact.net_friction", "1")?,
+        },
+        hull_clearance,
     })
 }
 

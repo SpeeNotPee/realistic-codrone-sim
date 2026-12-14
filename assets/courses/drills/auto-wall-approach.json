@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "meta": {
+    "name": "Autonomous drill: approach a wall",
+    "kind": "drill",
+    "mission": "drill_auto_wall_approach",
+    "version": "1.0.0",
+    "units": {
+      "length": "m",
+      "angle": "deg"
+    },
+    "description": "Fly at the wall with the front range sensor and stop as close as you dare without touching it.",
+    "frame": "origin on the floor at the drone's start; x points away from the pilot station, y left"
+  },
+  "field": {
+    "floor": "gym_hardwood",
+    "flight_zone_height": 3.0,
+    "stations": [
+      {
+        "id": "pilot",
+        "kind": "pilot",
+        "center": [
+          -1.5,
+          0.0
+        ],
+        "size": [
+          0.9,
+          2.4
+        ],
+        "eye_height": 1.6,
+        "source": "assumed",
+        "note": "a pilot station behind the start, like the solo field's"
+      }
+    ],
+    "note": "a practice drill of the simulator, not an official field"
+  },
+  "elements": [
+    {
+      "id": "wall",
+      "type": "wall",
+      "pose": {
+        "x": 2.05,
+        "y": 0.0,
+        "yaw": 180.0
+      },
+      "params": {
+        "width": 2.0,
+        "height": 2.0,
+        "thickness": 0.1
+      },
+      "source": "assumed",
+      "note": "its face at x = 2.0 m, toward the drone (sim only)"
+    },
+    {
+      "id": "approach",
+      "type": "zone",
+      "pose": {
+        "x": 1.5,
+        "y": 0.0,
+        "yaw": 0.0
+      },
+      "params": {
+        "size_x": 1.0,
+        "size_y": 1.0,
+        "bottom": 0.1,
+        "top": 2.0
+      },
+      "source": "assumed",
+      "note": "the 1 m in front of the wall face (sim only)"
+    }
+  ],
+  "start": [
+    {
+      "drone": 1,
+      "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "yaw": 0.0
+      },
+      "source": "assumed",
+      "note": "the drill starts here, facing away from the pilot"
+    }
+  ],
+  "rules": "../rules/drill-auto-wall-approach.json"
+}

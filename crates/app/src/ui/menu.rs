@@ -1,25 +1,48 @@
 //! the main menu (AppState::Menu). Esc from flight comes back here (key
-//! handling is B1's); this only reacts to the state.
+//! handling is B1's); this only reacts to the state. the game modes (M5):
+//! free flight loads assets/courses/free-flight.json, Practice and
+//! Competition open the course module's lists and match setup
+//! (course::ui), Course editor enters AppState::Editor
 
 use super::{MenuState, palette_of};
+use crate::course::{ActiveCourse, Catalog, Mode, Page, PlayMenu, Session, load_course};
 use crate::settings::Settings;
 use crate::shared::{AppState, OpenPanels};
 use crate::sim_link::SimLink;
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
 
-/// (label, milestone it arrives in). the spec's menu order
-const LATER: [(&str, &str); 4] = [
-    ("Practice", "M5"),
-    ("Competition", "M5"),
-    ("Calibration", "M6"),
-    ("Course editor", "M5"),
-];
+/// (label, milestone it arrives in)
+const LATER: (&str, &str) = ("Calibration", "M6");
 
 const BUTTON_WIDTH: f32 = 300.0;
 const BUTTON_HEIGHT: f32 = 36.0;
 const TITLE_SIZE: f32 = 30.0;
 const BUTTON_TEXT: f32 = 18.0;
+
+/// free flight: the free flight course (the scene file's field without it)
+fn free_flight(catalog: &Catalog, active: &mut ActiveCourse, session: &mut Session) {
+    session.mode = Mode::Free;
+    let Some(entry) = &catalog.free_flight else {
+        if active.course.is_some() {
+            active.set(None, String::new());
+        }
+        return;
+    };
+    if active.key == entry.key && active.course.is_some() {
+        return;
+    }
+    match load_course(&entry.path, &catalog.library) {
+        Ok(c) => active.set(Some(c), entry.key.clone()),
+        Err(e) => {
+            warn!(
+                "[menu] {}: {e}; free flight on the scene file's field",
+                entry.key
+            );
+            active.set(None, String::new());
+        }
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
@@ -31,8 +54,12 @@ pub fn draw(
     link: Res<SimLink>,
     settings: Res<Settings>,
     mut exit: MessageWriter<AppExit>,
+    mut play: ResMut<PlayMenu>,
+    mut catalog: ResMut<Catalog>,
+    mut active: ResMut<ActiveCourse>,
+    mut session: ResMut<Session>,
 ) -> Result {
-    if *state.get() != AppState::Menu || menu.settings_open {
+    if *state.get() != AppState::Menu || menu.settings_open || play.page != Page::Main {
         return Ok(());
     }
     let ctx = contexts.ctx_mut()?;
@@ -56,23 +83,45 @@ pub fn draw(
                 ui.add_space(12.0);
                 if ui
                     .add_sized(size, egui::Button::new(big("Free flight")))
+                    .on_hover_text("the competition field enclosure and pilot station in a gym")
                     .clicked()
                 {
+                    free_flight(&catalog, &mut active, &mut session);
                     next.set(AppState::Flying);
                 }
-                for (label, milestone) in LATER.iter().take(2) {
-                    later_button(ui, size, label, milestone);
+                if ui
+                    .add_sized(size, egui::Button::new(big("Practice drills")))
+                    .on_hover_text("drills with a timer, a score and personal bests")
+                    .clicked()
+                {
+                    *catalog = Catalog::scan();
+                    play.page = Page::Drills;
+                }
+                if ui
+                    .add_sized(size, egui::Button::new(big("Competition")))
+                    .on_hover_text("Mission 2027 Fast Track: solo piloting, solo autonomous, alliance")
+                    .clicked()
+                {
+                    *catalog = Catalog::scan();
+                    play.page = Page::Competition;
                 }
                 if ui
                     .add_sized(size, egui::Button::new(big("Scripts")))
                     .on_hover_text("free flight with the Scripts panel open")
                     .clicked()
                 {
+                    if active.course.is_none() {
+                        free_flight(&catalog, &mut active, &mut session);
+                    }
                     panels.scripts = true;
                     next.set(AppState::Flying);
                 }
-                for (label, milestone) in LATER.iter().skip(2) {
-                    later_button(ui, size, label, milestone);
+                later_button(ui, size, LATER.0, LATER.1);
+                if ui
+                    .add_sized(size, egui::Button::new(big("Course editor")))
+                    .clicked()
+                {
+                    next.set(AppState::Editor);
                 }
                 if ui
                     .add_sized(size, egui::Button::new(big("Settings")))
@@ -97,9 +146,12 @@ pub fn draw(
                         ui.colored_label(pal.good, format!("Simulator running, {script}"));
                     }
                 }
+                if let Some(e) = &catalog.library_error {
+                    ui.colored_label(pal.warn, format!("Element library: {e}"));
+                }
                 ui.label(
                     egui::RichText::new(
-                        "In flight: Esc menu, R reset, Space pause, C camera, F1-F3 panels",
+                        "In flight: Esc menu, R reset, Space pause, C camera, F1-F3 panels, Enter start a match",
                     )
                     .small(),
                 );

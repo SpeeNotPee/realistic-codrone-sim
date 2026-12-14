@@ -1,8 +1,10 @@
-//! match view and training view overlays, and the banners. owner: core (B1)
+//! match view and training view overlays, and the banners. owner U1 (M5;
+//! the M3 core before)
 //!
-//! match view: only the timer and the score, like a real match (both are
-//! placeholders until M5 brings the match flow). training view: everything a
-//! pilot practising wants to see. banners sit on top in every state.
+//! match view: only the timer and the score, like a real match (drawn by
+//! the course module's match overlay, course::ui). training view: everything
+//! a pilot practising wants to see; the course module adds its course panel
+//! on the right. banners sit on top in every state.
 
 use crate::camera::CameraRig;
 use crate::pilot_input::{PilotEcho, SimClock};
@@ -215,30 +217,8 @@ fn draw_flight_hud(
         .corner_radius(6.0)
         .inner_margin(egui::Margin::same(10));
     match *view {
-        FlightView::Match => {
-            egui::Area::new(egui::Id::new("match"))
-                .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 70.0))
-                .interactable(false)
-                .show(ctx, |ui| {
-                    panel.show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            // M5 brings the match timer and scoring
-                            ui.label(
-                                egui::RichText::new("1:30")
-                                    .monospace()
-                                    .size(40.0)
-                                    .color(egui::Color32::WHITE),
-                            );
-                            ui.add_space(24.0);
-                            ui.label(
-                                egui::RichText::new("Score 0")
-                                    .size(28.0)
-                                    .color(egui::Color32::WHITE),
-                            );
-                        });
-                    });
-                });
-        }
+        // the timer and the score come from the course module (course::ui)
+        FlightView::Match => {}
         FlightView::Training => {
             egui::Area::new(egui::Id::new("training"))
                 .anchor(egui::Align2::LEFT_TOP, egui::vec2(10.0, 10.0))

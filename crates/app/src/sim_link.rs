@@ -1,6 +1,8 @@
 //! owns the running device-emulator (physics thread + script ports + the
 //! discovery file, so `codrone-sim run` flies this app) and the controller-io
-//! hub. every other plugin talks to the sim through `SimLink`. owner: core (B1)
+//! hub. every other plugin talks to the sim through `SimLink`. owner: core
+//! (B1); the course and match passthroughs (M5) are U1's and go through the
+//! one adapter `course::emu`
 //!
 //! latency: the hub calls its sink on the device thread for every sample, and
 //! the sink hands the sample straight to the emulator's pilot path (the
@@ -16,17 +18,19 @@ pub use controller_io::{
 pub use device_emulator::{LinkStats, PilotStatus};
 
 use crate::args::AppArgs;
+use crate::course::emu::{self, MatchStart, MatchView};
 use crate::pilot_input::PilotDevicePref;
 use crate::settings::Settings;
 use crate::shared::{Banners, Severity};
 use bevy::prelude::*;
 use controller_io::{HubConfig, InputHub};
+use courses::LoadedCourse;
 use device_emulator::args::CliOptions;
 use device_emulator::discovery::DiscoveryFile;
 use device_emulator::physics::PhysicsMsg;
 use device_emulator::{Config, Emulator, PilotSender};
 use serde::{Deserialize, Serialize};
-use sim_core::{Command, FlightState, Profile, Realism, Snapshot};
+use sim_core::{Command, FlightState, PiecesSnapshot, Profile, Realism, Snapshot, World};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -109,6 +113,10 @@ pub struct SimLink {
     pub discovery_path: Option<std::path::PathBuf>,
     /// resets so far; each starts a new run (Randomize draws then)
     resets: std::sync::atomic::AtomicU64,
+    /// the scene file the gym comes from (the scene plugin sets it)
+    room_scene: Option<crate::scene::Scene>,
+    /// what the course adapter remembers (course::emu)
+    course_api: Mutex<emu::Local>,
 }
 
 impl SimLink {
@@ -136,6 +144,8 @@ impl SimLink {
             ready_line: None,
             discovery_path: None,
             resets: std::sync::atomic::AtomicU64::new(0),
+            room_scene: None,
+            course_api: Mutex::new(emu::Local::default()),
         };
         let config = match Config::from_cli(&options) {
             Ok(c) => c,
@@ -228,13 +238,116 @@ impl SimLink {
         }
     }
 
-    /// back to the start: a landed drone at the origin with a full battery
+    /// back to the start: a landed drone on the course's start spot (the
+    /// origin without a course) with a full battery
     pub fn reset(&self) {
         if let Some(e) = &self.emulator {
-            e.reset(self.drone);
+            let mut local = self.course_api();
+            if emu::course(e, &local).is_some() {
+                if let Err(why) = emu::reset_to_start(e, &mut local, self.drone) {
+                    warn!("[sim] no reset: {why}");
+                }
+            } else {
+                e.reset(self.drone);
+            }
         }
         self.resets
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn course_api(&self) -> std::sync::MutexGuard<'_, emu::Local> {
+        self.course_api
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// the scene file the gym's sim world is built from
+    pub fn set_room_scene(&mut self, scene: crate::scene::Scene) {
+        self.room_scene = Some(scene);
+    }
+
+    /// the gym's walls and bleachers around a course's field
+    pub fn room_for(&self, course: &LoadedCourse) -> World {
+        match &self.room_scene {
+            Some(s) => {
+                let field = crate::scene::ActiveField::for_course(s, course);
+                crate::scene::world::room_world(s, field.room_offset)
+            }
+            None => World::default(),
+        }
+    }
+
+    /// load a course into the sim: its solids, nets, floor patches and game
+    /// pieces, with the gym around its field. kept over resets; the drone
+    /// stays where it is (`reset_to_start` puts it on the start spot)
+    pub fn set_course(&self, course: LoadedCourse) {
+        let room = self.room_for(&course);
+        if let Some(e) = &self.emulator {
+            emu::set_course(e, &mut self.course_api(), course, room);
+        }
+    }
+
+    /// no course: the scene file's field and net
+    pub fn clear_course(&self) {
+        if let (Some(e), Some(s)) = (&self.emulator, &self.room_scene) {
+            emu::clear_course(e, &mut self.course_api(), crate::scene::world::sim_world(s));
+        }
+    }
+
+    /// the course the sim runs, if any
+    pub fn course(&self) -> Option<LoadedCourse> {
+        let e = self.emulator.as_ref()?;
+        emu::course(e, &self.course_api())
+    }
+
+    /// the drone this app shows back on its start spot, landed. during a
+    /// match the match is told; Err when its rules allow no resets
+    pub fn reset_to_start(&self) -> Result<(), String> {
+        match &self.emulator {
+            Some(e) => emu::reset_to_start(e, &mut self.course_api(), self.drone),
+            None => Err("the simulator isn't running".into()),
+        }
+    }
+
+    /// start a match on the loaded course (countdown first)
+    pub fn match_start(&self, start: MatchStart) {
+        if let Some(e) = &self.emulator {
+            emu::match_start(e, &mut self.course_api(), self.drone, start);
+        }
+    }
+
+    /// end the running match now (its score stands)
+    pub fn match_stop(&self) {
+        if let Some(e) = &self.emulator {
+            emu::match_stop(e, &mut self.course_api(), self.drone);
+        }
+    }
+
+    /// the match as the scorer sees it, None before any match
+    pub fn match_state(&self) -> Option<MatchView> {
+        let e = self.emulator.as_ref()?;
+        emu::match_state(e, &mut self.course_api(), self.drone)
+    }
+
+    /// a referee's call the sim can't measure (a manual-entry button)
+    pub fn manual_entry(&self, id: &str) {
+        if let Some(e) = &self.emulator {
+            emu::manual_entry(e, &mut self.course_api(), self.drone, id);
+        }
+    }
+
+    /// a visual observer loads a ball at a loading station (0-based); false
+    /// when its supply is empty or there's no such station
+    pub fn load_ball(&self, station: u8) -> bool {
+        self.emulator
+            .as_ref()
+            .is_some_and(|e| emu::load_ball(e, &mut self.course_api(), station))
+    }
+
+    /// where the game pieces are
+    pub fn pieces(&self) -> Option<PiecesSnapshot> {
+        let e = self.emulator.as_ref()?;
+        emu::pieces(e, &self.course_api())
     }
 
     /// how many times `reset` ran: each one starts a new run

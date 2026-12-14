@@ -1,0 +1,349 @@
+{
+  "format": 1,
+  "meta": {
+    "name": "Fast Track: Solo Piloting",
+    "kind": "competition",
+    "mission": "solo_piloting",
+    "season": "Mission 2027: Fast Track (2026-2027)",
+    "version": "1.0.0",
+    "units": { "length": "in", "angle": "deg" },
+    "sources": {
+      "manual": {
+        "title": "ADC Mission 2027: Fast Track Game Manual",
+        "version": "1.2",
+        "date": "2026-11-10",
+        "file": "reference/adc-manual-v1.2.pdf",
+        "url": "https://games.recf.org/adc"
+      },
+      "setup": {
+        "title": "ADC Mission 2027: Fast Track Game Element Assembly Instructions",
+        "version": "1.2",
+        "date": "2026-11-10",
+        "file": "reference/adc-fast-track-field-setup.pdf"
+      }
+    },
+    "description": "The Fast Track solo mission field (manual figure 3.0.1), built from the setup instructions section 1. Both solo missions share this field; only the rules differ. Derivations and assumptions: docs/fast-track-fields.md.",
+    "frame": "origin on the floor at the middle of the start edge of mat 1 (the end of the long section where the drone starts); x points away from the pilot station (across the mats, the way the pilot looks), y along the long section toward the red arch, z up. The L-shaped mat layout: mats 1 and 2 form the long section from y = 0 to 192 between x = -21 and 21; mat 3 runs from x = 21 to 117 at y = 150 to 192."
+  },
+  "field": {
+    "floor": "gym_hardwood",
+    "flight_zone_height": 120,
+    "stations": [
+      {
+        "id": "pilot",
+        "kind": "pilot",
+        "center": [-39, 96],
+        "size": [36, 192],
+        "yaw": 0,
+        "eye_height": 63,
+        "source": "official",
+        "cite": [
+          {
+            "doc": "manual",
+            "page": 13,
+            "section": "1.5.1",
+            "as_written": "A defined area, approximately 3’ deep, adjacent to the field"
+          },
+          {
+            "doc": "manual",
+            "page": 30,
+            "section": "3.2.2",
+            "figure": "3.2.2",
+            "note": "drawn along the whole long section on the side away from the short section"
+          },
+          { "doc": "setup", "page": 6, "section": "1.1" }
+        ],
+        "note": "36 in deep (official) along the full 192 in of the long section (figure; the drawing shows it about 24 in deep). the red arch's foot on this side stands about 30 in out from the mats, in the station. eye height 1.6 m (63 in) is the sim's default pilot eye height (SPEC 'Cameras'), assumed"
+      }
+    ],
+    "cite": [
+      {
+        "doc": "manual",
+        "page": 12,
+        "section": "1.5.1",
+        "as_written": "Solo Match Field Flight Zone - A conceptual area defined by the outer edges of the solo match field elements"
+      },
+      {
+        "doc": "manual",
+        "page": 12,
+        "section": "1.5.1",
+        "as_written": "approximately 10’ height limit"
+      },
+      { "doc": "manual", "page": 22, "section": "3.0.1", "figure": "3.0.1" }
+    ],
+    "note": "no perimeter or net: the solo flight zone is bounded by the outer edges of the elements (1.5.1). flight_zone_height: about 10 ft (official). floor: the setup photos show a hardwood gym floor (setup p49); assumed for the solo field too. the visual observer moves freely along the outside of the field (3.2.1.2), so there is no observer station"
+  },
+  "elements": [
+    {
+      "id": "mat_1",
+      "type": "programming_mat",
+      "pose": { "x": 0, "y": 48, "yaw": 90 },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 6,
+          "section": "1.1",
+          "as_written": "Place the three mats on the floor as shown, ensuring that the positions of the logos (circled in yellow on the image to the left) on the mats line up as indicated."
+        },
+        { "doc": "manual", "page": 30, "section": "3.2.2", "figure": "3.2.2" }
+      ],
+      "note": "long section, start end: two mats end to end along the pilot station; the drone starts on its first foot"
+    },
+    {
+      "id": "mat_2",
+      "type": "programming_mat",
+      "pose": { "x": 0, "y": 144, "yaw": 90 },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 6,
+          "section": "1.1",
+          "as_written": "Place the three mats on the floor as shown, ensuring that the positions of the logos (circled in yellow on the image to the left) on the mats line up as indicated."
+        },
+        { "doc": "manual", "page": 30, "section": "3.2.2", "figure": "3.2.2" }
+      ],
+      "note": "long section, far end"
+    },
+    {
+      "id": "mat_3",
+      "type": "programming_mat",
+      "pose": { "x": 69, "y": 171, "yaw": 0 },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 6,
+          "section": "1.1",
+          "as_written": "Place the three mats on the floor as shown, ensuring that the positions of the logos (circled in yellow on the image to the left) on the mats line up as indicated."
+        },
+        { "doc": "manual", "page": 30, "section": "3.2.2", "figure": "3.2.2" }
+      ],
+      "note": "short section: starts at the long section's side away from the pilot, its outer edge in line with the end of mat 2 (the logos line up, setup p6)"
+    },
+    {
+      "id": "arch_red",
+      "type": "arch_gate",
+      "pose": { "x": 0, "y": 24, "yaw": 90 },
+      "params": { "color": "red" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 7,
+          "section": "1.2",
+          "as_written": "The red arch gate should be 2’ from the end of the longer section of mat."
+        },
+        { "doc": "manual", "page": 23, "section": "3.1.3", "figure": "3.1.3" },
+        { "doc": "manual", "page": 26, "section": "3.1.8", "figure": "3.1.8" }
+      ],
+      "note": "centred over the long section 24 in from its start end. scored flying local +x (yaw 90: course +y), along the long section away from the start (figures 3.1.3 and 3.1.8, phase 1). a repeated flight path starts by flying over this arch (3.3.4, figure 3.3.4)"
+    },
+    {
+      "id": "arch_blue",
+      "type": "arch_gate",
+      "pose": { "x": 33, "y": 171, "yaw": 0 },
+      "params": { "color": "blue" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 7,
+          "section": "1.2",
+          "as_written": "The blue arch gate should be 7’ from the end of the shorter section of mat."
+        },
+        { "doc": "manual", "page": 23, "section": "3.1.3", "figure": "3.1.3" },
+        { "doc": "manual", "page": 27, "section": "3.1.10", "figure": "3.1.10" }
+      ],
+      "note": "centred over the short section 84 in from its far end (12 in from the long section). scored flying local +x (course +x), from the long section into the short one (figure 3.1.3; phase 3 step 1, figure 3.1.10); phase 3 step 4 flies under it again the other way (course -x, back toward the spiral, figure 3.1.10)"
+    },
+    {
+      "id": "keyhole_green",
+      "type": "keyhole_gate",
+      "pose": { "x": 3, "y": 72, "yaw": 90 },
+      "params": { "center_height": 57, "color": "green" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 8,
+          "section": "1.3",
+          "as_written": "The pole for the green keyhole gate should be 6’ from the end of the longer section of mat, and 2’ in from the edge of the mat.",
+          "note": "the drawing measures the 2' to the edge on the pilot side"
+        },
+        {
+          "doc": "setup",
+          "page": 9,
+          "section": "1.4",
+          "as_written": "the bottom of the green keyhole is 42” above the mat"
+        },
+        { "doc": "manual", "page": 24, "section": "3.1.4", "figure": "3.1.4" },
+        { "doc": "manual", "page": 26, "section": "3.1.8", "figure": "3.1.8" }
+      ],
+      "note": "ring on top of its tripod pole, 72 in along the long section and 24 in from its pilot-side edge; centre 42 + 15 = 57 in up. scored flying local +x (yaw 90: course +y), along the long section away from the start (figures 3.1.4 and 3.1.8, phase 1)"
+    },
+    {
+      "id": "keyhole_yellow",
+      "type": "keyhole_gate",
+      "pose": { "x": 65, "y": 174, "yaw": 90 },
+      "params": { "center_height": 34, "color": "yellow", "stand_offset": -16 },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 8,
+          "section": "1.3",
+          "as_written": "The pole for the yellow keyhole gate should be 3’ from the end of the shorter section of mat, and 2’ in from the edge of the mat.",
+          "note": "the drawing measures the 2' to the inner edge (the side toward the start)"
+        },
+        {
+          "doc": "setup",
+          "page": 9,
+          "section": "1.4",
+          "as_written": "Attach the yellow keyhole gate using a metal T-bracket and adjust it so the bottom of the yellow keyhole is 19” above the mat.",
+          "note": "the ring hangs beside the pole toward the long section, its rim at the pole: centre about 16 in from the pole (scaled against the 30 in ring)"
+        },
+        { "doc": "manual", "page": 24, "section": "3.1.4", "figure": "3.1.4" },
+        { "doc": "manual", "page": 25, "section": "3.1.7", "figure": "3.1.7" },
+        { "doc": "manual", "page": 27, "section": "3.1.10", "figure": "3.1.10" }
+      ],
+      "note": "pole 36 in from the short section's far end and 24 in from its inner edge (official); the ring centre 16 in from the pole toward the long section (figure) at 19 + 15 = 34 in. scored flying local +x (yaw 90: course +y), across the short section toward its outer edge, the same way as the green keyhole (figure 3.1.4); the loop of phase 3 (3.1.7, figure 3.1.10) goes through, back over the top against the pass direction, and through again"
+    },
+    {
+      "id": "tunnel",
+      "type": "tunnel",
+      "pose": { "x": 99, "y": 168, "yaw": 0 },
+      "params": { "bottom_height": 29 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 9,
+          "section": "1.4",
+          "as_written": "Attach the tunnel using two metal T-brackets connected by a 4” metal pipe, and adjust it so the bottom of the tunnel is 29” above the mat."
+        },
+        {
+          "doc": "setup",
+          "page": 12,
+          "section": "1.7",
+          "as_written": "The small cube (can be red or blue) should be centered beneath the tunnel"
+        },
+        { "doc": "manual", "page": 24, "section": "3.1.5", "figure": "3.1.5" },
+        {
+          "doc": "manual",
+          "page": 27,
+          "section": "3.1.10",
+          "figure": "3.1.10",
+          "as_written": "Fly through the tunnel from top to bottom."
+        }
+      ],
+      "note": "centred over the small cube; hung from the yellow keyhole's pole (19 in away, so the bracket arm sits at a slight angle). scored top to bottom (figure 3.1.5)"
+    },
+    {
+      "id": "cube_small",
+      "type": "cube",
+      "pose": { "x": 99, "y": 168, "yaw": 0 },
+      "params": { "color": "blue", "size": "small" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 12,
+          "section": "1.7",
+          "as_written": "12”",
+          "note": "from the end of the short section to the cube"
+        },
+        {
+          "doc": "setup",
+          "page": 12,
+          "section": "1.7",
+          "as_written": "18”",
+          "note": "from the short section's outer edge to the cube"
+        },
+        { "doc": "manual", "page": 22, "section": "3.0.1", "figure": "3.0.1", "note": "drawn blue" }
+      ],
+      "note": "side 12 in from the short section's far end and 18 in from its outer edge: centre 18 in from the end, 24 in from the outer edge (the drawing shows it nearer the middle of the mat; the printed numbers are used). landing on it scores (3.1.15)"
+    },
+    {
+      "id": "cube_large",
+      "type": "cube",
+      "pose": { "x": 0, "y": 104.5, "yaw": 0 },
+      "params": { "color": "red", "size": "large" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 12,
+          "section": "1.7",
+          "as_written": "The large cube (can be red or blue) should be centered on the mat in a position 8’ from the end of the long section of mat.",
+          "note": "the 8' dimension line ends at the cube's near side, on the octagon printed on the mat; 12” to the mat edge"
+        },
+        { "doc": "manual", "page": 25, "section": "3.1.6", "figure": "3.1.6" },
+        { "doc": "manual", "page": 26, "section": "3.1.8", "figure": "3.1.8" }
+      ],
+      "note": "near side 96 in from the start end, centred on the long section. flown through from any side (3.1.6, v1.2); phase 1 flies it along the long section (figure 3.1.8)"
+    },
+    {
+      "id": "spiral",
+      "type": "spiral",
+      "pose": { "x": 3, "y": 168, "yaw": 0 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 10,
+          "section": "1.5",
+          "as_written": "The pole should be 2’ from each outside edge of the corner made by the long and short sections of mat."
+        },
+        { "doc": "setup", "page": 11, "section": "1.6", "as_written": "Mini keyhole 1 = 24”" },
+        { "doc": "setup", "page": 11, "section": "1.6", "as_written": "Mini keyhole 2 = 34”" },
+        { "doc": "setup", "page": 11, "section": "1.6", "as_written": "Mini keyhole 3 = 44”" },
+        { "doc": "manual", "page": 26, "section": "3.1.9", "figure": "3.1.9" },
+        { "doc": "manual", "page": 36, "section": "4.2.2", "figure": "4.2.2" }
+      ],
+      "note": "pole 24 in from both outer edges at the corner of the L (official); rings from the library default (figure): ring 1 on the +x side scored +y, ring 2 on the +y side scored -x, ring 3 on the -x side scored -y, climbing round the pole (figures 3.1.9 and 4.2.2)"
+    },
+    {
+      "id": "landing_pad",
+      "type": "landing_pad",
+      "pose": { "x": 0, "y": 39, "yaw": 0 },
+      "params": { "color": "red" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 12,
+          "section": "1.7",
+          "as_written": "The landing pad (can be red or blue) should be centered on the mat, with its edge aligned with the tension wire of the red arch gate."
+        },
+        {
+          "doc": "manual",
+          "page": 22,
+          "section": "3.0.1",
+          "figure": "3.0.1",
+          "note": "drawn red, past the red arch"
+        }
+      ],
+      "note": "on the far side of the red arch's wire (the drawing puts it past the arch): centre 15 in beyond it. landing scores 5, the bullseye 15 (3.1)"
+    }
+  ],
+  "start": [
+    {
+      "drone": 1,
+      "pose": { "x": 0, "y": 6, "yaw": 90 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 30,
+          "section": "3.2.2",
+          "figure": "3.2.2",
+          "as_written": "The drone must begin the match in contact with the first foot of the programming mat"
+        }
+      ],
+      "note": "middle of the first foot of mat 1 (official). heading +y, toward the red arch: assumed, the manual doesn't set the heading"
+    }
+  ],
+  "rules": "../rules/fast-track-solo-piloting.json"
+}

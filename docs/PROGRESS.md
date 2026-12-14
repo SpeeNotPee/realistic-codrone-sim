@@ -9,7 +9,7 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 - [x] M2: The real library flies the headless simulator (done 2026-12-08)
 - [x] M3: Playable app with the real controller (done 2026-12-10)
 - [x] M4: Sensor and environment realism (done 2026-12-10)
-- [ ] M5: Courses and scoring
+- [x] M5: Courses and scoring (done 2026-12-14)
 - [ ] M6: Calibration
 - [ ] M7: Alliance, replays and batch testing
 - [ ] M8: Packaging and handoff
@@ -34,6 +34,7 @@ Acceptance: CI is green, the protocol table covers every packet the library send
 - [x] Official PDFs placed in `reference/` (needed for M5):
   - `adc-manual-v1.1.pdf`: Mission 2027: Fast Track game manual v1.1, 2026-09-29, 51 pages
   - `adc-fast-track-field-setup.pdf`: Game Element Assembly Instructions v1.2, 52 pages, downloaded from the RECF library article
+  - `adc-manual-v1.2.pdf`: game manual v1.2, 2026-11-10, 51 pages (added in M5; the fields follow it)
 
 ## M1 checklist
 
@@ -142,6 +143,28 @@ Acceptance: the physics sanity tests pass, every factor shows its effect size in
 - Rust: all workspace tests pass; clippy and fmt clean
 - Python unit and conformance suites: 450 passed (including the Realistic flights)
 - Bench: hover 0.32 µs/step in Ideal and 0.56 µs/step in Realistic (0.28 % of the 200 µs budget)
+
+## M5 checklist
+
+Acceptance: course files cite manual pages; scoring matches the official calculator on at least 10 test cases per mission; the editor saves and reloads files without loss.
+
+- [x] `courses` crate: course format (`format: 1`, JSON, document units converted on load), loader with rules files, validator (unknown types and params, duplicate ids, overlaps, stations and starts, missing citations in competition courses, rules naming triggers nobody offers), canonical lossless save, JSON Schemas generated from the types (`assets/courses/schema/`), hot-reload watcher; `docs/courses.md`
+- [x] Element library (`assets/courses/elements.json`): arch and keyhole gates, cubes, landing pads, programming mats, tunnel, pillars, tracks, goals, low and high switches, blocks, bean bags, balls, spiral, plus drill markers; every default cited or marked assumed. Parametric geometry: solids, floor patches, scoring triggers, visual parts
+- [x] The three Fast Track fields (`assets/courses/fast-track/`) and the free-flight enclosure from manual v1.2 and the v1.2 setup instructions, with page citations on every element; derivations and field checks in `docs/fast-track-fields.md`
+- [x] Scoring engine and rules as data (`assets/courses/rules/`): gate passes in a set direction, fly-throughs, keyhole loops, phases with the missed-step rule, caps, spiral bonus, the alliance flight path in the last 30 s, landings judged at the end (pad, bullseye, cube, one drone per cube), piece counts, net contact, out of bounds and crashes as events, referee calls as manual-entry buttons; event log and score timeline; `docs/scoring.md`
+- [x] Match flow on the emulator's physics thread (setup, countdown, sim-time timer, end summary), solo autonomous resets; control port and `codrone-sim-headless --course`
+- [x] Ten practice drills (`assets/courses/drills/`): hover box, nose-in pirouette, figure eight, gate run, precision landing, speed-level run, low-battery run, and three autonomous drills
+- [x] Collisions with course elements (rigid, soft, net), landing on cube tops, `Sim::place`, sensors that see solids and floor patches; `docs/collisions.md`
+- [x] Alliance game pieces: balls moved by the rotor wake and hull contact along the tracks, goals, scoring zones, loading zones with a visual-observer ball load, low and high switches, blocks and bean bags; `profiles/game-pieces.toml`, `docs/game-pieces.md`
+- [x] App: game modes menu, course scenes, match UI (countdown, timer, live score, checklist, events, referee buttons, ball loading, summary with timeline), personal bests (stopped runs don't count), hot reload
+- [x] Course editor (top-down and 3D, grid and track-connector snapping, place, move, rotate, duplicate, delete, parameters with sources, stations and starts, rules form, clickable validation, save and save as, hot reload, unsaved-changes guard) and the free-flight sandbox; `docs/editor.md`
+
+**Acceptance results (2026-12-14):**
+- **Citations:** every element, station, perimeter and start in the three competition courses carries a page citation; the validator fails a competition course without them (`crates/courses/tests/validate.rs`).
+- **Calculator:** 69 of 69 cases match, 23 per mission, captured from the official online calculator by driving the real page (`crates/courses/tests/calculator.rs`, `docs/calculator-cases.md`).
+- **Lossless editor:** all 10 bundled course files round trip through the editor byte for byte, edits round trip through save and reload (`editor` tests), and an interactive run confirmed the unsaved-changes guard.
+- Rust: 935 passed, 2 ignored; clippy and fmt clean. Python unit and conformance suites: 453 passed, including the real library flying a course.
+- Bench (release): a 97-solid course 1.7 µs/step, landed on a cube 3.8 µs/step, 40 balls 3.7 µs/step (under 2 % of the 200 µs budget).
 
 ## Session log
 

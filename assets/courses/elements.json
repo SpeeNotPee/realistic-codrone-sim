@@ -1,0 +1,1330 @@
+{
+  "format": 1,
+  "units": { "length": "in", "angle": "deg" },
+  "sources": {
+    "forum": {
+      "title": "RECF forum, ADC Fast Track: \"Keyhole measurements\" (community answer, not official)",
+      "url": "https://forum.recf.org/t/keyhole-measurements/264"
+    },
+    "kit": {
+      "title": "Robolink: Aerial Drone Competition 2026-2027 Season Game Elements (kit contents list)",
+      "url": "https://robolink.com/products/aerial-drone-competition-2026-2027-season-game-elements"
+    },
+    "manual": {
+      "title": "ADC Mission 2027: Fast Track Game Manual",
+      "version": "1.2",
+      "date": "2026-11-10",
+      "file": "reference/adc-manual-v1.2.pdf",
+      "url": "https://games.recf.org/adc"
+    },
+    "setup": {
+      "title": "ADC Mission 2027: Fast Track Game Element Assembly Instructions",
+      "version": "1.2",
+      "date": "2026-11-10",
+      "file": "reference/adc-fast-track-field-setup.pdf"
+    }
+  },
+  "types": {
+    "arch_gate": {
+      "label": "Arch gate",
+      "kit": "field",
+      "description": "Red or blue fabric arch on two weighted cross feet with a tension wire between the feet. Origin: the floor point in the middle of the opening (on the wire line); local x is the pass direction, the opening spans local y. The scored direction of each official arch is in the course file's element note.",
+      "params": {
+        "band_depth": {
+          "kind": "length",
+          "default": 1,
+          "source": "assumed",
+          "note": "thickness of the arch band along the pass direction: a fabric sleeve over a flexible rod, about an inch. no document gives it; only matters for collisions"
+        },
+        "color": { "kind": "choice", "default": "red", "choices": ["red", "blue"] },
+        "foot_span": {
+          "kind": "length",
+          "default": 30,
+          "source": "figure",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 6,
+              "section": "1.1",
+              "note": "the arch feet are drawn as short bars at both ends of the wire line; scaled against the 42 in mat width they are about 31 in across the line and 27 in along it"
+            }
+          ],
+          "note": "size of one cross-shaped foot. scaled from the plan drawing (setup p6); 30 in taken"
+        },
+        "inner_height": {
+          "kind": "length",
+          "default": 63,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "63” tall from the floor"
+            }
+          ]
+        },
+        "inner_width": {
+          "kind": "length",
+          "default": 60,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "inner dimensions of approximately 60” wide"
+            }
+          ]
+        },
+        "outer_height": {
+          "kind": "length",
+          "default": 74,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "74” tall from the floor"
+            }
+          ]
+        },
+        "outer_width": {
+          "kind": "length",
+          "default": 102,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "outer dimensions of approximately 102” wide"
+            }
+          ]
+        },
+        "wire_span": {
+          "kind": "length",
+          "default": 102,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "a tension wire that spans approximately 102”"
+            },
+            {
+              "doc": "setup",
+              "page": 41,
+              "section": "5.2",
+              "as_written": "The tension wire should be 102” long."
+            }
+          ]
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 14,
+          "section": "1.5.2",
+          "figure": "1.5.2",
+          "note": "drawing of the arch gate"
+        }
+      ]
+    },
+    "ball": {
+      "label": "Ball",
+      "kit": "game",
+      "description": "Yellow ball. on: a track id and at: the distance along that track's path from its start (the pose is then ignored); balls in the loading stations are the stations' supply.",
+      "params": {
+        "at": {
+          "kind": "length",
+          "default": 0,
+          "min": 0,
+          "note": "distance along the track path from the loading end"
+        },
+        "diameter": {
+          "kind": "length",
+          "default": 1.65,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "a diameter of 1.65”"
+            }
+          ]
+        },
+        "mass": {
+          "kind": "number",
+          "default": 3.4,
+          "unit": "g",
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "a weight of approximately 0.12 ounces"
+            }
+          ],
+          "note": "0.12 oz in grams"
+        },
+        "on": { "kind": "text", "default": "", "note": "id of the track it starts on, or empty" }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 16,
+          "section": "1.5.3",
+          "figure": "1.5.3-F1",
+          "note": "picture of the ball"
+        }
+      ]
+    },
+    "bean_bag": {
+      "label": "Bean bag",
+      "kit": "game",
+      "description": "Square pellet-filled cloth bag. Origin: where it starts. on: a high switch id (it starts on that switch's green square, setup 5.9) or empty to use the pose.",
+      "params": {
+        "mass": {
+          "kind": "number",
+          "default": 7.09,
+          "unit": "g",
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "a weight of approximately 0.25 ounces"
+            }
+          ],
+          "note": "0.25 oz in grams"
+        },
+        "on": {
+          "kind": "text",
+          "default": "",
+          "note": "id of the high switch it starts on, or empty"
+        },
+        "size": {
+          "kind": "length",
+          "default": 2.5,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "approximately 2.5”x2.5”"
+            }
+          ]
+        },
+        "thickness": {
+          "kind": "length",
+          "default": 0.5,
+          "source": "assumed",
+          "note": "a soft bag of pellets; no document gives it"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 16,
+          "section": "1.5.3",
+          "figure": "1.5.3-F1",
+          "note": "picture of the bean bag"
+        }
+      ]
+    },
+    "blackout_curtain": {
+      "label": "Blackout curtain",
+      "kit": "field",
+      "description": "Free-standing dark curtain from the ADC field element kit (not used on the Fast Track fields). Origin: the floor centre; the panel spans local y.",
+      "params": {
+        "height": {
+          "kind": "length",
+          "default": 72,
+          "source": "assumed",
+          "note": "not described in the Fast Track documents; size picked"
+        },
+        "width": {
+          "kind": "length",
+          "default": 60,
+          "source": "assumed",
+          "note": "part of the field element kit but not described in the Fast Track documents; size picked"
+        }
+      }
+    },
+    "block": {
+      "label": "Block",
+      "kit": "game",
+      "description": "Wooden block with an eye hook, placed across a blue segment of track 4 and tied to a high switch (setup 5.10). Origin: the floor centre (pose z: on top of the track rims); local x along its length.",
+      "params": {
+        "height": {
+          "kind": "length",
+          "default": 0.75,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "measures approximately 3.25”x1.25” wide and 0.75” high"
+            }
+          ]
+        },
+        "length": {
+          "kind": "length",
+          "default": 3.25,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "measures approximately 3.25”x1.25” wide and 0.75” high"
+            }
+          ],
+          "note": "the kit list calls it a 6” block (kit source); the manual's 3.25 in fits the setup p49 photo better. measure one"
+        },
+        "mass": {
+          "kind": "number",
+          "default": 43.94,
+          "unit": "g",
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "a weight of approximately 1.55 ounces"
+            }
+          ],
+          "note": "added param: 1.55 oz in grams"
+        },
+        "width": {
+          "kind": "length",
+          "default": 1.25,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "measures approximately 3.25”x1.25” wide and 0.75” high"
+            }
+          ]
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 16,
+          "section": "1.5.3",
+          "figure": "1.5.3-F1",
+          "note": "picture of the block"
+        }
+      ]
+    },
+    "color_card": {
+      "label": "Colour card",
+      "kit": "marker",
+      "description": "Sim-only coloured sheet on the floor (colour sensor drills). Origin: the floor centre; local x along the length.",
+      "params": {
+        "color": {
+          "kind": "choice",
+          "default": "red",
+          "choices": ["white", "red", "yellow", "green", "light_blue", "blue", "purple", "black"]
+        },
+        "length": {
+          "kind": "length",
+          "default": 11,
+          "source": "assumed",
+          "note": "a letter-size sheet"
+        },
+        "width": {
+          "kind": "length",
+          "default": 8.5,
+          "source": "assumed",
+          "note": "a letter-size sheet"
+        }
+      }
+    },
+    "cube": {
+      "label": "Cube",
+      "kit": "field",
+      "description": "Pop-up hollow cube, large or small. Origin: the floor centre; faces at +-x and +-y. The large cube can be flown through (entered from any side, manual 3.1.6); both sizes can be landed on (top face, manual 3.1.15).",
+      "params": {
+        "color": {
+          "kind": "choice",
+          "default": "red",
+          "choices": ["red", "blue"],
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 12,
+              "section": "1.7",
+              "as_written": "The large cube (can be red or blue)"
+            },
+            {
+              "doc": "setup",
+              "page": 44,
+              "section": "5.5",
+              "as_written": "Place the small cube (red or blue)"
+            }
+          ],
+          "note": "added param: colour of the frame, for the visual only"
+        },
+        "height": {
+          "kind": "length",
+          "default": 20,
+          "min": 1,
+          "max": 60,
+          "follows": "size",
+          "defaults": { "large": 20, "small": 13 },
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "approximately 17”x17” across and 20” tall (large cube) or 12”x12” across and 13” tall (small)"
+            }
+          ]
+        },
+        "open_sides": {
+          "kind": "bool",
+          "default": true,
+          "source": "figure",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 14,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "note": "both cubes have a large round opening in each side face"
+            },
+            {
+              "doc": "manual",
+              "page": 25,
+              "section": "3.1.6",
+              "figure": "3.1.6",
+              "as_written": "entered through any side of the cube"
+            }
+          ],
+          "note": "true: the side faces are open frames a drone can pass through"
+        },
+        "size": { "kind": "choice", "default": "large", "choices": ["large", "small"] },
+        "width": {
+          "kind": "length",
+          "default": 17,
+          "min": 1,
+          "max": 48,
+          "follows": "size",
+          "defaults": { "large": 17, "small": 12 },
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "approximately 17”x17” across and 20” tall (large cube) or 12”x12” across and 13” tall (small)"
+            }
+          ]
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 14,
+          "section": "1.5.2",
+          "figure": "1.5.2",
+          "note": "drawing of the cubes"
+        }
+      ]
+    },
+    "goal": {
+      "label": "Goal",
+      "kit": "game",
+      "description": "Triangle of three folded corrugated plastic segments at the end of a track; balls partly or fully inside score (manual 5.1.1). Origin: the floor centroid of the triangle; one corner points along +x (the corner the track enters through, setup 5.11).",
+      "params": {
+        "side_length": {
+          "kind": "length",
+          "default": 24,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "each 2’ long by 2” high"
+            },
+            { "doc": "setup", "page": 37, "section": "4", "as_written": "24.000" }
+          ]
+        },
+        "wall_height": {
+          "kind": "length",
+          "default": 1.674,
+          "source": "official",
+          "cite": [
+            { "doc": "setup", "page": 38, "section": "4", "as_written": "1.674" },
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "each 2’ long by 2” high"
+            }
+          ],
+          "note": "the folded segment's drawing gives 1.672/1.674 in; the manual rounds it to 2 in"
+        },
+        "wall_thickness": {
+          "kind": "length",
+          "default": 2.285,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 38,
+              "section": "4",
+              "as_written": "2.285",
+              "note": "the segment folds into a triangular bar 2.285 in wide at the base"
+            }
+          ],
+          "note": "footprint width of a wall (the base of the folded triangular bar)"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 16,
+          "section": "1.5.3",
+          "figure": "1.5.3-F1",
+          "note": "picture of the goal"
+        },
+        {
+          "doc": "setup",
+          "page": 37,
+          "section": "4",
+          "note": "flat and folded drawings of a goal segment"
+        }
+      ]
+    },
+    "high_switch": {
+      "label": "High switch",
+      "kit": "game",
+      "description": "Coroplast plate pivoting on a hanger above a cross pole of a keyhole stand, tethered by a wire to a block on track 4; a bean bag starts on it (setup 3, 5.6-5.9). Origin: the floor point under the plate's pivot; local x along the plate, +x toward the end the wire is tied to (toward the block). The pivot axle runs along local y, pivot_offset above the cross pole. The level plate keeps the plate from tipping +x end down; it tips the other way (the bean bag end down, lifting the wire).",
+      "params": {
+        "level_plate_length": {
+          "kind": "length",
+          "default": 7.087,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 25,
+              "section": "3.1",
+              "as_written": "Level plate - corrugated plastic - 18cm x 14cm"
+            },
+            { "doc": "setup", "page": 34, "section": "3.8", "as_written": "18.000 cm" }
+          ]
+        },
+        "level_plate_width": {
+          "kind": "length",
+          "default": 5.512,
+          "source": "official",
+          "cite": [{ "doc": "setup", "page": 34, "section": "3.8", "as_written": "14.000 cm" }]
+        },
+        "pivot_offset": {
+          "kind": "length",
+          "default": 5.906,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 34,
+              "section": "3.8",
+              "as_written": "15 cm",
+              "note": "between the two T-connectors of the hanger: cross pole below, plate pivot above"
+            }
+          ],
+          "note": "added param: pivot axle above the cross pole axis, 15 cm"
+        },
+        "plate_length": {
+          "kind": "length",
+          "default": 20.079,
+          "source": "official",
+          "cite": [{ "doc": "setup", "page": 36, "section": "3.8", "as_written": "20.079" }]
+        },
+        "plate_width": {
+          "kind": "length",
+          "default": 9.055,
+          "source": "official",
+          "cite": [{ "doc": "setup", "page": 36, "section": "3.8", "as_written": "9.055" }]
+        },
+        "pole_height": {
+          "kind": "length",
+          "default": 43,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 32,
+              "section": "3.6",
+              "as_written": "The switch on the higher cross pole should be positioned at the end of the pole, with the pole at a height of 43” from the floor."
+            }
+          ],
+          "note": "height of the cross pole the switch hangs on; the lower switch's pole is at 29 in"
+        },
+        "rest_angle": {
+          "kind": "angle",
+          "default": 0,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 33,
+              "section": "3.7",
+              "as_written": "Both high switch plates should be level at the start of each match."
+            }
+          ]
+        },
+        "travel": {
+          "kind": "angle",
+          "default": 60,
+          "source": "assumed",
+          "note": "how far the plate can tip (bean bag end down) before the hanger or the wire stops it; no document gives it"
+        },
+        "wire_length": {
+          "kind": "length",
+          "default": 62,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 33,
+              "section": "3.7",
+              "as_written": "Determine whether the wire should be 44” (shorter) or 62” (longer)"
+            }
+          ],
+          "note": "added param: 62 in for the higher switch, 44 in for the lower"
+        },
+        "wire_to": { "kind": "text", "default": "", "note": "id of the block the wire is tied to" }
+      },
+      "cite": [
+        { "doc": "setup", "page": 34, "section": "3.8", "note": "PVC assembly drawing" },
+        { "doc": "setup", "page": 36, "section": "3.8", "note": "plate drawing" }
+      ]
+    },
+    "keyhole_gate": {
+      "label": "Keyhole gate",
+      "kit": "field",
+      "description": "Yellow or green ring on a stand. Origin: the floor point under the ring centre; the ring lies in the local y-z plane, local x is the pass direction (through). The loop-around trigger (over the top, 10 to 2 o'clock, manual 3.1.7) runs in -x. stand: tripod = a tripod pole under the ring (or beside it, see stand_offset); none = the ring is held by something else.",
+      "params": {
+        "center_height": {
+          "kind": "length",
+          "default": 57,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 9,
+              "section": "1.4",
+              "as_written": "the bottom of the green keyhole is 42” above the mat"
+            }
+          ],
+          "note": "height of the ring centre: 42 in to the bottom of the ring (solo green keyhole) plus half the 30 in outer diameter. 'bottom of the keyhole' is read as the outer edge of the ring; if it means the inner edge the centre is 3 in lower"
+        },
+        "color": { "kind": "choice", "default": "green", "choices": ["yellow", "green"] },
+        "inner_diameter": {
+          "kind": "length",
+          "default": 24,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "an inner diameter of approximately 24”"
+            }
+          ]
+        },
+        "outer_diameter": {
+          "kind": "length",
+          "default": 30,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "an outer diameter of approximately 30”"
+            }
+          ]
+        },
+        "stand": {
+          "kind": "choice",
+          "default": "tripod",
+          "choices": ["tripod", "none"],
+          "source": "figure",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 8,
+              "section": "1.3",
+              "note": "keyhole supports are tripod stands with a single pole"
+            }
+          ]
+        },
+        "stand_offset": {
+          "kind": "length",
+          "default": 0,
+          "source": "figure",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 9,
+              "section": "1.4",
+              "as_written": "Attach the yellow keyhole gate using a metal T-bracket"
+            }
+          ],
+          "note": "added param: where the stand pole is, along the ring's local y, from the ring centre. 0 = under the ring (the ring sits on top of the pole). the solo yellow keyhole hangs on a T-bracket beside its pole"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 14,
+          "section": "1.5.2",
+          "figure": "1.5.2",
+          "note": "drawing of the keyhole gate"
+        }
+      ]
+    },
+    "landing_pad": {
+      "label": "Landing pad",
+      "kit": "field",
+      "description": "Round fabric pad with a bullseye. Origin: the floor centre (mount floor) or the floor point under the pad centre (mount vertical, a pad hung on a stand as on the alliance high switch assembly, setup 5.7); a vertical pad lies in the local y-z plane and has no landing triggers.",
+      "params": {
+        "bullseye_diameter": {
+          "kind": "length",
+          "default": 10,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "a bullseye diameter of approximately 10”"
+            }
+          ]
+        },
+        "center_height": {
+          "kind": "length",
+          "default": 0,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 46,
+              "section": "5.7",
+              "as_written": "The top of the landing pad should be 1-2” below the bottom of the keyhole gate."
+            }
+          ],
+          "note": "added param: height of the pad centre when mount is vertical (ignored on the floor). on the alliance stands: keyhole bottom 64 in, pad top 1.5 in lower, minus the 15 in radius = 47.5 in"
+        },
+        "color": { "kind": "choice", "default": "red", "choices": ["red", "blue"] },
+        "mount": {
+          "kind": "choice",
+          "default": "floor",
+          "choices": ["floor", "vertical"],
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 46,
+              "section": "5.7",
+              "as_written": "Use zip ties to attach landing pads."
+            }
+          ],
+          "note": "added param: floor (a landing target) or vertical (hung on a keyhole stand, alliance field)"
+        },
+        "outer_diameter": {
+          "kind": "length",
+          "default": 30,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "an outer diameter of approximately 30”"
+            }
+          ]
+        },
+        "thickness": {
+          "kind": "length",
+          "default": 0.25,
+          "source": "assumed",
+          "note": "a thin pop-up fabric disc with a sprung rim; no document gives its thickness"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 14,
+          "section": "1.5.2",
+          "figure": "1.5.2",
+          "note": "drawing of the landing pad"
+        }
+      ]
+    },
+    "low_switch": {
+      "label": "Low switch",
+      "kit": "game",
+      "description": "Coroplast plate pivoting on a PVC frame on the floor, one end resting on a track at the start (manual 1.5.3). Origin: the floor point under the pivot axle; local x along the plate, +x toward the end that rests on the track at the start. rest_angle: the plate's tilt at rest, +x end down; travel: how far it can turn from rest until the other end reaches the floor.",
+      "params": {
+        "base_length": {
+          "kind": "length",
+          "default": 11,
+          "source": "official",
+          "cite": [{ "doc": "setup", "page": 21, "section": "2.7", "as_written": "11.000" }],
+          "note": "added param: length of the PVC base frame along the plate"
+        },
+        "base_width": {
+          "kind": "length",
+          "default": 6.558,
+          "source": "official",
+          "cite": [{ "doc": "setup", "page": 21, "section": "2.7", "as_written": "6.558" }],
+          "note": "added param: width of the PVC base frame across the plate"
+        },
+        "pivot_height": {
+          "kind": "length",
+          "default": 5.126,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 21,
+              "section": "2.7",
+              "as_written": "5.126",
+              "note": "floor to the centre of the 8.000 in axle pipe"
+            }
+          ]
+        },
+        "plate_color": {
+          "kind": "choice",
+          "default": "red_white",
+          "choices": ["red_white", "green_black"],
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 15,
+              "section": "2.1",
+              "as_written": "two green/black switch plates and two red/white switch plates"
+            }
+          ]
+        },
+        "plate_length": {
+          "kind": "length",
+          "default": 20.079,
+          "source": "official",
+          "cite": [{ "doc": "setup", "page": 23, "section": "2.7", "as_written": "20.079" }]
+        },
+        "plate_width": {
+          "kind": "length",
+          "default": 9.055,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 23,
+              "section": "2.7",
+              "as_written": "9.055",
+              "note": "the middle of the plate narrows with 134.4 degree notches; 8.071 long, 1.378 chamfer"
+            }
+          ]
+        },
+        "rest_angle": {
+          "kind": "angle",
+          "default": 30,
+          "source": "figure",
+          "cite": [
+            { "doc": "setup", "page": 21, "section": "2.7", "as_written": "5.126" },
+            { "doc": "setup", "page": 23, "section": "2.7", "as_written": "20.079" }
+          ],
+          "note": "asin((5.6 - 0.5) / 10.04): plate underside about 5.6 in up at the axle (axle centre 5.126 plus half a 0.84 in pipe), the end resting on a 0.5 in track rim 10.04 in away"
+        },
+        "travel": {
+          "kind": "angle",
+          "default": 64,
+          "source": "figure",
+          "cite": [
+            { "doc": "setup", "page": 21, "section": "2.7", "as_written": "5.126" },
+            { "doc": "setup", "page": 23, "section": "2.7", "as_written": "20.079" }
+          ],
+          "note": "from rest (+x end on the track, 30 degrees) to the other end on the floor (asin(5.6 / 10.04) = 34 degrees the other way)"
+        }
+      },
+      "cite": [
+        { "doc": "setup", "page": 21, "section": "2.7", "note": "PVC assembly drawing" },
+        { "doc": "setup", "page": 23, "section": "2.7", "note": "switch plate drawing" }
+      ]
+    },
+    "pillar": {
+      "label": "Pillar",
+      "kit": "game",
+      "description": "Foam cylinder. Origin: the floor centre (or the point on the track it rests on, pose z). axis vertical: standing (pillars with inserts stand on track 2); horizontal: lying along local x on a blue track segment (setup 5.4).",
+      "params": {
+        "axis": {
+          "kind": "choice",
+          "default": "vertical",
+          "choices": ["vertical", "horizontal"],
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 43,
+              "section": "5.4",
+              "as_written": "The horizontal pillars (without inserts) rest on blue track segments."
+            }
+          ],
+          "note": "added param"
+        },
+        "diameter": {
+          "kind": "length",
+          "default": 3,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "a diameter of 3”"
+            }
+          ]
+        },
+        "height": {
+          "kind": "length",
+          "default": 12,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "approximately 12” high"
+            }
+          ]
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 16,
+          "section": "1.5.3",
+          "figure": "1.5.3-F1",
+          "note": "picture of the pillar"
+        }
+      ]
+    },
+    "programming_mat": {
+      "label": "Programming mat",
+      "kit": "field",
+      "description": "Flat printed vinyl mat for the solo field. Origin: the floor centre; local x along the length. A floor patch (sensor surface), no triggers.",
+      "params": {
+        "length": {
+          "kind": "length",
+          "default": 96,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "with dimensions of 96”x42”"
+            }
+          ]
+        },
+        "thickness": {
+          "kind": "length",
+          "default": 0.06,
+          "source": "assumed",
+          "note": "printed vinyl, about 1.5 mm; no document gives it"
+        },
+        "width": {
+          "kind": "length",
+          "default": 42,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "with dimensions of 96”x42”"
+            }
+          ]
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 14,
+          "section": "1.5.2",
+          "figure": "1.5.2",
+          "note": "drawing of the programming mat"
+        }
+      ]
+    },
+    "spiral": {
+      "label": "Spiral",
+      "kit": "game",
+      "description": "Three mini keyhole gates on T-brackets around one tripod pole, ring 1 the lowest (manual 1.5.3). Origin: the floor point under the pole. rings: list of {outer_diameter, inner_diameter, center_height, offset_x, offset_y, yaw}: each ring's centre offset from the pole in the spiral's frame and its pass direction (its local x). Default: the solo field spiral, each ring 90 degrees round the pole from the previous one, flown up and round counterclockwise seen from above (manual figures 3.1.9 and 4.2.2).",
+      "params": {
+        "rings": {
+          "kind": "list",
+          "default": [
+            {
+              "center_height": 25,
+              "inner_diameter": 15,
+              "offset_x": 11,
+              "offset_y": 0,
+              "outer_diameter": 19.5,
+              "yaw": 90
+            },
+            {
+              "center_height": 35,
+              "inner_diameter": 15,
+              "offset_x": 0,
+              "offset_y": 11,
+              "outer_diameter": 19.5,
+              "yaw": 180
+            },
+            {
+              "center_height": 45,
+              "inner_diameter": 15,
+              "offset_x": -11,
+              "offset_y": 0,
+              "outer_diameter": 19.5,
+              "yaw": -90
+            }
+          ],
+          "source": "figure",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 11,
+              "section": "1.6",
+              "as_written": "Mini keyhole 1 = 24”",
+              "note": "bracket bottoms 24, 34 and 44 in"
+            },
+            {
+              "doc": "setup",
+              "page": 11,
+              "section": "1.6",
+              "as_written": "Each mini keyhole is 90 degrees from the previous one, with mini keyholes 1 & 3 parallel to the edge of the mat."
+            },
+            {
+              "doc": "manual",
+              "page": 26,
+              "section": "3.1.9",
+              "figure": "3.1.9",
+              "note": "ring 1 east of the pole flown north, ring 2 north of it flown west, ring 3 west of it flown south (spiral yaw 0 = east)"
+            },
+            {
+              "doc": "forum",
+              "page": 1,
+              "as_written": "Approximately 19.5\" Outer Diameter and approximately 15\" Inner Diameter",
+              "note": "community answer (2026-09-09): the mini keyholes look the same as the ADC Pro teal keyhole; the manual gives no size"
+            }
+          ],
+          "note": "ring size from the forum answer (the solo field figures agree roughly: the mini rings are about two thirds of the 30 in keyholes); ring centre = bracket bottom + 1 in (the ring is clamped at its side); offset 11 in = outer radius plus the bracket. all to be measured"
+        },
+        "stand": {
+          "kind": "choice",
+          "default": "tripod",
+          "choices": ["tripod"],
+          "source": "figure",
+          "cite": [{ "doc": "setup", "page": 10, "section": "1.5", "note": "a tripod pole" }]
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 16,
+          "section": "1.5.3",
+          "figure": "1.5.3-F1",
+          "note": "picture of the spiral"
+        },
+        {
+          "doc": "setup",
+          "page": 11,
+          "section": "1.6",
+          "note": "mini keyhole heights and orientation"
+        }
+      ]
+    },
+    "track": {
+      "label": "Track",
+      "kit": "game",
+      "description": "Ball track built from straight pieces and 45/90/180 degree turns joined by clips. Origin: the start of the path (the loading zone end) on the floor; local x along the first segment, turns to the left are toward local +y. segments: list of {piece: straight | turn45 | turn90 | turn180, color: green | blue | yellow, side: left | right (turns)}. Yellow segments are the scoring zones (manual 5.1.3). channel_width is the overall width of a piece and channel_depth the height of its rims above the floor (the piece is a shallow trough lying on the floor). The 1.65 in ball is wider than the channel and rides on the rims.",
+      "params": {
+        "channel_depth": {
+          "kind": "length",
+          "default": 0.5,
+          "source": "assumed",
+          "note": "rim height above the floor; no document gives it (the photo, setup p49, shows a low trough)"
+        },
+        "channel_width": {
+          "kind": "length",
+          "default": 1.5,
+          "source": "figure",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 50,
+              "section": "5.11",
+              "note": "the track drawn next to the printed 5 in is about 1.4 in wide"
+            },
+            {
+              "doc": "setup",
+              "page": 40,
+              "section": "5.1",
+              "note": "drawn 17-18 px wide = 1.7-1.8 in; the printed gaps 26+42+60+42+65 = 235 in leave 5 in of a 240 in field for four tracks, 1.25 in each"
+            },
+            {
+              "doc": "setup",
+              "page": 49,
+              "section": "5.10",
+              "note": "photo on a maple gym floor: the track is a little over half a 2.25 in floor board wide"
+            }
+          ],
+          "note": "overall width of a piece; between the estimates, 1.5 in taken"
+        },
+        "loading_raise": {
+          "kind": "length",
+          "default": 0.5,
+          "source": "assumed",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 15,
+              "section": "1.5.3",
+              "figure": "1.5.3-F1",
+              "as_written": "slightly elevated by an unconnected track segment"
+            }
+          ],
+          "note": "how high the loose segment under the loading end lifts it: taken as one piece's rim height. 0 for a track with no loading zone"
+        },
+        "piece_length": {
+          "kind": "length",
+          "default": 12,
+          "source": "figure",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 40,
+              "section": "5.1",
+              "note": "15 straight pieces of track 1 span 1754 px; scaled by the printed 42/60/42 in track spacings (about 9.6 px/in) a piece is 12.1 in, scaled by the 20' perimeter (10.1 px/in) 11.6 in"
+            },
+            {
+              "doc": "setup",
+              "page": 52,
+              "section": "5.13",
+              "note": "same layout at 2.5x: the track gaps (43.5/61.5/43.5 in centre to centre) measure 3.8 px/in; a blue piece is 45 px (11.8 in), three green pieces 140 px (12.3 in each)"
+            }
+          ],
+          "note": "length of one straight piece, connector to connector. 12 in taken; measure a piece"
+        },
+        "segments": { "kind": "list", "default": [{ "color": "green", "piece": "straight" }] },
+        "turn_radius": {
+          "kind": "length",
+          "default": 3,
+          "source": "figure",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 40,
+              "section": "5.1",
+              "note": "the legs of track 2's 180 degree turns are 6 in apart centre to centre (59 px); track 3's 45 degree jog with two diagonal pieces shifts the track 18.7 in sideways, which fits a 3 in radius"
+            }
+          ],
+          "note": "centreline radius of the 45, 90 and 180 degree turn pieces. piece counts of the v1.2 layout match the kit list exactly: 8 x 45 degree and 2 x 180 degree turns, no 90 degree turns used"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 17,
+          "section": "1.5.3",
+          "figure": "1.5.3-F2",
+          "note": "v1.2 track layout"
+        },
+        { "doc": "setup", "page": 40, "section": "5.1", "note": "v1.2 track layout with spacings" }
+      ]
+    },
+    "tunnel": {
+      "label": "Tunnel",
+      "kit": "field",
+      "description": "Fabric tube open at both ends. Origin: the floor point under the tunnel centre. axis vertical: flown top to bottom (manual 3.1.10), bottom_height is the height of its lower rim.",
+      "params": {
+        "axis": {
+          "kind": "choice",
+          "default": "vertical",
+          "choices": ["vertical", "horizontal"],
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 27,
+              "section": "3.1.10",
+              "figure": "3.1.10",
+              "as_written": "Fly through the tunnel from top to bottom."
+            },
+            {
+              "doc": "setup",
+              "page": 9,
+              "section": "1.4",
+              "note": "hung from the yellow keyhole's pole, opening up"
+            }
+          ]
+        },
+        "bottom_height": {
+          "kind": "length",
+          "default": 29,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "setup",
+              "page": 9,
+              "section": "1.4",
+              "as_written": "adjust it so the bottom of the tunnel is 29” above the mat"
+            }
+          ]
+        },
+        "diameter": {
+          "kind": "length",
+          "default": 23.5,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "a diameter of approximately 23.5”"
+            }
+          ]
+        },
+        "length": {
+          "kind": "length",
+          "default": 19,
+          "source": "official",
+          "cite": [
+            {
+              "doc": "manual",
+              "page": 13,
+              "section": "1.5.2",
+              "figure": "1.5.2",
+              "as_written": "a length of approximately 19”"
+            }
+          ]
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 14,
+          "section": "1.5.2",
+          "figure": "1.5.2",
+          "note": "drawing of the tunnel"
+        }
+      ]
+    },
+    "wall": {
+      "label": "Wall",
+      "kit": "marker",
+      "description": "Sim-only flat panel (front range sensor drills). Origin: the floor centre; the face points along +x.",
+      "params": {
+        "height": {
+          "kind": "length",
+          "default": 48,
+          "source": "assumed",
+          "note": "a 4 ft panel, drill marker"
+        },
+        "thickness": {
+          "kind": "length",
+          "default": 0.75,
+          "source": "assumed",
+          "note": "a sheet of plywood"
+        },
+        "width": {
+          "kind": "length",
+          "default": 48,
+          "source": "assumed",
+          "note": "a 4 ft panel, drill marker"
+        }
+      }
+    },
+    "zone": {
+      "label": "Zone",
+      "kit": "marker",
+      "description": "Sim-only box marker for drills (hover box and similar). Origin: the floor centre; it spans size_x by size_y from bottom to top.",
+      "params": {
+        "bottom": {
+          "kind": "length",
+          "default": 24,
+          "source": "assumed",
+          "note": "drill marker, not an RECF element"
+        },
+        "size_x": {
+          "kind": "length",
+          "default": 36,
+          "source": "assumed",
+          "note": "drill marker, not an RECF element"
+        },
+        "size_y": {
+          "kind": "length",
+          "default": 36,
+          "source": "assumed",
+          "note": "drill marker, not an RECF element"
+        },
+        "top": {
+          "kind": "length",
+          "default": 60,
+          "source": "assumed",
+          "note": "drill marker, not an RECF element"
+        }
+      }
+    }
+  }
+}

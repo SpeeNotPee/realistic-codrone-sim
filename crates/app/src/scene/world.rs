@@ -1,29 +1,31 @@
 //! the scene's solid geometry for the sim's range sensors: the gym walls and
-//! bleachers as boxes and the field net as four net panels (partly see
-//! through to infrared, `net.ir_hit_probability` in the scene file). built
-//! from the same scene numbers the 3D view uses, so sensors and pictures
-//! agree. handed to the emulator once at startup (walls added later through
-//! the control port still work, see device-emulator).
+//! bleachers as boxes and, without a course, the scene file's field net as
+//! four net panels (partly see through to infrared, `net.ir_hit_probability`
+//! in the scene file). built from the same scene numbers the 3D view uses, so
+//! sensors and pictures agree. a course brings its own field (courses::world)
+//! and the gym moves with it (`room_world`); the course module hands both to
+//! the emulator, which merges them (walls added later through the control
+//! port still work).
 
-use super::{SceneLayout, WALL_THICKNESS, layout::Scene};
-use crate::sim_link::SimLink;
-use bevy::prelude::*;
+use super::{WALL_THICKNESS, layout::Scene};
 use sim_core::world::{NetPanel, WorldBox};
 use sim_core::{Vec3, World};
 
-/// the world the range sensors see in the free flight scene
-pub fn sim_world(s: &Scene) -> World {
+/// the gym's walls and bleachers, moved by `offset` (sim x, y; see
+/// `ActiveField::room_offset`)
+pub fn room_world(s: &Scene, offset: [f64; 2]) -> World {
     let mut w = World::default();
     let (gx0, gx1) = s.gym_x_range();
     let (gy0, gy1) = s.gym_y_range();
-    let (gcx, gcy) = ((gx0 + gx1) / 2.0, (gy0 + gy1) / 2.0);
+    let [ox, oy] = offset;
+    let (gcx, gcy) = ((gx0 + gx1) / 2.0 + ox, (gy0 + gy1) / 2.0 + oy);
     let (h, t) = (s.gym_height, WALL_THICKNESS);
     // the same four walls the view draws (wall + band as one box)
     for (c, size) in [
-        ([gx0 - t / 2.0, gcy], [t, s.gym_width + 2.0 * t]),
-        ([gx1 + t / 2.0, gcy], [t, s.gym_width + 2.0 * t]),
-        ([gcx, gy0 - t / 2.0], [s.gym_length, t]),
-        ([gcx, gy1 + t / 2.0], [s.gym_length, t]),
+        ([gx0 + ox - t / 2.0, gcy], [t, s.gym_width + 2.0 * t]),
+        ([gx1 + ox + t / 2.0, gcy], [t, s.gym_width + 2.0 * t]),
+        ([gcx, gy0 + oy - t / 2.0], [s.gym_length, t]),
+        ([gcx, gy1 + oy + t / 2.0], [s.gym_length, t]),
     ] {
         w.add_box(WorldBox::on_floor(
             c[0],
@@ -37,9 +39,16 @@ pub fn sim_world(s: &Scene) -> World {
         let r = f64::from(row);
         let depth = s.bleacher_row_depth;
         let top = (r + 1.0) * s.bleacher_row_rise;
-        let y = gy1 - (f64::from(s.bleacher_rows) - r - 0.5) * depth;
+        let y = gy1 + oy - (f64::from(s.bleacher_rows) - r - 0.5) * depth;
         w.add_box(WorldBox::on_floor(gcx, y, Vec3::new(stand_len, depth, top)));
     }
+    w
+}
+
+/// the world the range sensors see in the scene file's free flight field
+/// (no course): the gym and the net on the field perimeter
+pub fn sim_world(s: &Scene) -> World {
+    let mut w = room_world(s, [0.0, 0.0]);
     // the net on the field perimeter, floor to net height
     let (fx0, fx1) = s.field_x_range();
     let (fy0, fy1) = s.field_y_range();
@@ -60,24 +69,6 @@ pub fn sim_world(s: &Scene) -> World {
         ));
     }
     w
-}
-
-/// hand the scene's world to the emulator once it runs
-pub fn load_world(link: Res<SimLink>, layout: Res<SceneLayout>, mut done: Local<bool>) {
-    if *done {
-        return;
-    }
-    let Some(emulator) = link.emulator() else {
-        *done = true;
-        return;
-    };
-    let world = sim_world(&layout.0);
-    info!(
-        "[scene] sim world: {} boxes, {} net panels",
-        world.boxes().len(),
-        world.nets().len()
-    );
-    *done = crate::ui::bridge::set_world(emulator, world);
 }
 
 #[cfg(test)]
@@ -115,6 +106,18 @@ mod tests {
         let (fy0, _) = s.field_y_range();
         let right = w.ray(start, -Vec3::Y).unwrap();
         assert!((right + fy0).abs() < 0.01, "{right}");
+    }
+
+    #[test]
+    fn the_room_moves_with_its_offset() {
+        let s = scene();
+        let here = room_world(&s, [0.0, 0.0]);
+        let moved = room_world(&s, [2.0, -1.0]);
+        assert_eq!(here.boxes().len(), moved.boxes().len());
+        assert!(here.nets().is_empty(), "the room has no field net");
+        let (gx0, _) = s.gym_x_range();
+        let d = moved.ray(Vec3::new(2.0, -1.0, 1.0), -Vec3::X).unwrap();
+        assert!((d - (2.0 - (gx0 + 2.0))).abs() < 0.01, "{d}");
     }
 
     #[test]

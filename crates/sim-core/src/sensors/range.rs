@@ -13,15 +13,20 @@
 //! ```
 //!
 //! capped at range_max (E = light on the target, E0 = sensors.range_ambient_lux,
-//! E_ref = the reference room light). netting returns a ray only with its hit
-//! probability (Realistic: drawn per ray; Ideal: solid when >= 0.5).
+//! E_ref = the reference room light). netting (net panels and net solids)
+//! returns a ray only with its hit probability (Realistic: drawn per ray;
+//! Ideal: solid when >= 0.5).
+//!
+//! M5: rays also meet the course's solids (their reflectivity) and the tops
+//! of floor patches (their thickness and infrared reflectivity, else the
+//! floor's).
 
 use crate::environment::{Environment, Realism};
 use crate::math::{Quat, Vec3};
 use crate::profile::SensorParams;
 use crate::rng::Rng;
 use crate::sensors::floors::FloorProperties;
-use crate::world::World;
+use crate::world::{GroundKind, World};
 
 /// rays in a cone: the axis plus this many around it
 const RING: usize = 8;
@@ -120,8 +125,8 @@ pub fn cone_return(
     // ideal: nets at even odds or better are solid, the rest invisible
     let mut ideal_nets = u64::MAX;
     if !realistic {
-        for (i, n) in scene.world.nets().iter().enumerate().take(64) {
-            if n.hit_probability < 0.5 {
+        for i in 0..scene.world.net_count().min(64) {
+            if scene.world.net_hit_probability(i) < 0.5 {
                 ideal_nets &= !(1 << i);
             }
         }
@@ -130,15 +135,15 @@ pub fn cone_return(
     let mut best: Option<(f64, f64)> = None;
     for d in &cone.dirs {
         let dir = attitude.rotate(*d);
-        let floor = (dir.z < 0.0).then(|| (-origin.z / dir.z).max(0.0));
+        let floor = (dir.z < 0.0).then(|| scene.world.floor_hit(origin, dir));
         let mut mask = ideal_nets;
         for _ in 0..=MAX_NETS_PASSED {
-            let limit = floor.unwrap_or(max).min(max);
+            let limit = floor.map_or(max, |(t, _)| t).min(max);
             let hit = scene.world.cast(origin, dir, limit, mask);
             let (dist, reach) = match hit {
                 Some(h) => {
                     if let Some(i) = h.net.filter(|_| realistic)
-                        && rng.next_f64() >= scene.world.nets()[i].hit_probability
+                        && rng.next_f64() >= scene.world.net_hit_probability(i)
                     {
                         // through the mesh: look again without this panel
                         mask &= !(1u64 << i.min(63));
@@ -147,11 +152,17 @@ pub fn cone_return(
                     let cos = dir.dot(h.normal);
                     (h.distance, scene.reach(h.reflectivity, cos, room))
                 }
-                None => match floor.filter(|t| *t <= max) {
-                    Some(t) => {
+                None => match floor.filter(|(t, _)| *t <= max) {
+                    Some((t, g)) => {
                         let at = origin + dir * t;
                         let lux = floor_lux(scene.env, scene.p, at.x, at.y);
-                        (t, scene.reach(scene.floor.ir_reflectivity, dir.z, lux))
+                        let ir = match g.kind {
+                            GroundKind::Patch(i) => scene.world.patches()[i]
+                                .ir_reflectivity
+                                .unwrap_or(scene.floor.ir_reflectivity),
+                            _ => scene.floor.ir_reflectivity,
+                        };
+                        (t, scene.reach(ir, dir.z, lux))
                     }
                     None => break,
                 },

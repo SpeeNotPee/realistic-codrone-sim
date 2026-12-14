@@ -1,0 +1,1165 @@
+{
+  "format": 1,
+  "meta": {
+    "name": "Fast Track: Alliance",
+    "kind": "competition",
+    "mission": "alliance",
+    "season": "Mission 2027: Fast Track (2026-2027)",
+    "version": "1.0.0",
+    "units": { "length": "in", "angle": "deg" },
+    "sources": {
+      "manual": {
+        "title": "ADC Mission 2027: Fast Track Game Manual",
+        "version": "1.2",
+        "date": "2026-11-10",
+        "file": "reference/adc-manual-v1.2.pdf",
+        "url": "https://games.recf.org/adc"
+      },
+      "setup": {
+        "title": "ADC Mission 2027: Fast Track Game Element Assembly Instructions",
+        "version": "1.2",
+        "date": "2026-11-10",
+        "file": "reference/adc-fast-track-field-setup.pdf"
+      }
+    },
+    "description": "The Fast Track alliance (teamwork) field, v1.2 layout (setup section 5, track layout from setup p40 and p52). Derivations and assumptions: docs/fast-track-fields.md.",
+    "frame": "origin on the floor at the centre of the 20' x 20' perimeter; x points away from the pilot station (from the goal side toward the loading side, along the tracks against the ball flow), y toward the audience side (track 1's side), z up. In the setup drawings (setup p40, loading end at the top) x is up the page and y to the left."
+  },
+  "field": {
+    "perimeter": {
+      "size": [240, 240],
+      "center": [0, 0],
+      "yaw": 0,
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "Create a 20’ x 20’ perimeter using PVC pipe, tape, rope, or cones."
+        }
+      ],
+      "note": "positions of elements and boundaries may vary up to 3 in (manual 7.3.2)"
+    },
+    "net": {
+      "height": 120,
+      "ir_hit_probability": 0.1,
+      "source": "assumed",
+      "cite": [],
+      "note": "the documents describe no net (the boundary is PVC, tape, rope or cones, manual 1.5.1); a see-through net to the flight zone height keeps the sim's drones in, as in free flight (assets/scenes/free-flight.toml). 0.1 = share of infrared rays returned by the netting"
+    },
+    "floor": "gym_hardwood",
+    "flight_zone_height": 120,
+    "stations": [
+      {
+        "id": "pilot_red",
+        "kind": "pilot",
+        "center": [-138, -30],
+        "size": [36, 60],
+        "yaw": 0,
+        "eye_height": 63,
+        "team": "red",
+        "source": "figure",
+        "cite": [
+          {
+            "doc": "manual",
+            "page": 41,
+            "section": "5.2",
+            "figure": "5.2",
+            "note": "the pilot station runs outside the goal side over the half away from the audience (scaled along that edge with its vanishing point: about 126 to 243 in from the audience corner)"
+          },
+          {
+            "doc": "manual",
+            "page": 13,
+            "section": "1.5.1",
+            "as_written": "A defined area, approximately 3’ deep, adjacent to the field"
+          }
+        ],
+        "note": "outside the goal-side perimeter, 36 in deep (official), over the half of the goal side away from the audience (figure). the figure shows one shared area; split in two halves for the two teams (assumed). eye height 1.6 m (63 in) is the sim's default pilot eye height (SPEC 'Cameras'), assumed"
+      },
+      {
+        "id": "pilot_blue",
+        "kind": "pilot",
+        "center": [-138, -90],
+        "size": [36, 60],
+        "yaw": 0,
+        "eye_height": 63,
+        "team": "blue",
+        "source": "figure",
+        "cite": [
+          { "doc": "manual", "page": 41, "section": "5.2", "figure": "5.2" },
+          { "doc": "manual", "page": 13, "section": "1.5.1" }
+        ],
+        "note": "the other half of the pilot station. the figure shows one shared area; split in two halves for the two teams (assumed). eye height 1.6 m (63 in) is the sim's default pilot eye height (SPEC 'Cameras'), assumed"
+      },
+      {
+        "id": "observer_red",
+        "kind": "observer",
+        "center": [138, 60],
+        "size": [36, 120],
+        "yaw": 0,
+        "team": "red",
+        "source": "figure",
+        "cite": [
+          {
+            "doc": "manual",
+            "page": 41,
+            "section": "5.2",
+            "figure": "5.2",
+            "note": "the visual observer station runs along the loading side, with the loading stations"
+          },
+          {
+            "doc": "manual",
+            "page": 13,
+            "section": "1.5.1",
+            "as_written": "Visual Observer Station - A defined area, approximately 3’ deep, adjacent to the field"
+          },
+          { "doc": "manual", "page": 42, "section": "5.2.1.2" }
+        ],
+        "note": "outside the loading-side perimeter, 36 in deep. the figure shows one shared area; split in two halves for the two teams (assumed)"
+      },
+      {
+        "id": "observer_blue",
+        "kind": "observer",
+        "center": [138, -60],
+        "size": [36, 120],
+        "yaw": 0,
+        "team": "blue",
+        "source": "figure",
+        "cite": [
+          { "doc": "manual", "page": 41, "section": "5.2", "figure": "5.2" },
+          { "doc": "manual", "page": 13, "section": "1.5.1" }
+        ],
+        "note": "the other half of the observer station. the figure shows one shared area; split in two halves for the two teams (assumed)"
+      },
+      {
+        "id": "loading_1",
+        "kind": "loading",
+        "center": [126, 71.5],
+        "size": [12, 24],
+        "yaw": 0,
+        "supply": 18,
+        "serves": ["track_1", "track_2"],
+        "source": "figure",
+        "cite": [
+          {
+            "doc": "setup",
+            "page": 51,
+            "section": "5.12",
+            "as_written": "Each loading station should have a supply of 18 balls."
+          },
+          {
+            "doc": "manual",
+            "page": 15,
+            "section": "1.5.3",
+            "as_written": "each loading station begins the match with a supply of 18 balls"
+          },
+          {
+            "doc": "setup",
+            "page": 39,
+            "section": "5",
+            "note": "render: the ball rows sit just outside the loading-side perimeter, midway between tracks 1 and 2 and between tracks 3 and 4"
+          }
+        ],
+        "note": "midway between tracks 1 and 2 (figure), just outside the perimeter; its size (a tray of 18 balls) is assumed"
+      },
+      {
+        "id": "loading_2",
+        "kind": "loading",
+        "center": [126, -33.5],
+        "size": [12, 24],
+        "yaw": 0,
+        "supply": 18,
+        "serves": ["track_3", "track_4"],
+        "source": "figure",
+        "cite": [
+          {
+            "doc": "setup",
+            "page": 51,
+            "section": "5.12",
+            "as_written": "Each loading station should have a supply of 18 balls."
+          },
+          { "doc": "setup", "page": 39, "section": "5" }
+        ],
+        "note": "midway between tracks 3 and 4 (figure), just outside the perimeter; size assumed"
+      }
+    ],
+    "cite": [
+      {
+        "doc": "manual",
+        "page": 12,
+        "section": "1.5.1",
+        "as_written": "approximately 10’ height limit"
+      },
+      { "doc": "manual", "page": 41, "section": "5.2", "figure": "5.2" },
+      {
+        "doc": "setup",
+        "page": 49,
+        "section": "5.10",
+        "note": "photo of a field on a hardwood gym floor"
+      }
+    ],
+    "note": "floor: the setup photo shows a maple gym floor (assumed for the sim). the v1.2 layout is from setup p40, p47 and p52; the arch, low switch and pillar placements follow the steps' text applied to the new tracks (their pictures, setup p39-p46, are marked as not showing the Nov 10 changes)"
+  },
+  "elements": [
+    {
+      "id": "track_1",
+      "type": "track",
+      "pose": { "x": 117, "y": 93.25, "yaw": 180 },
+      "params": {
+        "segments": [
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "yellow", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" }
+        ]
+      },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "26”",
+          "note": "perimeter to track 1; then 42” to track 2, 60” to track 3, 42” to track 4, 65” to the perimeter"
+        },
+        { "doc": "setup", "page": 40, "section": "5.1", "note": "segment colours and turns" },
+        { "doc": "manual", "page": 17, "section": "1.5.3", "figure": "1.5.3-F2" },
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "Then lay out the track inside the perimeter as shown.",
+          "note": "v1.2 layout without 90 degree turns"
+        }
+      ],
+      "note": "loading end 3 in from the loading-side perimeter (drawn at the perimeter, setup p40), 26.75 in from the audience-side perimeter. pieces counted from the v1.2 drawing. straight, 15 pieces; blue segments 4 and 11 hold the red low switches. spacings are track edge to edge; with 1.5 in tracks the gap to the far perimeter comes out 64 in, not the printed 65 in"
+    },
+    {
+      "id": "track_2",
+      "type": "track",
+      "pose": { "x": 117, "y": 49.75, "yaw": 180 },
+      "params": {
+        "segments": [
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "yellow", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "turn180", "side": "left" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "turn180", "side": "right" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" }
+        ]
+      },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "26”",
+          "note": "perimeter to track 1; then 42” to track 2, 60” to track 3, 42” to track 4, 65” to the perimeter"
+        },
+        { "doc": "setup", "page": 40, "section": "5.1", "note": "segment colours and turns" },
+        { "doc": "manual", "page": 17, "section": "1.5.3", "figure": "1.5.3-F2" },
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "Then lay out the track inside the perimeter as shown.",
+          "note": "v1.2 layout without 90 degree turns"
+        }
+      ],
+      "note": "loading end 3 in from the loading-side perimeter (drawn at the perimeter, setup p40), 70.25 in from the audience-side perimeter. pieces counted from the v1.2 drawing. a 180 degree turn left, 3 pieces back, a 180 degree turn right and down again (21 pieces); the pillars stand and lie on it. spacings are track edge to edge; with 1.5 in tracks the gap to the far perimeter comes out 64 in, not the printed 65 in"
+    },
+    {
+      "id": "track_3",
+      "type": "track",
+      "pose": { "x": 117, "y": -11.75, "yaw": 180 },
+      "params": {
+        "segments": [
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "yellow", "piece": "straight" },
+          { "color": "blue", "piece": "turn45", "side": "left" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "turn45", "side": "right" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" }
+        ]
+      },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "26”",
+          "note": "perimeter to track 1; then 42” to track 2, 60” to track 3, 42” to track 4, 65” to the perimeter"
+        },
+        { "doc": "setup", "page": 40, "section": "5.1", "note": "segment colours and turns" },
+        { "doc": "manual", "page": 17, "section": "1.5.3", "figure": "1.5.3-F2" },
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "Then lay out the track inside the perimeter as shown.",
+          "note": "v1.2 layout without 90 degree turns"
+        }
+      ],
+      "note": "loading end 3 in from the loading-side perimeter (drawn at the perimeter, setup p40), 131.75 in from the audience-side perimeter. pieces counted from the v1.2 drawing. a 45 degree jog of two diagonal pieces after the yellow segment (15 pieces); blue segments 4 and 11 hold the black low switches. spacings are track edge to edge; with 1.5 in tracks the gap to the far perimeter comes out 64 in, not the printed 65 in"
+    },
+    {
+      "id": "track_4",
+      "type": "track",
+      "pose": { "x": 117, "y": -55.25, "yaw": 180 },
+      "params": {
+        "segments": [
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "yellow", "piece": "straight" },
+          { "color": "blue", "piece": "turn45", "side": "left" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "turn45", "side": "right" },
+          { "color": "blue", "piece": "straight" },
+          { "color": "blue", "piece": "turn45", "side": "left" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "turn45", "side": "right" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "turn45", "side": "left" },
+          { "color": "green", "piece": "straight" },
+          { "color": "blue", "piece": "turn45", "side": "right" },
+          { "color": "green", "piece": "straight" }
+        ]
+      },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "26”",
+          "note": "perimeter to track 1; then 42” to track 2, 60” to track 3, 42” to track 4, 65” to the perimeter"
+        },
+        { "doc": "setup", "page": 40, "section": "5.1", "note": "segment colours and turns" },
+        { "doc": "manual", "page": 17, "section": "1.5.3", "figure": "1.5.3-F2" },
+        {
+          "doc": "setup",
+          "page": 40,
+          "section": "5.1",
+          "as_written": "Then lay out the track inside the perimeter as shown.",
+          "note": "v1.2 layout without 90 degree turns"
+        }
+      ],
+      "note": "loading end 3 in from the loading-side perimeter (drawn at the perimeter, setup p40), 175.25 in from the audience-side perimeter. pieces counted from the v1.2 drawing. three single-piece 45 degree jogs (15 pieces); the blocks sit on its two blue straights. spacings are track edge to edge; with 1.5 in tracks the gap to the far perimeter comes out 64 in, not the printed 65 in"
+    },
+    {
+      "id": "goal_1",
+      "type": "goal",
+      "pose": { "x": -71.86, "y": 93.25, "yaw": 0 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 50,
+          "section": "5.11",
+          "as_written": "The track should extend approximately 5” into the goal."
+        },
+        { "doc": "manual", "page": 37, "section": "5.1.1", "figure": "5.1.1" }
+      ],
+      "note": "at the end of track 1: the track enters through a corner (pointing +x) and reaches 5 in inside it, so the centroid is 24/sqrt(3) - 5 = 8.9 in beyond the track end"
+    },
+    {
+      "id": "goal_2",
+      "type": "goal",
+      "pose": { "x": -71.86, "y": 37.75, "yaw": 0 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 50,
+          "section": "5.11",
+          "as_written": "The track should extend approximately 5” into the goal."
+        },
+        { "doc": "manual", "page": 37, "section": "5.1.1", "figure": "5.1.1" }
+      ],
+      "note": "at the end of track 2: the track enters through a corner (pointing +x) and reaches 5 in inside it, so the centroid is 24/sqrt(3) - 5 = 8.9 in beyond the track end"
+    },
+    {
+      "id": "goal_3",
+      "type": "goal",
+      "pose": { "x": -69.07, "y": -30.48, "yaw": 0 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 50,
+          "section": "5.11",
+          "as_written": "The track should extend approximately 5” into the goal."
+        },
+        { "doc": "manual", "page": 37, "section": "5.1.1", "figure": "5.1.1" }
+      ],
+      "note": "at the end of track 3: the track enters through a corner (pointing +x) and reaches 5 in inside it, so the centroid is 24/sqrt(3) - 5 = 8.9 in beyond the track end"
+    },
+    {
+      "id": "goal_4",
+      "type": "goal",
+      "pose": { "x": -74.04, "y": -85.98, "yaw": 0 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 50,
+          "section": "5.11",
+          "as_written": "The track should extend approximately 5” into the goal."
+        },
+        { "doc": "manual", "page": 37, "section": "5.1.1", "figure": "5.1.1" }
+      ],
+      "note": "at the end of track 4: the track enters through a corner (pointing +x) and reaches 5 in inside it, so the centroid is 24/sqrt(3) - 5 = 8.9 in beyond the track end"
+    },
+    {
+      "id": "arch_red",
+      "type": "arch_gate",
+      "pose": { "x": -39, "y": 41, "yaw": 0 },
+      "params": { "color": "red" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 41,
+          "section": "5.2",
+          "as_written": "Align the arch gates with the 1’ marks on the tracks."
+        },
+        {
+          "doc": "setup",
+          "page": 41,
+          "section": "5.2",
+          "as_written": "Position the feet of the red arch base along track 1.",
+          "note": "the picture (marked as older than the Nov 10 update) rings the foot on track 1 at a 1' mark"
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.2",
+          "figure": "5.2",
+          "note": "v1.2 overview: one foot just outside track 1 on the audience side, the other between tracks 2 and 3, the wire near the goals"
+        },
+        {
+          "doc": "setup",
+          "page": 39,
+          "section": "5",
+          "note": "render: that foot about 9 in outside track 1 (floor homography from the four perimeter corners)"
+        },
+        {
+          "doc": "setup",
+          "page": 41,
+          "section": "5.2",
+          "as_written": "The tension wire should be 102” long."
+        },
+        { "doc": "manual", "page": 40, "section": "5.1.5", "figure": "5.1.5" }
+      ],
+      "note": "wire across the tracks at track 1's second-to-last 1' mark, 24 in before its end (the setup p39 render puts it about 17 in before the end, between the last two marks; at the last mark the 30 in foot would reach into goal 1); one foot right beside track 1 on its inner side, 1.25 in from its centreline. the documents put that foot on or about 9 in outside track 1; it is moved inside because the sim's arch leg is modelled full width (21 in) down to the floor and would otherwise sit on the track (an overlap the validator rejects). the other foot is 102 in away, between tracks 2 and 3; the wire crosses track 2. scored +x (away from the pilot): the flight path comes round along the goal side and passes under it (figure 5.1.5, old layout)"
+    },
+    {
+      "id": "arch_blue",
+      "type": "arch_gate",
+      "pose": { "x": 105, "y": -3, "yaw": 180 },
+      "params": { "color": "blue" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 41,
+          "section": "5.2",
+          "as_written": "Align the arch gates with the 1’ marks on the tracks."
+        },
+        {
+          "doc": "setup",
+          "page": 41,
+          "section": "5.2",
+          "as_written": "Position the feet of the blue arch base along track 4."
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.2",
+          "figure": "5.2",
+          "note": "v1.2 overview: one foot just outside track 4 on the keyhole side, the other between tracks 2 and 3, near the loading stations"
+        },
+        {
+          "doc": "setup",
+          "page": 41,
+          "section": "5.2",
+          "as_written": "The tension wire should be 102” long."
+        },
+        { "doc": "manual", "page": 40, "section": "5.1.5", "figure": "5.1.5" }
+      ],
+      "note": "wire across the tracks at the first 1' mark (12 in from the loading end); one foot right beside track 4 on its inner side (moved inside as for arch_red; figure 5.2 shows it just outside track 4), the other 102 in away, just past track 2. the wire crosses track 3. scored -x here, i.e. local +x toward the pilot (yaw 180): figure 5.1.5 step 3, the path comes down from the loading side after the keyholes; step 5 flies under it again away from the pilot"
+    },
+    {
+      "id": "keyhole_yellow",
+      "type": "keyhole_gate",
+      "pose": { "x": 38, "y": -88.26, "yaw": 0 },
+      "params": { "center_height": 79, "color": "yellow" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 45,
+          "section": "5.6",
+          "as_written": "Adjust keyhole gates so the bottom edge is 64” inches from the floor."
+        },
+        {
+          "doc": "setup",
+          "page": 47,
+          "section": "5.8",
+          "as_written": "38”",
+          "note": "on the floor from under the higher switch to block 1; 28” from under the lower switch to block 2; 82” from the loading-side perimeter to the yellow keyhole's stand (the page has no 'does not reflect' note and shows the v1.2 track 4)"
+        },
+        { "doc": "manual", "page": 40, "section": "5.1.5", "figure": "5.1.5" }
+      ],
+      "note": "stand 82 in from the loading-side perimeter (official) and 31.7 in from the keyhole-side perimeter (from the 38 and 28 in to the blocks, see high_switch_1); it carries the blue pad and the 18 in pole of the higher switch. centre 64 + 15 = 79 in (official). scored +x (figure 5.1.5: green then yellow, flying away from the pilot)"
+    },
+    {
+      "id": "keyhole_green",
+      "type": "keyhole_gate",
+      "pose": { "x": 8, "y": -88.26, "yaw": 0 },
+      "params": { "center_height": 79, "color": "green" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 45,
+          "section": "5.6",
+          "as_written": "Adjust keyhole gates so the bottom edge is 64” inches from the floor."
+        },
+        {
+          "doc": "setup",
+          "page": 32,
+          "section": "3.6",
+          "note": "the 32 in cross pole joins the two stands"
+        },
+        { "doc": "manual", "page": 40, "section": "5.1.5", "figure": "5.1.5" }
+      ],
+      "note": "the second stand, 30 in further toward the pilot (the 32 in lower cross pole spans the two stands; 30 in between the stand poles taken), with the red pad. scored +x, before the yellow keyhole (5.1.5 step 1)"
+    },
+    {
+      "id": "landing_pad_1",
+      "type": "landing_pad",
+      "pose": { "x": 38, "y": -88.26, "yaw": 0 },
+      "params": { "center_height": 47.5, "color": "blue", "mount": "vertical" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 46,
+          "section": "5.7",
+          "as_written": "The top of the landing pad should be 1-2” below the bottom of the keyhole gate."
+        },
+        { "doc": "setup", "page": 45, "section": "5.6" }
+      ],
+      "note": "hung on the yellow keyhole's stand under the ring, in the ring's plane: top 1.5 in below the 64 in ring bottom, centre 47.5 in. not a landing target in alliance matches"
+    },
+    {
+      "id": "landing_pad_2",
+      "type": "landing_pad",
+      "pose": { "x": 8, "y": -88.26, "yaw": 0 },
+      "params": { "center_height": 47.5, "color": "red", "mount": "vertical" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 46,
+          "section": "5.7",
+          "as_written": "The top of the landing pad should be 1-2” below the bottom of the keyhole gate."
+        },
+        { "doc": "setup", "page": 45, "section": "5.6" }
+      ],
+      "note": "hung on the green keyhole's stand under the ring, in the ring's plane: top 1.5 in below the 64 in ring bottom, centre 47.5 in. not a landing target in alliance matches"
+    },
+    {
+      "id": "high_switch_1",
+      "type": "high_switch",
+      "pose": { "x": 55, "y": -88.26, "yaw": 90 },
+      "params": { "pole_height": 43, "wire_length": 62, "wire_to": "block_1" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 32,
+          "section": "3.6",
+          "as_written": "The switch on the higher cross pole should be positioned at the end of the pole, with the pole at a height of 43” from the floor."
+        },
+        { "doc": "setup", "page": 32, "section": "3.6", "as_written": "18” Pole" },
+        {
+          "doc": "setup",
+          "page": 47,
+          "section": "5.8",
+          "as_written": "38”",
+          "note": "on the floor from under the higher switch to block 1; 28” from under the lower switch to block 2; 82” from the loading-side perimeter to the yellow keyhole's stand (the page has no 'does not reflect' note and shows the v1.2 track 4)"
+        },
+        { "doc": "setup", "page": 33, "section": "3.7", "as_written": "62” Wire" }
+      ],
+      "note": "at the end of the 18 in pole, 17 in from the yellow stand toward the loading side (65 in from that perimeter). across the field: 38 in on the floor to block 1 (official) puts it 32.3 in from track 4; the 28 in from high_switch_2 to block 2 gives 33.7 in; the mean is used (distances 38.6 and 27.4 in). the plate's +x (wire) end points at track 4. pivot to block about 61 in in 3d, matching the 62 in wire"
+    },
+    {
+      "id": "high_switch_2",
+      "type": "high_switch",
+      "pose": { "x": 23, "y": -88.26, "yaw": 90 },
+      "params": { "pole_height": 29, "wire_length": 44, "wire_to": "block_2" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 32,
+          "section": "3.6",
+          "as_written": "The switch on the lower cross pole should be centered on the pole, with the pole at a height of 29” from the floor."
+        },
+        { "doc": "setup", "page": 32, "section": "3.6", "as_written": "32” Pole" },
+        {
+          "doc": "setup",
+          "page": 47,
+          "section": "5.8",
+          "as_written": "38”",
+          "note": "on the floor from under the higher switch to block 1; 28” from under the lower switch to block 2; 82” from the loading-side perimeter to the yellow keyhole's stand (the page has no 'does not reflect' note and shows the v1.2 track 4)"
+        },
+        { "doc": "setup", "page": 33, "section": "3.7", "as_written": "44” Wire" }
+      ],
+      "note": "midway along the 32 in pole between the two stands, 27.4 in on the floor from block 2 (official 28 in); pivot to block about 43 in in 3d, matching the 44 in wire"
+    },
+    {
+      "id": "block_1",
+      "type": "block",
+      "pose": { "x": 75, "y": -55.25, "z": 0.5, "yaw": 90 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 49,
+          "section": "5.10",
+          "as_written": "Place a block across the center of each blue segment of track 4."
+        },
+        { "doc": "setup", "page": 33, "section": "3.7" }
+      ],
+      "note": "track 4's first blue piece (its 4th): across the track, on its rims (z = the 0.5 in rim height). wired to high_switch_1"
+    },
+    {
+      "id": "block_2",
+      "type": "block",
+      "pose": { "x": 38.27, "y": -65.49, "z": 0.5, "yaw": 90 },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 49,
+          "section": "5.10",
+          "as_written": "Place a block across the center of each blue segment of track 4."
+        },
+        { "doc": "setup", "page": 33, "section": "3.7" }
+      ],
+      "note": "track 4's blue straight between its first two jogs: across the track, on its rims (z = the 0.5 in rim height). wired to high_switch_2"
+    },
+    {
+      "id": "bean_bag_1",
+      "type": "bean_bag",
+      "pose": { "x": 55, "y": -94.26, "z": 49.5, "yaw": 0 },
+      "params": { "on": "high_switch_1" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 48,
+          "section": "5.9",
+          "as_written": "Place a bean bag on the green square marked on the high switch plate."
+        },
+        {
+          "doc": "setup",
+          "page": 25,
+          "section": "3.1",
+          "as_written": "A green square (on the left side of the image) shows the intended starting position for the bean bag"
+        }
+      ],
+      "note": "on the green square, about 6 in from the pivot at the end away from the wire (scaled from the plate artwork, setup p48); the pose is where that is at rest"
+    },
+    {
+      "id": "bean_bag_2",
+      "type": "bean_bag",
+      "pose": { "x": 23, "y": -94.26, "z": 35.5, "yaw": 0 },
+      "params": { "on": "high_switch_2" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 48,
+          "section": "5.9",
+          "as_written": "Place a bean bag on the green square marked on the high switch plate."
+        },
+        {
+          "doc": "setup",
+          "page": 25,
+          "section": "3.1",
+          "as_written": "A green square (on the left side of the image) shows the intended starting position for the bean bag"
+        }
+      ],
+      "note": "on the green square, about 6 in from the pivot at the end away from the wire (scaled from the plate artwork, setup p48); the pose is where that is at rest"
+    },
+    {
+      "id": "low_switch_1",
+      "type": "low_switch",
+      "pose": { "x": 75, "y": 84.56, "yaw": 90 },
+      "params": { "plate_color": "red_white" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 42,
+          "section": "5.3",
+          "as_written": "Place the low switches at the blue track segments."
+        },
+        {
+          "doc": "setup",
+          "page": 42,
+          "section": "5.3",
+          "as_written": "Place the red low switches on track 1."
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.2",
+          "figure": "5.2",
+          "note": "v1.2 overview: the switch frames stand on the side of the track away from the audience"
+        }
+      ],
+      "note": "on track 1's piece 4 (blue, setup p40 and p52): the plate's +x end rests on the track centreline, the pivot 8.7 in to the side away from the audience (10.04 in half plate at 30 degrees; the side from figure 5.2)"
+    },
+    {
+      "id": "low_switch_2",
+      "type": "low_switch",
+      "pose": { "x": -9, "y": 84.56, "yaw": 90 },
+      "params": { "plate_color": "red_white" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 42,
+          "section": "5.3",
+          "as_written": "Place the low switches at the blue track segments."
+        },
+        {
+          "doc": "setup",
+          "page": 42,
+          "section": "5.3",
+          "as_written": "Place the red low switches on track 1."
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.2",
+          "figure": "5.2",
+          "note": "v1.2 overview: the switch frames stand on the side of the track away from the audience"
+        }
+      ],
+      "note": "on track 1's piece 11 (blue, setup p40 and p52): the plate's +x end rests on the track centreline, the pivot 8.7 in to the side away from the audience (10.04 in half plate at 30 degrees; the side from figure 5.2)"
+    },
+    {
+      "id": "low_switch_3",
+      "type": "low_switch",
+      "pose": { "x": 75, "y": -20.44, "yaw": 90 },
+      "params": { "plate_color": "green_black" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 42,
+          "section": "5.3",
+          "as_written": "Place the low switches at the blue track segments."
+        },
+        {
+          "doc": "setup",
+          "page": 42,
+          "section": "5.3",
+          "as_written": "Place the black low switches on track 3."
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.2",
+          "figure": "5.2",
+          "note": "v1.2 overview: the switch frames stand on the side of the track away from the audience"
+        }
+      ],
+      "note": "on track 3's piece 4 (blue, setup p40 and p52): the plate's +x end rests on the track centreline, the pivot 8.7 in to the side away from the audience (10.04 in half plate at 30 degrees; the side from figure 5.2)"
+    },
+    {
+      "id": "low_switch_4",
+      "type": "low_switch",
+      "pose": { "x": -6.21, "y": -39.17, "yaw": 90 },
+      "params": { "plate_color": "green_black" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 42,
+          "section": "5.3",
+          "as_written": "Place the low switches at the blue track segments."
+        },
+        {
+          "doc": "setup",
+          "page": 42,
+          "section": "5.3",
+          "as_written": "Place the black low switches on track 3."
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.2",
+          "figure": "5.2",
+          "note": "v1.2 overview: the switch frames stand on the side of the track away from the audience"
+        }
+      ],
+      "note": "on track 3's piece 11 (blue, setup p40 and p52): the plate's +x end rests on the track centreline, the pivot 8.7 in to the side away from the audience (10.04 in half plate at 30 degrees; the side from figure 5.2)"
+    },
+    {
+      "id": "pillar_1",
+      "type": "pillar",
+      "pose": { "x": 93, "y": 49.75, "z": 0.5, "yaw": 0 },
+      "params": { "axis": "vertical" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "Place the pillars on track 2."
+        },
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "One vertical pillar (with insert) should stand on the track at the 2’ mark."
+        }
+      ],
+      "note": "track 2, standing at the 2' mark; on the track (z = rim height)"
+    },
+    {
+      "id": "pillar_2",
+      "type": "pillar",
+      "pose": { "x": 75, "y": 49.75, "z": 0.5, "yaw": 0 },
+      "params": { "axis": "horizontal" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "Place the pillars on track 2."
+        },
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "The horizontal pillars (without inserts) rest on blue track segments."
+        }
+      ],
+      "note": "track 2, lying on the first blue piece; on the track (z = rim height), along it"
+    },
+    {
+      "id": "pillar_3",
+      "type": "pillar",
+      "pose": { "x": 27, "y": 43.75, "z": 0.5, "yaw": 0 },
+      "params": { "axis": "horizontal" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "Place the pillars on track 2."
+        },
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "The horizontal pillars (without inserts) rest on blue track segments."
+        }
+      ],
+      "note": "track 2, lying on the blue piece of the middle leg; on the track (z = rim height), along it"
+    },
+    {
+      "id": "pillar_4",
+      "type": "pillar",
+      "pose": { "x": -3, "y": 37.75, "z": 0.5, "yaw": 0 },
+      "params": { "axis": "vertical" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "Place the pillars on track 2."
+        },
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "The other vertical pillar (with insert) should stand on the track at a point 5’ from the end of the track."
+        }
+      ],
+      "note": "track 2, standing 5 ft from the end (on the last leg); on the track (z = rim height)"
+    },
+    {
+      "id": "pillar_5",
+      "type": "pillar",
+      "pose": { "x": -21, "y": 37.75, "z": 0.5, "yaw": 0 },
+      "params": { "axis": "horizontal" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "Place the pillars on track 2."
+        },
+        {
+          "doc": "setup",
+          "page": 43,
+          "section": "5.4",
+          "as_written": "The horizontal pillars (without inserts) rest on blue track segments."
+        }
+      ],
+      "note": "track 2, lying on the blue piece of the last leg; on the track (z = rim height), along it"
+    },
+    {
+      "id": "cube_small_1",
+      "type": "cube",
+      "pose": { "x": 111, "y": 111, "yaw": 0 },
+      "params": { "color": "blue", "size": "small" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 44,
+          "section": "5.5",
+          "as_written": "Position the cubes 3” from the perimeter lines."
+        },
+        {
+          "doc": "setup",
+          "page": 44,
+          "section": "5.5",
+          "as_written": "Place the small cube (red or blue) in the corner near the start of track 1."
+        },
+        { "doc": "manual", "page": 37, "section": "5.1" }
+      ],
+      "note": "3 in from both perimeter lines in the loading-side corner by track 1. landing scores 20"
+    },
+    {
+      "id": "cube_large_1",
+      "type": "cube",
+      "pose": { "x": 108.5, "y": -108.5, "yaw": 0 },
+      "params": { "color": "red", "size": "large" },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 44,
+          "section": "5.5",
+          "as_written": "Position the cubes 3” from the perimeter lines."
+        },
+        {
+          "doc": "setup",
+          "page": 44,
+          "section": "5.5",
+          "as_written": "Place the large cube (red or blue) in the corner near the start of track 4."
+        },
+        { "doc": "manual", "page": 37, "section": "5.1" }
+      ],
+      "note": "3 in from both perimeter lines in the loading-side corner by track 4. landing scores 15"
+    },
+    {
+      "id": "ball_1",
+      "type": "ball",
+      "pose": { "x": 45, "y": 49.75, "yaw": 0 },
+      "params": { "at": 72, "on": "track_2" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 52,
+          "section": "5.13",
+          "as_written": "Tracks 2 & 3 each begin with two balls in predetermined positions for each match."
+        },
+        {
+          "doc": "setup",
+          "page": 52,
+          "section": "5.13",
+          "note": "positions scaled from the plan by the printed track gaps (3.8 px/in at 2.5x)"
+        }
+      ],
+      "note": "track_2, at the 6th connector of the first leg; at = path length from the loading end with the library's piece length and turn radius (the pose is only for reference)"
+    },
+    {
+      "id": "ball_2",
+      "type": "ball",
+      "pose": { "x": 9, "y": 37.75, "yaw": 0 },
+      "params": { "at": 198.85, "on": "track_2" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 52,
+          "section": "5.13",
+          "as_written": "Tracks 2 & 3 each begin with two balls in predetermined positions for each match."
+        },
+        {
+          "doc": "setup",
+          "page": 52,
+          "section": "5.13",
+          "note": "positions scaled from the plan by the printed track gaps (3.8 px/in at 2.5x)"
+        }
+      ],
+      "note": "track_2, at the 3rd connector of the last leg; at = path length from the loading end with the library's piece length and turn radius (the pose is only for reference)"
+    },
+    {
+      "id": "ball_3",
+      "type": "ball",
+      "pose": { "x": 46.39, "y": -21.11, "yaw": 0 },
+      "params": { "at": 74.36, "on": "track_3" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 52,
+          "section": "5.13",
+          "as_written": "Tracks 2 & 3 each begin with two balls in predetermined positions for each match."
+        },
+        {
+          "doc": "setup",
+          "page": 52,
+          "section": "5.13",
+          "note": "positions scaled from the plan by the printed track gaps (3.8 px/in at 2.5x)"
+        }
+      ],
+      "note": "track_3, at the joint in the middle of the diagonal; at = path length from the loading end with the library's piece length and turn radius (the pose is only for reference)"
+    },
+    {
+      "id": "ball_4",
+      "type": "ball",
+      "pose": { "x": 23.79, "y": -30.48, "yaw": 0 },
+      "params": { "at": 100.71, "on": "track_3" },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "setup",
+          "page": 52,
+          "section": "5.13",
+          "as_written": "Tracks 2 & 3 each begin with two balls in predetermined positions for each match."
+        },
+        {
+          "doc": "setup",
+          "page": 52,
+          "section": "5.13",
+          "note": "positions scaled from the plan by the printed track gaps (3.8 px/in at 2.5x)"
+        }
+      ],
+      "note": "track_3, at the first connector after the jog; at = path length from the loading end with the library's piece length and turn radius (the pose is only for reference)"
+    }
+  ],
+  "start": [
+    {
+      "drone": 1,
+      "pose": { "x": -112, "y": -30, "yaw": 0 },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 42,
+          "section": "5.2.2",
+          "as_written": "Contacting the floor adjacent to the pilot station, as shown in figure 5.2."
+        },
+        {
+          "doc": "manual",
+          "page": 42,
+          "section": "5.2.2",
+          "as_written": "Within arm’s reach of that team’s pilot."
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.2",
+          "figure": "5.2",
+          "note": "the drone starting strip runs inside the goal-side perimeter in front of the pilot station, about 121 to 229 in from the audience corner and 15 in deep (scaled along the edge with its vanishing point)"
+        }
+      ],
+      "note": "8 in inside the goal-side perimeter, in the middle of the strip, in front of pilot_red (drone 1 red, drone 2 blue: assumed), facing +x (heading assumed)"
+    },
+    {
+      "drone": 2,
+      "pose": { "x": -112, "y": -90, "yaw": 0 },
+      "source": "figure",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 42,
+          "section": "5.2.2",
+          "as_written": "Contacting the floor adjacent to the pilot station, as shown in figure 5.2."
+        },
+        {
+          "doc": "manual",
+          "page": 42,
+          "section": "5.2.2",
+          "as_written": "Within arm’s reach of that team’s pilot."
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.2",
+          "figure": "5.2",
+          "note": "the drone starting strip runs inside the goal-side perimeter in front of the pilot station, about 121 to 229 in from the audience corner and 15 in deep (scaled along the edge with its vanishing point)"
+        }
+      ],
+      "note": "8 in inside the goal-side perimeter, in the middle of the strip, in front of pilot_blue (drone 1 red, drone 2 blue: assumed), facing +x (heading assumed)"
+    }
+  ],
+  "rules": "../rules/fast-track-alliance.json"
+}

@@ -26,7 +26,10 @@ use crate::body::{MassProps, RigidBody};
 use crate::clock::{self, DT, ticks};
 use crate::command::{Command, ControlMode, Led, Notice, Trim};
 use crate::condition::{Condition, ConditionBase};
-use crate::contact::{ContactReport, FloorContact, foot_points, step_body};
+use crate::contact::{
+    ContactReport, FloorContact, Hull, Support, WorldContacts, foot_points, step_body,
+    step_body_world, support_of,
+};
 use crate::drafts::Air;
 use crate::environment::{Environment, Realism, STANDARD_GRAVITY, standard_air_density};
 use crate::estimator::{Estimate, Estimator, Phase};
@@ -34,12 +37,12 @@ use crate::firmware::{Counts, Firmware, FlightState, MovementState, TelemetryFra
 use crate::frames;
 use crate::math::Vec3;
 use crate::motors::{MotorSet, motor_positions, rotor_wrench};
-use crate::pieces::{PieceCounts, PieceSetup, Pieces};
+use crate::pieces::{DroneInfluence, PieceCounts, PieceSetup, Pieces};
 use crate::profile::{Aero, AirParams, BatteryParams, Contact, Profile};
 use crate::rng::Rng;
 use crate::sensors::color::ColorClass;
 use crate::sensors::{SensorInput, SensorReadings, Sensors};
-use crate::world::{Wall, World};
+use crate::world::{Ground, Wall, World};
 
 /// battery as the outside world sees it
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -180,6 +183,16 @@ pub struct Sim {
     sensors: Sensors,
     /// alliance field game pieces (M5, owner G); empty everywhere else
     pieces: Pieces,
+    /// the motors as at power on (stopped), for `place` (M5, owner P)
+    motors_off: MotorSet,
+    /// M5 collisions (owner P): the drone's shape against the course, the
+    /// contact state between steps, the last report (None: the M1 floor
+    /// path ran, the report is built from the feet) and the surface under
+    /// the bottom range sensor
+    hull: Hull,
+    world_contacts: WorldContacts,
+    report: Option<ContactReport>,
+    ground: Ground,
 }
 
 impl Sim {
@@ -238,7 +251,44 @@ impl Sim {
             condition,
             sensors: Sensors::new(p, &env, &body, &World::default()),
             pieces: Pieces::default(),
+            motors_off: MotorSet::new(&p.motors, DT),
+            hull: Hull::from_profile(p),
+            world_contacts: WorldContacts::default(),
+            report: None,
+            ground: Ground::FLOOR,
         }
+    }
+
+    /// a fresh drone set down level at the floor point (x, y) facing `yaw`
+    /// (rad, left positive, world frame), on top of whatever solid or floor
+    /// patch is there: at rest, motors off, Ready, the estimator and the
+    /// telemetry frame as at power on (position and yaw read 0 here). the
+    /// battery, the world, the firmware settings and counters, the queued
+    /// commands and the tick stay. like set_world it is not part of the
+    /// replay log (M5, owner P)
+    pub fn place(&mut self, x: f64, y: f64, yaw: f64) {
+        let rest = self.world.rest_height(x, y);
+        let mut body = RigidBody::at_rest(Vec3::new(x, y, rest - self.feet[0].z));
+        body.attitude = crate::math::Quat::from_euler(0.0, 0.0, yaw);
+        self.body = body;
+        self.world_contacts = WorldContacts::default();
+        self.ground = self.ground_under();
+        self.estimator.set_surface(self.ground.z);
+        self.report = self.world.has_course().then(|| self.resting_report());
+        self.motors = self.motors_off.clone();
+        self.motors
+            .set_thrust_factors(self.condition.thrust_factors);
+        self.duty = [0.0; 4];
+        self.specific_force = Vec3::new(0.0, 0.0, STANDARD_GRAVITY);
+        self.contact = FloorContact {
+            touching: true,
+            impact_speed: 0.0,
+        };
+        // the ideal update also drops the realistic filter state, so the
+        // next fuse starts again from the truth
+        let volts = self.battery.voltage();
+        self.estimate = self.estimator.update(&self.body, volts, &mut self.rng);
+        self.firmware.set_down(&self.estimate, self.tick);
     }
 
     /// queue a command for the next tick
@@ -259,17 +309,43 @@ impl Sim {
             self.body.velocity,
             DT,
         );
-        let (force, torque) = self.forces();
+        let (mut force, mut torque) = self.forces();
+        if !self.pieces.is_empty() {
+            // game pieces (M5, owner G): the wake and the hull move them,
+            // their contacts push back (world force and torque)
+            let r = self.pieces.step(&self.drone_influence(), DT);
+            force += r.force;
+            torque += self.body.attitude.rotate_inv(r.torque);
+        }
         let v_before = self.body.velocity;
-        self.contact = step_body(
-            &mut self.body,
-            &self.mass,
-            force,
-            torque,
-            &self.feet,
-            &self.floor,
-            DT,
-        );
+        if self.world.has_course() {
+            let s = step_body_world(
+                &mut self.body,
+                &self.mass,
+                force,
+                torque,
+                &self.hull,
+                &self.floor,
+                &self.world,
+                &mut self.world_contacts,
+                DT,
+            );
+            self.contact = s.floor;
+            self.report = Some(s.report);
+        } else {
+            self.contact = step_body(
+                &mut self.body,
+                &self.mass,
+                force,
+                torque,
+                &self.feet,
+                &self.floor,
+                DT,
+            );
+            self.report = None;
+        }
+        self.ground = self.ground_under();
+        self.estimator.set_surface(self.ground.z);
         let accel = (self.body.velocity - v_before) / DT;
         self.specific_force = self
             .body
@@ -333,7 +409,7 @@ impl Sim {
             truth: *b,
             height: b.position.z + b.attitude.rotate(self.bottom).z,
             specific_force: self.specific_force,
-            on_ground: self.contact.touching,
+            on_ground: self.contact.touching || self.report.is_some_and(|r| r.support.is_some()),
             estimate: self.estimate,
             flight_state: self.firmware.flight_state(),
             movement_state: self.firmware.movement_state(),
@@ -362,9 +438,15 @@ impl Sim {
         }
     }
 
-    /// what the drone touches (M5 groundwork: the floor and the feet only;
-    /// owner P reports elements, nets and support)
+    /// what the drone touches: the world step's report with a course, else
+    /// the floor and the feet (the M1 path)
     fn contact_report(&self) -> ContactReport {
+        if let Some(r) = self.report {
+            return ContactReport {
+                surface_height: self.ground.z,
+                ..r
+            };
+        }
         let b = &self.body;
         let mut feet = [Vec3::ZERO; 4];
         let mut down = [false; 4];
@@ -374,8 +456,42 @@ impl Sim {
         }
         ContactReport {
             floor: self.contact.touching,
+            support: self.contact.touching.then_some(Support::Floor),
+            impact_speed: self.contact.impact_speed,
             feet,
             feet_down: down,
+            ..ContactReport::default()
+        }
+    }
+
+    /// the surface straight under the bottom range sensor (M5: solids and
+    /// patches; the bare floor without a course)
+    fn ground_under(&self) -> Ground {
+        if !self.world.has_course() {
+            return Ground::FLOOR;
+        }
+        let b = &self.body;
+        self.world
+            .ground_below(b.position + b.attitude.rotate(self.bottom))
+    }
+
+    /// a level drone set down on `self.ground`, as `place` leaves it
+    fn resting_report(&self) -> ContactReport {
+        let b = &self.body;
+        let mut feet = [Vec3::ZERO; 4];
+        for (i, f) in self.feet.iter().enumerate() {
+            feet[i] = b.position + b.attitude.rotate(*f);
+        }
+        let g = self.ground.kind;
+        let mut elements = [None; crate::contact::MAX_TOUCHED];
+        elements[0] = self.world.element_of(g);
+        ContactReport {
+            floor: !matches!(g, crate::world::GroundKind::Solid(_)),
+            elements,
+            support: support_of(&self.world, g),
+            feet,
+            feet_down: [true; 4],
+            surface_height: self.ground.z,
             ..ContactReport::default()
         }
     }
@@ -385,10 +501,69 @@ impl Sim {
         &self.pieces
     }
 
-    /// new game pieces for this drone's field (M5, owner G wires them into
-    /// `step`). the seed is derived from the sim's own run seed by the owner
+    /// new game pieces for this drone's field (M5, owner G). their random
+    /// stream comes from the sim's run seed, so a replay that sets the same
+    /// pieces first repeats them. like set_world it is not in the input log
     pub fn set_pieces(&mut self, setup: &PieceSetup) {
-        self.pieces = Pieces::new(setup, 0);
+        self.pieces = Pieces::new(setup, self.log.seed);
+    }
+
+    /// a visual observer loads a ball from this loading station (M5, owner
+    /// G): queued as `Command::LoadBall`, so it is in the input log and
+    /// replays. false if the station has nothing to give (counting loads
+    /// already queued)
+    pub fn load_ball(&mut self, station: u8) -> bool {
+        let pending = self
+            .queue
+            .iter()
+            .filter(|c| **c == Command::LoadBall { station })
+            .count() as u32;
+        let ok = self.pieces.can_load(usize::from(station), pending);
+        if ok {
+            self.apply(Command::LoadBall { station });
+        }
+        ok
+    }
+
+    /// what the game pieces need to know about the drone this tick
+    fn drone_influence(&self) -> DroneInfluence {
+        let b = &self.body;
+        let q = b.attitude;
+        let free = self.motors.thrusts(self.density_ratio);
+        let mut rotors = [Vec3::ZERO; 4];
+        let mut thrust = [0.0; 4];
+        for i in 0..4 {
+            rotors[i] = b.position + q.rotate(self.rotor_positions[i]);
+            // over the surface under the drone, same as forces() (0 without a course)
+            let ground =
+                ground_effect_factor(&self.aero, self.prop_radius, rotors[i].z - self.ground.z);
+            thrust[i] = free[i] * ground;
+        }
+        // the outline: feet to the prop plane, out to the prop tips
+        let reach = self
+            .rotor_positions
+            .iter()
+            .map(|r| r.x.abs().max(r.y.abs()))
+            .fold(0.0, f64::max)
+            + self.prop_radius;
+        let bottom = self.feet.iter().map(|f| f.z).fold(f64::MAX, f64::min);
+        let top = self
+            .rotor_positions
+            .iter()
+            .map(|r| r.z)
+            .fold(f64::MIN, f64::max);
+        DroneInfluence {
+            position: b.position,
+            attitude: q,
+            velocity: b.velocity,
+            angular_velocity: q.rotate(b.body_rates),
+            rotors,
+            thrust,
+            rotor_radius: self.prop_radius,
+            air_density: self.density,
+            hull_min: Vec3::new(-reach, -reach, bottom),
+            hull_max: Vec3::new(reach, reach, top + 0.005),
+        }
     }
 
     /// add a flat wall to this drone's world
@@ -425,6 +600,7 @@ impl Sim {
     /// net into it). the sensors see it from their next sample
     pub fn set_world(&mut self, world: World) {
         self.world = world;
+        self.world_contacts = WorldContacts::default();
     }
 
     /// the colour card or pad under the drone (None = the bare floor). the
@@ -489,6 +665,10 @@ impl Sim {
         let mut notices = Vec::new();
         for cmd in std::mem::take(&mut self.queue) {
             self.log.entries.push(LoggedCommand { tick, command: cmd });
+            if let Command::LoadBall { station } = cmd {
+                self.pieces.load_ball(usize::from(station));
+                continue;
+            }
             self.firmware
                 .handle(cmd, &self.estimate, tick, &mut notices);
         }
@@ -501,7 +681,8 @@ impl Sim {
         let free = self.motors.thrusts(self.density_ratio);
         let mut thrusts = [0.0; 4];
         for ((t, f), pos) in thrusts.iter_mut().zip(free).zip(self.rotor_positions) {
-            let height = self.body.position.z + q.rotate(pos).z;
+            // over the surface under the drone (a cube top, a pad; 0 without a course)
+            let height = self.body.position.z + q.rotate(pos).z - self.ground.z;
             let ground = ground_effect_factor(&self.aero, self.prop_radius, height);
             *t = f * ground * ceiling_effect_factor(None);
         }

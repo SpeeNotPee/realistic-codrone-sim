@@ -1,7 +1,8 @@
 # The desktop app
 
-`realistic-codrone-sim` is the Bevy front end: the gym and the netted field, the
-drone, cameras, the flight views, the performance overlay and the benchmark. It
+`realistic-codrone-sim` is the Bevy front end: the gym, the course fields and
+their elements, the drone, cameras, the flight views, the match flow, the
+performance overlay and the benchmark. It
 runs the device emulator in-process, so a Python script started with
 `codrone-sim run` flies the drone you see, and it reads the physical
 controller, gamepads and the keyboard through `controller-io`. The menus,
@@ -14,6 +15,7 @@ export PATH=$HOME/.cargo/bin:$PATH
 cargo run --release -p app                      # main menu
 cargo run --release -p app -- --fly             # straight to free flight
 cargo run --release -p app -- --fly-demo        # take off and hover on the pilot path
+cargo run --release -p app -- --mission solo_piloting   # the Fast Track solo piloting field
 ```
 
 Linux needs the system packages listed in `docs/DECISIONS.md` (Vulkan driver,
@@ -35,6 +37,8 @@ core) and `audio`, `ui` (owned by the UI, see `docs/app-ui.md`).
 | `--no-devices` | Don't open the controller or gamepads; the keyboard is the only pilot device. |
 | `--quality low\|medium\|high` | Graphics preset for this run, not saved. |
 | `--fly` | Skip the main menu, straight to free flight. |
+| `--course FILE` | Fly this course file (a path, or a path relative to `assets/courses`); implies `--fly`. |
+| `--mission ID` | Fly the catalog course of this mission or drill id (`solo_piloting`, `solo_autonomous`, `alliance`, `drill_gate_run`, ...); with `--course`, the course's mission is checked against it. Implies `--fly`. |
 | `--camera pilot\|chase\|onboard\|top-down\|orbit` | Start camera (implies `--fly`). |
 | `--view match\|training` | Flight view (implies `--fly`). |
 | `--fly-demo` | The scripted pilot holds L1 on the keyboard path until the drone takes off, then lets go (implies `--fly`). The keyboard is the pilot device for this run. |
@@ -153,8 +157,8 @@ mini-map picture-in-picture. The field of view (all perspective cameras) is
 
 ## Flight views
 
-- **Match view**: only the timer and the score, like a real match. Both are
-  placeholders until M5 brings the match flow and scoring.
+- **Match view**: only the match timer and the live score, like a real match
+  (and the countdown before the start). Without a match nothing is shown.
 - **Training view**: battery (% and volts), speed level, flight state, true
   and estimated height, horizontal and vertical speed, what the sensors read
   last (`Snapshot::sensors`, the same values a script gets): front and bottom
@@ -172,10 +176,13 @@ mini-map picture-in-picture. The field of view (all perspective cameras) is
   Settings > Interface switches it off; the match view never shows it.
 
 Both show the camera, the pilot device and a pause / slow-motion indicator.
+On a course, the training view adds the course panel on the right (see
+`docs/app-ui.md`, "Game modes and matches").
 
 ## The scene
 
-`assets/scenes/free-flight.toml` describes the gym and the field. Every number
+`assets/scenes/free-flight.toml` describes the gym and, for runs without a
+course file, the field. Every number
 has a source: `official` ones name a document in `reference/` and a page,
 `assumed` ones say why the value was picked. The loader refuses an official
 value without a document, page and original wording, and an assumed one
@@ -242,13 +249,115 @@ file.
 
 ## The sim world
 
-`scene/world.rs` builds the range sensors' world from the scene file at
-startup and hands it to the emulator (`Emulator::set_world`): the four gym
-walls and the bleacher rows as boxes, and the field net as four net panels
-from the floor to `net.height` that return an infrared ray with
-`net.ir_hit_probability` (assumed 0.1, about the area the cords cover; a
-hardware check). The world stays over resets; walls a script adds through the
-control port go on top.
+`scene/world.rs` builds the gym's part of the range sensors' world from the
+scene file: the four gym walls and the bleacher rows as boxes
+(`room_world`). With a course, the course module hands the emulator the
+course together with this room (`SimLink::set_course`, see "Courses" below);
+the course brings its own solids, floor patches and perimeter nets
+(`courses::world::build_world`). Without a course file the scene file's field
+net is added instead (`sim_world`): four net panels from the floor to
+`net.height` that return an infrared ray with `net.ir_hit_probability`
+(assumed 0.1, about the area the cords cover; a hardware check). The world
+stays over resets; walls a script adds through the control port go on top.
+
+## Courses
+
+Every mode flies a course file (`docs/courses.md` describes the format):
+free flight flies `assets/courses/free-flight.json`, the drills
+`assets/courses/drills/*.json` and the competition fields
+`assets/courses/fast-track/*.json`. The course module
+(`crates/app/src/course/`) puts the active course into the scene and the sim.
+
+Courses are read against the element library `assets/courses/elements.json`
+(the copy built into the binary if the file is missing or broken) and
+validated. A course that parses but breaks one of the validator's rules (for
+example two elements overlapping by a few centimetres) still loads: its
+problems are logged and listed under the course in the menus, so a small
+slip in a data file doesn't lock a field away. A file that doesn't parse
+can't be chosen.
+
+**Frames.** The course frame is the sim's world frame (x away from the main
+pilot station, y left, z up). The one sim-to-Bevy conversion stays in
+`frames.rs`.
+
+**Element meshes** (`course/meshes.rs`). The element library describes each
+element as simple parametric parts (`courses::visual::VisualPart`). Every
+shape becomes a mesh in the part's own frame: boxes, cylinders along their z,
+tori and flat discs and rings in their x-y plane (both faces), spheres, and
+three shapes swept along a path: a band (a flat strip, its width inside the
+path's plane and its thickness out of it, as for the arch banners), a round
+tube (rotation-minimising frames, capped unless the path is closed) and an
+open U channel (a floor and two side walls, open on top, tilting with a
+ramp). The geometry is built and tested without Bevy, then mapped to Bevy's
+axes once. `part_mesh` and `part_transform` are public; the editor uses them.
+
+**Materials.** Each part keeps its real colour. The material sets the
+finish: fabric (rough, a fine weave texture, both sides drawn), plastic
+(semi-gloss, both sides), metal, foam (matt), vinyl (semi-gloss; a
+programming mat also gets a printed grid with a dark border, an assumed look
+since the documents don't show the print), netting (see-through cords),
+wood, cloth (matt, woven) and sim-only markers, which are translucent and
+only drawn in the training view. Roughness never goes below 0.3, so nothing
+washes out under the overhead light. Parts of the same look share one
+material, and the fixed parts of an element are merged into one mesh per
+look (an arch is a fabric mesh and a metal mesh), which keeps the alliance
+field's draw calls low; parts of game pieces stay separate.
+
+**The field.** The course's perimeter is drawn as white floor lines (the
+scene file's line width) with the net around it when the course has one (the
+scene file's mesh, post and opacity look), turned with the perimeter.
+Stations are flat floor markings: pilot stations red or blue by team (the M3
+blue without one), visual observer stations grey, loading stations yellow
+(assumed colours). Each start spot is a translucent disc with a bar pointing
+along the start heading (training view only).
+
+**The gym** keeps its place relative to the field. It hangs under one root
+that moves so the scene file's field centre lands on the course's field
+centre (`scene/field.rs`, `ActiveField::room_offset`). A course without a
+perimeter (the solo field, the drills) is framed by its elements, starts and
+drawn parts plus 0.6 m (assumed). The scene file's own field markings and
+net only show while no course is active. The sim's room world moves the same
+way, so sensors and pictures agree.
+
+**Cameras.** The pilot station camera stands at the course's first pilot
+station, at the pilot's own eye height (`camera.eye_height_m`) if set, else
+the station's `eye_height`, else the scene file's 1.6 m. The top-down
+camera, the mini-map and the position grid frame the course's field.
+
+**Game pieces.** Parts that belong to a game piece (balls, switch plates,
+blocks, bean bags) take their pose from the emulator's pieces snapshot every
+frame (`SimLink::pieces`). A part keeps its offset from its piece: the offset
+is taken from the pieces' start state (`Pieces::new` on the course's piece
+setup), so a plate pivots round its switch's hinge.
+
+**Highlights.** In the training view, the parts of an element glow green
+for 1.5 s when the scorer reports an event at that element (a gate passed, a
+landing).
+
+**Hot reload.** The active course's file, its rules file and the element
+library are polled once a second (`courses::watch::CourseWatcher`). A change reloads the
+course: the scene is rebuilt and the sim gets the new course; the drone stays
+where it is. A file that no longer loads keeps the old course and raises a
+warning banner.
+
+**Startup.** The app loads the free flight course at start (behind the main
+menu). `--course`, `--mission` or `CODRONE_SIM_COURSE` load another one and go
+straight to flight; `CODRONE_SIM_MATCH=start` starts a match at once (see
+`docs/app-ui.md`, "Test hooks").
+
+**Emulator API.** Everything the app asks the emulator about courses and
+matches goes through `SimLink`'s passthroughs (`set_course`, `clear_course`,
+`course`, `reset_to_start`, `match_start`, `match_stop`, `match_state`,
+`manual_entry`, `load_ball`, `pieces`), which call the one adapter
+`course/emu.rs` over `Emulator`'s course API (`docs/emulator.md`). The
+emulator runs the match and the scorer on the physics thread every tick, so a
+match scores the same in the app and headless; `course/emu.rs` turns its
+`MatchState` into what the app shows for the drone it flies (match-wide rows
+and events included). `SimLink::set_course` builds the gym's walls around the
+course's field and hands both over; the emulator puts the drones on their
+start spots. `R` (reset) puts the drone back on the course's start spot,
+landed; during a match the match is told (a reset in solo autonomous), and a
+match whose rules allow no resets refuses it (logged).
 
 ## Threads and latency
 
@@ -349,11 +458,13 @@ LD_LIBRARY_PATH=$HOME/.local/lib/xvfb-extra/usr/lib/x86_64-linux-gnu \
 | `frames.rs` | the one sim (z up) to bevy (y up) conversion, positions and rotations |
 | `sim_link.rs` | the emulator, the input hub, routing, banners |
 | `pilot_input.rs` | key bindings, keyboard flight, sim keys |
-| `scene.rs`, `scene/` | the scene file, procedural textures, the gym and field, the room following the environment (`env_visuals`), the sim world (`world`) |
+| `scene.rs`, `scene/` | the scene file, procedural textures, the gym and field, the active field and where the gym goes (`field`), the room following the environment (`env_visuals`), the sim world (`world`) |
+| `course/` | courses: element meshes and materials (`meshes`), the course scene (`scene`), game modes and the match flow (`mod`, `ui`, `flow`), personal bests (`bests`), the emulator adapter (`emu`) |
+| `editor/` | the course editor and the free flight sandbox (`docs/editor.md`) |
 | `drone_view.rs` | the drone model, props, LEDs, blob shadow |
 | `sensor_view.rs` | the front range cone (training view) |
 | `camera.rs` | the cameras, mini-map, grid |
-| `hud.rs` | match and training views, banners |
+| `hud.rs` | training view, banners (the match timer and score are in `course/ui.rs`) |
 | `perf.rs` | quality presets, resolution scale, frame cap, overlay, benchmark |
 | `automation.rs` | start options, fly demo, screenshots |
 | `ui/`, `sound.rs` | menus, panels and audio (`docs/app-ui.md`) |

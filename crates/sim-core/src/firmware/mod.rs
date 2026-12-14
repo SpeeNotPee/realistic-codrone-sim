@@ -270,6 +270,8 @@ impl Firmware {
                 }
                 self.on_direct(values, notices)
             }
+            // the sim hands it to the game pieces; nothing for the drone
+            Command::LoadBall { .. } => {}
         }
     }
 
@@ -458,6 +460,26 @@ impl Firmware {
 
     fn resting(&self, est: &Estimate) -> bool {
         est.height <= self.p.ground_detect_height && est.velocity.norm() < self.p.rest_speed
+    }
+
+    /// set down landed by hand (Sim::place, M5): Ready on whatever it sits
+    /// on, motors off, holding here, the telemetry frame zeroed here as at
+    /// power on. the settings (trim, speed level, modes, led) and the
+    /// lifetime counters stay
+    pub fn set_down(&mut self, est: &Estimate, tick: u64) {
+        self.arming = None;
+        self.direct = None;
+        self.plan = None;
+        self.flip = None;
+        self.touched_down = false;
+        self.sticks = Sticks::CENTRE;
+        self.set_state(FlightState::Ready, tick);
+        self.hold_here(est);
+        self.vertical = Vertical::Hold(0.0);
+        self.v_sp = Vec3::ZERO;
+        self.accel_ff = Vec3::ZERO;
+        self.velocity_loop.reset();
+        self.frame = TelemetryFrame::here(est);
     }
 
     fn start_takeoff(&mut self, est: &Estimate, tick: u64) {

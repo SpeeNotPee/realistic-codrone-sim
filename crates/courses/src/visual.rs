@@ -86,7 +86,11 @@ pub struct VisualPart {
     pub material: Material,
     /// the element's id in the course
     pub element: String,
-    /// Some for parts that move with a game piece: the app takes their pose
-    /// from `PiecesSnapshot::pose` each frame
+    /// Some for parts that move with a game piece: `position` and
+    /// `attitude` are the part's pose at the start of a match; the app moves
+    /// it rigidly with the piece (`PiecesSnapshot::pose` each frame):
+    /// part_now = pose_now * pose_start^-1 * part_start. a piece may have
+    /// several parts (a high switch's plate and level plate). numbering: see
+    /// `elements::piece_ref`
     pub piece: Option<PieceRef>,
 }

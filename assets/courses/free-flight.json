@@ -1,0 +1,102 @@
+{
+  "format": 1,
+  "meta": {
+    "name": "Free flight",
+    "kind": "free_flight",
+    "season": "Mission 2027: Fast Track (2026-2027)",
+    "version": "1.0.0",
+    "units": { "length": "m", "angle": "deg" },
+    "sources": {
+      "manual": {
+        "title": "ADC Mission 2027: Fast Track Game Manual",
+        "version": "1.2",
+        "date": "2026-11-10",
+        "file": "reference/adc-manual-v1.2.pdf",
+        "url": "https://games.recf.org/adc"
+      },
+      "setup": {
+        "title": "ADC Mission 2027: Fast Track Game Element Assembly Instructions",
+        "version": "1.2",
+        "date": "2026-11-10",
+        "file": "reference/adc-fast-track-field-setup.pdf"
+      }
+    },
+    "description": "The alliance field's 20' x 20' perimeter with a net and the pilot station, no elements and no rules. Values from assets/scenes/free-flight.toml (M3).",
+    "frame": "origin on the floor at the drone's start point, 0.3 m inside the perimeter in front of the pilot station; x points away from the pilot station into the field, y left, z up (the sim-core world frame of the M3 free flight scene)"
+  },
+  "field": {
+    "perimeter": {
+      "size": [6.096, 6.096],
+      "center": [2.748, 0],
+      "yaw": 0,
+      "source": "official",
+      "cite": [
+        { "doc": "setup", "page": 40, "section": "5.1", "as_written": "20’ x 20’ perimeter" }
+      ],
+      "note": "the alliance field perimeter (official); its centre is 3.048 m minus the start's 0.3 m from the near edge (assumed, see start). positions and boundaries may vary up to 3 in (manual 7.3.2)"
+    },
+    "net": {
+      "height": 3.048,
+      "ir_hit_probability": 0.1,
+      "source": "assumed",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 12,
+          "section": "1.5.1",
+          "as_written": "approximately 10’ height limit"
+        }
+      ],
+      "note": "the documents describe no netting (the boundary is marked with PVC, tape, rope or cones, manual p12); a see-through net is drawn up to the flight zone height. 0.1 = share of infrared rays returned by 2.5 mm cords on a 5 cm mesh (sensor notes); the scene draws 5 cm mesh, corner posts only. whether the real front range sensor sees a net is a hardware check"
+    },
+    "floor": "gym_hardwood",
+    "flight_zone_height": 3.048,
+    "stations": [
+      {
+        "id": "pilot",
+        "kind": "pilot",
+        "center": [-0.7572, 0],
+        "size": [0.9144, 3],
+        "yaw": 0,
+        "eye_height": 1.6,
+        "source": "official",
+        "cite": [
+          {
+            "doc": "manual",
+            "page": 13,
+            "section": "1.5.1",
+            "as_written": "A defined area, approximately 3’ deep, adjacent to the field"
+          },
+          { "doc": "manual", "page": 41, "section": "5.2", "figure": "5.2" }
+        ],
+        "note": "depth 3 ft (official); length 3 m and centred on the field's centre line (assumed: figure 5.2 gives no length and draws it toward one corner); eye height 1.6 m (SPEC 'Cameras', assumed)"
+      }
+    ],
+    "cite": [
+      {
+        "doc": "manual",
+        "page": 12,
+        "section": "1.5.1",
+        "as_written": "Flight Zone - An area where drones are allowed to fly at an event (approximately 10’ height limit)"
+      }
+    ],
+    "note": "floor: a maple gym floor as in the M3 scene (assumed). the gym, lights and the net's mesh, posts and opacity stay in assets/scenes/free-flight.toml"
+  },
+  "elements": [],
+  "start": [
+    {
+      "drone": 1,
+      "pose": { "x": 0, "y": 0, "yaw": 0 },
+      "source": "assumed",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 42,
+          "section": "5.2.2",
+          "as_written": "Contacting the floor adjacent to the pilot station"
+        }
+      ],
+      "note": "0.3 m inside the perimeter from the pilot station, facing away from the pilot (the starting strip of figure 5.2 has no dimensions)"
+    }
+  ]
+}

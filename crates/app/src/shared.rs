@@ -21,9 +21,7 @@ pub enum AppState {
     #[default]
     Menu,
     Flying,
-    /// M5 course editor (owner U1's menu enters it, U2 owns it). groundwork:
-    /// U1 drops this allow once the menu sets it
-    #[allow(dead_code)]
+    /// M5 course editor (the menu enters it, owner U2)
     Editor,
 }
 

@@ -14,6 +14,8 @@ usage: realistic-codrone-sim [options]
   --no-devices             don't open the controller or gamepads (keyboard only)
   --quality low|medium|high  graphics preset for this run (default: settings)
   --fly                    skip the main menu, straight to free flight
+  --course FILE            fly this course file (path, or relative to assets/courses; implies --fly)
+  --mission ID             fly the course of this mission or drill id, e.g. solo_piloting (implies --fly)
   --camera pilot|chase|onboard|top-down|orbit  start camera (implies --fly)
   --view match|training    flight view (implies --fly)
   --fly-demo               take off and hover on the pilot path (implies --fly)
@@ -38,6 +40,10 @@ pub struct AppArgs {
     pub no_devices: bool,
     pub quality: Option<Quality>,
     pub fly: bool,
+    /// a course file to fly
+    pub course: Option<String>,
+    /// the mission (or drill id) to fly, or to check the course against
+    pub mission: Option<String>,
     pub camera: Option<CameraKind>,
     pub view: Option<FlightView>,
     pub fly_demo: bool,
@@ -98,6 +104,14 @@ impl AppArgs {
                     )
                 }
                 "--fly" => a.fly = true,
+                "--course" => {
+                    a.course = Some(value()?);
+                    a.fly = true;
+                }
+                "--mission" => {
+                    a.mission = Some(value()?);
+                    a.fly = true;
+                }
                 "--camera" => {
                     let v = value()?;
                     a.camera = Some(CameraKind::from_name(&v).ok_or(format!(
@@ -201,6 +215,19 @@ mod tests {
         assert_eq!(a.view, Some(FlightView::Match));
         assert_eq!(a.benchmark.as_deref(), Some("b.csv"));
         assert_eq!(a.seconds, 12.5);
+    }
+
+    #[test]
+    fn course_and_mission_parse_and_skip_the_menu() {
+        let a = parse("--course assets/courses/drills/hover-box.json --mission hover_box").unwrap();
+        assert_eq!(
+            a.course.as_deref(),
+            Some("assets/courses/drills/hover-box.json")
+        );
+        assert_eq!(a.mission.as_deref(), Some("hover_box"));
+        assert!(a.fly);
+        assert!(parse("--mission solo_piloting").unwrap().fly);
+        assert!(parse("--course").is_err());
     }
 
     #[test]

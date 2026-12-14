@@ -18,6 +18,8 @@ cde-protocol.workspace = true
 # because default-features = false is ignored on a workspace = true entry
 # whose workspace entry keeps the defaults
 controller-io = { path = "../controller-io", default-features = false }
+# courses, their rules and the scoring engine the physics thread runs (M5)
+courses.workspace = true
 sim-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true

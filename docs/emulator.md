@@ -44,6 +44,7 @@ codrone-sim-headless [--drones N] [--port-base P] [--control-port P]
 | `--no-discovery` | off | don't write a discovery file |
 | `--edition` | standard | `jrotc` reports the JROTC model numbers and 5-byte addresses |
 | `--color-data` | see below | folder of codrone_edu style colour sample files (`red.txt` ...); default `$CODRONE_SIM_COLOR_DATA`, else an installed codrone_edu's `data` folder, else the bundled table |
+| `--course` | none | a course file (`assets/courses/...`) loaded at start with the bundled element library: its world, game pieces and start spots, and a match in setup. The match is started from the control port (`match_start`). See "Courses and matches" below |
 
 **Sockets.** Everything binds to `127.0.0.1` only.
 
@@ -289,6 +290,23 @@ A Joystick request addressed to the drone (which is what `get_joystick_data()` s
 - `physics_step_time`: a smoothed mean of one tick's cost.
 - `discovery()`: writes the discovery file the way the headless binary does, and removes it when the returned value is dropped.
 
+## Courses and matches (M5)
+
+A course (`courses::LoadedCourse`) gives the emulator its world, its game pieces, the drones' start spots and its rules. The physics thread runs the course's match (`courses::matchflow::Match`) on every tick, right after the drones step, so the app and the headless binary score in the same way. The scoring rules, the engine and the match flow are described in `docs/scoring.md`.
+
+- `set_course(course, room)`: the course's solids, patches and nets (`courses::world::build_world`) plus the `room` world (for example the app's gym walls) become every drone's world. The game pieces (`courses::pieces::piece_setup`) go to the first drone's sim (`Sim::set_pieces`; one shared field is M7 work). Each drone is placed on its start spot with `Sim::place`, at the start entry's battery when one is given, and a new match waits in setup. The course stays through `reset`, which also puts the drone back on its start and restores the pieces. `clear_course` removes the match and the pieces; the world stays until `set_world`.
+- `course()` returns the loaded course.
+- `match_start(MatchOptions)` places the drones on their starts (unless `place` is false; `battery` overrides the starting charge) and starts the countdown (`countdown_s`, default the rules' 3 s, assumed) and then the match timer. `match_stop()` ends a running match at once, with the landing judged, and returns a countdown to setup.
+- `match_state()` returns the phase, the clock (`time`, `time_left`, `countdown_left`), the score breakdown, the tally, the event log, the score timeline, per-task progress for the HUD, a drill's main result, the end reason and the trigger ids the rules name that the course lacks. The clock is published every tick; everything else is published when it changes (the state's `revision`). Without a course it returns an empty state in setup, and `try_match_state()` returns `None`.
+- `manual_entry(ManualEntry)`: a referee's call, one of the rules' `manual` buttons, stamped with the match clock. Unknown ids and missing arguments are refused with the reason.
+- `load_ball(station)`: a visual observer places a ball from a loading station (0-based) in its loading zone (`Command::LoadBall`). Returns false when the station has none left or there are no pieces.
+- `pieces()`: the game pieces' poses and counts, published at about 60 Hz.
+- `reset_to_start(drone)` (0-based): the drone goes back to its start spot, landed; the match timer keeps running and the points stay (solo autonomous 4.1.3). It is refused without a course and in a running match whose rules do not allow resets.
+
+The match clock is sim time: one match tick per physics tick, so pausing and slow motion stop and slow the match as well.
+
+While `ElementLibrary::bundled()` is still the empty placeholder, the emulator reads `assets/courses/elements.json` from the course's folder or its parents instead (`course::element_library`).
+
 ## Firmware behaviour added to sim-core in M2
 
 The details are in `crates/sim-core/src/firmware`. Parameters are in the profile's `[firmware]` section.
@@ -327,9 +345,18 @@ The control port takes one JSON object per line and answers each with one JSON o
 | `add_wall` | `distance_m` > 0 | `wall`: `point`, `normal` (world frame, m) |
 | `clear_walls` | `drone` optional; without it, every drone | none |
 | `set_floor_color` | `color`: unknown, white, red, yellow, green, light_blue (also "light blue"), blue, purple, black | `color` |
-| `reset` | `drone` | none. A fresh landed drone at the origin, full battery, counts zeroed |
+| `reset` | `drone` | none. A fresh landed drone at the origin (on its start spot when a course is loaded), full battery, counts zeroed |
 | `set_battery` | `pct` 0..100 | none |
 | `stats` | none | `drones[]`: `id`, `rx` (data type → target device → count), `tx` (data type → source device → count), `drops` (`radio_gap`, `radio_lost_replies`, `stream_errors`), `unknown`; `physics`: `ticks`, `lag_resets`, `notices` |
+| `course_load` | `path` (a course file), `library` (optional element library file) | `course`: `name`, `kind`, `mission`, `path`, `elements`, `triggers`, `rules`, `length_s`, `manual` (`id` and `label` of each manual-entry button), `missing_triggers` |
+| `course` | none | `course` as above, or null |
+| `course_clear` | none | none |
+| `match_start` | `countdown_s` ≥ 0, `battery` 0..100, `place` true/false; all optional | none. An error without a course |
+| `match_stop` | none | none |
+| `match_state` | none | `has_course`; with a course also `phase` (setup, countdown, running, ended), `mission`, `name`, `length`, `time`, `time_left`, `countdown_left`, `score` (`total`, `lines[]`), `tally`, `events[]` (`t`, `drone`, `kind`, `task`, `element`, `label`, `points`, `note`), `timeline[]` (`t`, `total`), `progress[]`, `result`, `ended`, `missing_triggers`, `revision` |
+| `manual_entry` | `id` (a manual-entry button of the rules), then `drone` (1-based), `task`, `value`, `outcome`, `note` as the entry needs | none |
+| `load_ball` | `station` (0-based loading station) | `loaded` |
+| `reset_to_start` | `drone` | none. An error without a course, or when the running match does not allow resets |
 | `shutdown` | none | none; the process then exits |
 
 `snapshot` returns the following fields. Units: m, m/s, deg and deg/s; positions are in the sim's world frame (x forward at start, y left, z up).

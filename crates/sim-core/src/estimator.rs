@@ -20,6 +20,12 @@
 //!   (rotated by the estimated heading); position integrates it. without
 //!   usable flow the velocity decays toward zero (assumed)
 //! - on the floor with the motors off: zero velocity, zero height
+//!
+//! height is always over the surface under the bottom range sensor, as the
+//! drone's own height is (M5): `set_surface` tells the estimator how high
+//! that surface is (a cube top, a pad; 0 on the bare floor). Ideal mode
+//! reports the truth over it, Realistic starts from it and then follows the
+//! bottom range, which sees the same surface
 
 use crate::body::RigidBody;
 use crate::clock::DT;
@@ -85,6 +91,8 @@ struct Fused {
 pub struct Estimator {
     /// the bottom range sensor's spot, body frame
     bottom: Vec3,
+    /// height of the surface under the bottom range sensor, m (M5)
+    surface: f64,
     p: SensorParams,
     /// flow quality the measured drift belongs to (full trust at or above it)
     flow_reference_quality: f64,
@@ -100,10 +108,16 @@ impl Estimator {
     pub fn new(p: &Profile) -> Estimator {
         Estimator {
             bottom: Vec3::new(0.0, 0.0, -p.airframe.cg_height),
+            surface: 0.0,
             p: p.sensors.clone(),
             flow_reference_quality: crate::sensors::reference_flow_quality(&p.sensors).max(1e-6),
             fused: None,
         }
+    }
+
+    /// the surface under the bottom range sensor is this high now, m
+    pub fn set_surface(&mut self, z: f64) {
+        self.surface = z;
     }
 
     /// ideal sensors: returns the truth and draws nothing from `rng`. a later
@@ -116,7 +130,7 @@ impl Estimator {
             velocity: truth.velocity,
             attitude: truth.attitude,
             body_rates: truth.body_rates,
-            height: truth.position.z + truth.attitude.rotate(self.bottom).z,
+            height: truth.position.z + truth.attitude.rotate(self.bottom).z - self.surface,
             heading: frames::heading(truth.attitude),
             battery_voltage,
         }
@@ -135,10 +149,11 @@ impl Estimator {
         let landed = phase == Phase::Landed;
         let p = &self.p;
         let bottom = self.bottom;
+        let surface = self.surface;
         let f = self.fused.get_or_insert_with(|| Fused {
             position: truth.position,
             velocity: truth.velocity,
-            height: truth.position.z + truth.attitude.rotate(bottom).z,
+            height: truth.position.z + truth.attitude.rotate(bottom).z - surface,
             climb: truth.velocity.z,
             climb_bias: 0.0,
             heading_error: 0.0,

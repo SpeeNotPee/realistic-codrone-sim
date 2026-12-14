@@ -15,6 +15,12 @@
 //! disabled environment group means the reference conditions the profile's
 //! measured drift belongs to (floors.toml `reference`, sensors.reference_lux).
 //! docs/sensors.md has each model with its sources.
+//!
+//! M5 (docs/collisions.md): with a course in the world, the downward sensors
+//! look at the surface under them: the optical flow tracks the top of a
+//! cube or a floor patch (its height, the patch's flow texture), the colour
+//! sensors read a patch's or a solid top's colour, and the range sensors
+//! meet solids and patch tops (range.rs).
 
 pub mod color;
 pub mod floors;
@@ -27,7 +33,7 @@ use crate::environment::{Environment, Realism, pressure_at_height};
 use crate::math::Vec3;
 use crate::profile::{Profile, SensorParams};
 use crate::rng::Rng;
-use crate::world::World;
+use crate::world::{GroundKind, World};
 use color::{ColorClass, ColorLook, ColorModel, ColorReading};
 use floors::{FloorProperties, FloorTable};
 use noise::{Normal, Wander};
@@ -418,7 +424,8 @@ impl Sensors {
             return;
         };
         let p = &self.p;
-        let height = b.position.z + b.attitude.rotate(self.bottom).z;
+        let (height, floor) = surface_under(i.world, b, self.bottom, floor);
+        let floor = &floor;
         let below = b.position;
         let lux = floor_lux(i.env, p, below.x, below.y);
         let q = flow_quality(p, floor, lux, vib, height);
@@ -472,7 +479,7 @@ impl Sensors {
         let p = &self.p;
         let at = |dx: f64| b.position + b.attitude.rotate(Vec3::new(dx, 0.0, 0.0));
         let spots = [at(COLOR_SENSOR_OFFSET), at(-COLOR_SENSOR_OFFSET)];
-        let under = spots.map(|s| i.world.floor_color(s.x, s.y));
+        let under = spots.map(|s| color_at(i.world, s));
         let gains = spots.map(|s| color::light_gain(floor_lux(i.env, p, s.x, s.y), p));
         let reading = match self.noisy.as_mut() {
             None => {
@@ -494,7 +501,45 @@ impl Sensors {
     }
 }
 
-/// the true colour class under a spot of the floor, for tests and the app
+/// the true colour class on the floor at (x, y) (a patch there, or the
+/// colour card), for tests and the app. a cube top: `class_below`
 pub fn class_under(world: &World, x: f64, y: f64) -> ColorClass {
     world.floor_color(x, y).unwrap_or_default()
+}
+
+/// the true colour class of the first surface below a point (a solid's top,
+/// a patch or the floor), for tests and the app
+pub fn class_below(world: &World, at: Vec3) -> ColorClass {
+    color_at(world, at).unwrap_or_default()
+}
+
+/// what a colour sensor at `at` sees under it
+fn color_at(world: &World, at: Vec3) -> Option<ColorClass> {
+    if world.solids().is_empty() {
+        return world.floor_color(at.x, at.y);
+    }
+    let g = world.ground_below(at);
+    world.color_on(g.kind, at.x, at.y)
+}
+
+/// the height of the bottom sensor over the surface under it, and what the
+/// optical flow sees there (a patch's texture, else the floor's)
+fn surface_under(
+    world: &World,
+    b: &RigidBody,
+    bottom: Vec3,
+    floor: &FloorProperties,
+) -> (f64, FloorProperties) {
+    let height = b.position.z + b.attitude.rotate(bottom).z;
+    if !world.has_course() {
+        return (height, *floor);
+    }
+    let g = world.ground_below(b.position + b.attitude.rotate(bottom));
+    let mut seen = *floor;
+    if let GroundKind::Patch(i) = g.kind
+        && let Some(t) = world.patches()[i].flow_texture
+    {
+        seen.flow_texture = t.clamp(0.0, 1.0);
+    }
+    (height - g.z, seen)
 }

@@ -8,9 +8,14 @@
 //! (pause, slow motion), controller_screen, drain_sounds, script_connected,
 //! link_stats, physics_step_time and discovery (the file `codrone-sim run`
 //! looks for).
+//!
+//! courses and matches (M5, `course::CourseHub`): set_course / clear_course
+//! / course, match_start / match_stop / match_state, manual_entry,
+//! load_ball, pieces, reset_to_start. the physics thread runs the match.
 
 use crate::args::{Config, realism_name};
 use crate::control::{self, ControlTarget};
+use crate::course::CourseHub;
 use crate::device::{Device, DeviceSetup, SoundEvent, Stream, stream_seed};
 use crate::discovery::DiscoveryFile;
 use crate::physics::{self, Physics, PhysicsMsg, PhysicsShared};
@@ -18,8 +23,11 @@ use crate::pilot::PilotStatus;
 use crate::screen::{HEIGHT, WIDTH};
 use crate::server::{self, Clock, DroneShared, lock};
 use controller_io::PilotInput;
+use courses::LoadedCourse;
+use courses::matchflow::{MatchOptions, MatchState};
+use courses::scoring::ManualEntry;
 use serde::Serialize;
-use sim_core::{Environment, Realism, Snapshot, World};
+use sim_core::{Environment, PiecesSnapshot, Realism, Snapshot, World};
 use std::net::{SocketAddr, TcpListener};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -153,6 +161,7 @@ pub struct Emulator {
     threads: Vec<JoinHandle<()>>,
     stopped: bool,
     physics: Arc<PhysicsShared>,
+    courses: Arc<CourseHub>,
 }
 
 fn bind(port: u16) -> std::io::Result<TcpListener> {
@@ -242,13 +251,20 @@ impl Emulator {
         }
         let s = signal.clone();
         let shared_physics = shared.clone();
+        let hub = Arc::new(CourseHub::new(
+            profile.clone(),
+            drones.len(),
+            shared.clone(),
+            drones[0].clone(),
+        ));
         let target = Arc::new(ControlTarget {
             drones: drones.clone(),
             physics: shared,
             shutdown: Box::new(move || s.trigger()),
+            courses: hub.clone(),
         });
         threads.push(control::spawn(target, control_listener)?);
-        Ok(Emulator {
+        let emulator = Emulator {
             config,
             drones,
             control_port,
@@ -256,7 +272,82 @@ impl Emulator {
             threads,
             stopped: false,
             physics: shared_physics,
-        })
+            courses: hub,
+        };
+        if let Some(path) = emulator.config.course.clone() {
+            let library = crate::course::element_library(Some(&path));
+            let course = LoadedCourse::load(&path, &library).map_err(|e| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!("course {}: {e}", path.display()),
+                )
+            })?;
+            emulator.set_course(course, World::default());
+        }
+        Ok(emulator)
+    }
+
+    /// a course for every drone (M5): its world plus the room (the gym walls
+    /// the app adds), its game pieces, the drones on their starts and a new
+    /// match in setup. kept over resets
+    pub fn set_course(&self, course: LoadedCourse, room: World) {
+        self.courses.set_course(course, room);
+    }
+
+    /// no course: no match and no pieces (the world stays until set_world)
+    pub fn clear_course(&self) {
+        self.courses.clear_course();
+    }
+
+    pub fn course(&self) -> Option<LoadedCourse> {
+        self.courses.course()
+    }
+
+    /// drones to their starts (unless `place` is off), then the start
+    /// countdown and the match timer, on sim time
+    pub fn match_start(&self, options: MatchOptions) {
+        self.courses.match_start(options);
+    }
+
+    /// a running match ends now (the landing judged), a countdown goes back
+    /// to setup
+    pub fn match_stop(&self) {
+        self.courses.match_stop();
+    }
+
+    /// phase, clock, score, events, timeline, progress; an empty state in
+    /// setup without a course
+    pub fn match_state(&self) -> MatchState {
+        self.courses.match_state()
+    }
+
+    /// the match, None without a course
+    pub fn try_match_state(&self) -> Option<MatchState> {
+        self.courses.try_match_state()
+    }
+
+    /// a referee's call (a manual-entry button of the course's rules),
+    /// stamped with the match clock
+    pub fn manual_entry(&self, entry: ManualEntry) -> Result<(), String> {
+        self.courses.manual_entry(entry)
+    }
+
+    /// a visual observer loads a ball at a loading station (0-based); false
+    /// if it has none left
+    pub fn load_ball(&self, station: u8) -> bool {
+        self.courses.load_ball(station)
+    }
+
+    /// where the game pieces are (about 60 Hz)
+    pub fn pieces(&self) -> PiecesSnapshot {
+        self.courses.pieces()
+    }
+
+    /// the drone (0-based) back on its course start, landed, the match timer
+    /// running on (solo autonomous resets). Err without a course, or in a
+    /// running match whose rules don't allow resets
+    pub fn reset_to_start(&self, drone: usize) -> Result<(), String> {
+        self.courses.reset_to_start(drone)
     }
 
     fn drone(&self, drone: usize) -> Option<&Arc<DroneShared>> {

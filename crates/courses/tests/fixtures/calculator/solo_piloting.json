@@ -1,0 +1,1051 @@
+{
+  "source": {
+    "url": "https://games.recf.org/adc/calculator",
+    "captured": "2026-12-14T17:24:14.811Z",
+    "method": "headless chromium (Chrome/156.0.8078.80) driven by puppeteer-core 26.1.0: fresh page per case, real mouse clicks on the calculator's own buttons, total read from the rendered score card",
+    "bundle_hash": "sha256:ea55cbd3ca40d7b91b8fd4d426e3fe2b62f779cd036d0a3d0fa14604631095ad",
+    "bundle_files": {
+      "/_next/static/chunks/0-hyhqzqaafek.js": "sha256:ea55cbd3ca40d7b91b8fd4d426e3fe2b62f779cd036d0a3d0fa14604631095ad",
+      "/_next/static/chunks/261yl04axgmtj.js": "sha256:3fb1e12c1baec1df4600852136aa4d54f7a9b01bab51d9118460e74e37341acd"
+    },
+    "manual_version": "1.2",
+    "manual_url": "https://games.recf.org/adc/1.2",
+    "calculator_tab": "Piloting",
+    "served_config": {
+      "teamwork": {
+        "ballInGoal": 2,
+        "goalBonusPerBall": 5,
+        "ballInScoringZone": 1,
+        "beanBagCleared": 10,
+        "flightPathComplete": 10,
+        "landingSmallCube": 20,
+        "landingLargeCube": 15
+      },
+      "auto": {
+        "takeoff": 5,
+        "archGate": 5,
+        "keyholeGreen": 10,
+        "keyholeYellow": 20,
+        "flyThroughCube": 25,
+        "smallKeyhole": 15,
+        "spiralBonus": 10,
+        "tunnel": 15,
+        "landingCube": 10,
+        "landingPad": 5,
+        "landingBullseye": 15
+      },
+      "piloting": {
+        "takeoff": 5,
+        "phase1": 5,
+        "phase2": 10,
+        "phase3": 15,
+        "phase4": 10,
+        "landingCube": 10,
+        "landingPad": 5,
+        "landingBullseye": 15
+      },
+      "limits": {
+        "balls": 40,
+        "beanBags": 2,
+        "flightPaths": 2,
+        "autoMaxPerTask": 2
+      },
+      "timer": {
+        "teamworkSeconds": 90,
+        "autoSeconds": 180,
+        "pilotingSeconds": 60,
+        "midMatchSoundSeconds": [
+          30
+        ]
+      }
+    },
+    "storage_restore_probe": [
+      {
+        "stored": {
+          "mode": "teamwork",
+          "goals": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "beanBags": 5,
+          "flightPaths": 4
+        },
+        "shown_total": 480,
+        "shown_bonus": "Bonus +150"
+      },
+      {
+        "stored": {
+          "mode": "auto",
+          "autoArchRed": 7,
+          "autoTakeoff": true
+        },
+        "shown_total": 40,
+        "shown_bonus": null
+      }
+    ]
+  },
+  "mission": "solo_piloting",
+  "cases": [
+    {
+      "name": "all_zero",
+      "description": "nothing entered",
+      "actions": [],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "0"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 0
+    },
+    {
+      "name": "takeoff_only",
+      "description": "take off checked",
+      "actions": [
+        {
+          "toggle": "Take off"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": true,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "phase_1_once",
+      "description": "phase 1 once",
+      "actions": [
+        {
+          "plus": "Phase 1",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 1,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 1,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "phase_2_once",
+      "description": "phase 2 once (calculator warns about the order)",
+      "actions": [
+        {
+          "plus": "Phase 2",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 1,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "10",
+        "warnings": [
+          "Phase 2 has more completions than phase 1 — phases are flown in order (1 → 2 → 3 → 4), so double-check the counts."
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 1,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10
+    },
+    {
+      "name": "phase_3_once",
+      "description": "phase 3 once",
+      "actions": [
+        {
+          "plus": "Phase 3",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 1,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "15",
+        "warnings": [
+          "Phase 3 has more completions than phase 2 — phases are flown in order (1 → 2 → 3 → 4), so double-check the counts."
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 1,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    },
+    {
+      "name": "phase_4_once",
+      "description": "phase 4 once",
+      "actions": [
+        {
+          "plus": "Phase 4",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 1,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "10",
+        "warnings": [
+          "Phase 4 has more completions than phase 3 — phases are flown in order (1 → 2 → 3 → 4), so double-check the counts."
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 1
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10
+    },
+    {
+      "name": "landing_pad",
+      "description": "landing on the pad only",
+      "actions": [
+        {
+          "landing": "Pad"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "pad"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "pad"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "landing_cube",
+      "description": "landing on a cube only",
+      "actions": [
+        {
+          "landing": "Cube"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "cube"
+      },
+      "shown": {
+        "total": "10"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "cube"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10
+    },
+    {
+      "name": "landing_bullseye",
+      "description": "landing on the bullseye only",
+      "actions": [
+        {
+          "landing": "Bullseye"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "bullseye"
+      },
+      "shown": {
+        "total": "15"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "bullseye"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    },
+    {
+      "name": "landing_none_after_unpick",
+      "description": "take off, pad picked then picked again (back to none)",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "landing": "Pad"
+        },
+        {
+          "landing": "Pad"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": true,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "landing_changed_pad_to_bullseye",
+      "description": "pad picked, then bullseye: only the last pick counts",
+      "actions": [
+        {
+          "landing": "Pad"
+        },
+        {
+          "landing": "Bullseye"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "bullseye"
+      },
+      "shown": {
+        "total": "15"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "bullseye"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    },
+    {
+      "name": "takeoff_toggled_off",
+      "description": "take off clicked twice (checkbox back off)",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "toggle": "Take off"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "0"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 0
+    },
+    {
+      "name": "takeoff_tallied_twice",
+      "description": "a tally with two take offs; the calculator has a once-per-match checkbox",
+      "actions": [
+        {
+          "toggle": "Take off"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": true,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 2,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "mapping",
+      "expected_total": 5,
+      "note": "the calculator cannot enter a second take off (checkbox). manual 3.1: take off max once per match"
+    },
+    {
+      "name": "phase_1_five_times",
+      "description": "phase 1 five times (unlimited)",
+      "actions": [
+        {
+          "plus": "Phase 1",
+          "n": 5
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 5,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "25"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 5,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 25
+    },
+    {
+      "name": "phase_steps_checklist",
+      "description": "phase 1 and phase 3 entered by ticking every step of their checklists",
+      "actions": [
+        {
+          "step": "Phase 1",
+          "index": 0
+        },
+        {
+          "step": "Phase 1",
+          "index": 1
+        },
+        {
+          "step": "Phase 1",
+          "index": 2
+        },
+        {
+          "step": "Phase 3",
+          "index": 0
+        },
+        {
+          "step": "Phase 3",
+          "index": 1
+        },
+        {
+          "step": "Phase 3",
+          "index": 2
+        },
+        {
+          "step": "Phase 3",
+          "index": 3
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 1,
+        "pilotPhase2": 0,
+        "pilotPhase3": 1,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "20",
+        "warnings": [
+          "Phase 3 has more completions than phase 2 — phases are flown in order (1 → 2 → 3 → 4), so double-check the counts."
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 1,
+          "phase_2": 0,
+          "phase_3": 1,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 20
+    },
+    {
+      "name": "phase_steps_partial",
+      "description": "only steps 1 and 2 of phase 3 ticked: an unfinished phase scores nothing",
+      "actions": [
+        {
+          "step": "Phase 3",
+          "index": 0
+        },
+        {
+          "step": "Phase 3",
+          "index": 1
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "0"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 0
+    },
+    {
+      "name": "phases_out_of_order",
+      "description": "phase 2 twice with no phase 1 (the manual forbids it; the calculator warns and scores)",
+      "actions": [
+        {
+          "plus": "Phase 2",
+          "n": 2
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 2,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "20",
+        "warnings": [
+          "Phase 2 has more completions than phase 1 — phases are flown in order (1 → 2 → 3 → 4), so double-check the counts."
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 2,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 20,
+      "note": "manual 3.3.2: phases must be completed in order. the calculator shows a warning but still scores"
+    },
+    {
+      "name": "one_lap_bullseye",
+      "description": "take off, phases 1-4 once each, bullseye",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "plus": "Phase 1",
+          "n": 1
+        },
+        {
+          "plus": "Phase 2",
+          "n": 1
+        },
+        {
+          "plus": "Phase 3",
+          "n": 1
+        },
+        {
+          "plus": "Phase 4",
+          "n": 1
+        },
+        {
+          "landing": "Bullseye"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": true,
+        "pilotPhase1": 1,
+        "pilotPhase2": 1,
+        "pilotPhase3": 1,
+        "pilotPhase4": 1,
+        "pilotLanding": "bullseye"
+      },
+      "shown": {
+        "total": "60"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "phase_1": 1,
+          "phase_2": 1,
+          "phase_3": 1,
+          "phase_4": 1
+        },
+        "outcomes": {
+          "landing": [
+            "bullseye"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 60
+    },
+    {
+      "name": "two_laps_cube",
+      "description": "take off, phases 1-3 twice, phase 4 once, cube landing",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "plus": "Phase 1",
+          "n": 2
+        },
+        {
+          "plus": "Phase 2",
+          "n": 2
+        },
+        {
+          "plus": "Phase 3",
+          "n": 2
+        },
+        {
+          "plus": "Phase 4",
+          "n": 1
+        },
+        {
+          "landing": "Cube"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": true,
+        "pilotPhase1": 2,
+        "pilotPhase2": 2,
+        "pilotPhase3": 2,
+        "pilotPhase4": 1,
+        "pilotLanding": "cube"
+      },
+      "shown": {
+        "total": "85"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "phase_1": 2,
+          "phase_2": 2,
+          "phase_3": 2,
+          "phase_4": 1
+        },
+        "outcomes": {
+          "landing": [
+            "cube"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 85
+    },
+    {
+      "name": "max_plausible",
+      "description": "take off, three full laps in 60 s, bullseye",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "plus": "Phase 1",
+          "n": 3
+        },
+        {
+          "plus": "Phase 2",
+          "n": 3
+        },
+        {
+          "plus": "Phase 3",
+          "n": 3
+        },
+        {
+          "plus": "Phase 4",
+          "n": 3
+        },
+        {
+          "landing": "Bullseye"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": true,
+        "pilotPhase1": 3,
+        "pilotPhase2": 3,
+        "pilotPhase3": 3,
+        "pilotPhase4": 3,
+        "pilotLanding": "bullseye"
+      },
+      "shown": {
+        "total": "140"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "phase_1": 3,
+          "phase_2": 3,
+          "phase_3": 3,
+          "phase_4": 3
+        },
+        "outcomes": {
+          "landing": [
+            "bullseye"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 140
+    },
+    {
+      "name": "phase_1_twenty_times",
+      "description": "phase 1 twenty times: no cap in the calculator",
+      "actions": [
+        {
+          "plus": "Phase 1",
+          "n": 20
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 20,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "100"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 20,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 100
+    },
+    {
+      "name": "landing_without_takeoff",
+      "description": "cube landing without take off",
+      "actions": [
+        {
+          "landing": "Cube"
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 0,
+        "pilotLanding": "cube"
+      },
+      "shown": {
+        "total": "10"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 0
+        },
+        "outcomes": {
+          "landing": [
+            "cube"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10
+    },
+    {
+      "name": "phase_4_plus_two_minus_one",
+      "description": "phase 4 raised to 2 then lowered to 1, plus minus at 0 on phase 2",
+      "actions": [
+        {
+          "plus": "Phase 4",
+          "n": 2
+        },
+        {
+          "minus": "Phase 4",
+          "n": 1
+        },
+        {
+          "minus": "Phase 2",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "pilotTakeoff": false,
+        "pilotPhase1": 0,
+        "pilotPhase2": 0,
+        "pilotPhase3": 0,
+        "pilotPhase4": 1,
+        "pilotLanding": "none"
+      },
+      "shown": {
+        "total": "10",
+        "warnings": [
+          "Phase 4 has more completions than phase 3 — phases are flown in order (1 → 2 → 3 → 4), so double-check the counts."
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "phase_1": 0,
+          "phase_2": 0,
+          "phase_3": 0,
+          "phase_4": 1
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10
+    }
+  ]
+}

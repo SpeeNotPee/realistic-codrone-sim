@@ -20,6 +20,13 @@ toml = { version = "1.2.3", default-features = false, features = ["std", "parse"
 parry3d-f64 = { version = "0.31.1", default-features = false, features = ["required-features", "std"] }
 # device-emulator: the control port speaks newline delimited json, and the ready line
 serde_json = "1.0.157"
+# courses: json schema of the course and element library files, generated from the types
+schemars = "1.2.3"
+# courses: format errors name the json path of the bad value
+serde_path_to_error = "0.1.20"
+# courses tests: bundled course files checked against the generated schema
+# (no default features: no http or file resolving, no tls)
+jsonschema = { version = "0.66.1", default-features = false }
 # the desktop app (pinned at project start, see docs/DECISIONS.md)
 # default features minus bevy_gilrs: controller-io owns gilrs on its own thread
 # (timestamped samples at the device rate, not once per frame)

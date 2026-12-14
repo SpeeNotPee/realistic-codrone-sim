@@ -1,0 +1,262 @@
+# Fast Track game piece physics (sim-core pieces, M5 agent G).
+#
+# every parameter is a table: value, unit, source, note. sources:
+#   official  - a number printed in the RECF manual or setup document
+#   figure    - scaled from an official drawing or figure
+#   published - from the literature (the note names it)
+#   measured  - our own measurement
+#   estimated - worked out from other numbers (the arithmetic is in the note)
+#   assumed   - nobody gave it: picked, with the reason in the note
+# units are checked when loading; unknown or missing keys are errors.
+#
+# piece sizes and masses (ball 1.65 in / 0.12 oz, bean bag, block, plates,
+# tracks) come from the course and the element library, not from here.
+# docs/game-pieces.md explains every model these numbers feed.
+
+[meta]
+name = "game-pieces"
+description = "rotor wake, rolling balls, switch plates, blocks, bean bags and the drone's proxy contact with them"
+
+# ---------------------------------------------------------------- rotor wake
+
+[wake.spread]
+value = 0.094
+unit = "1"
+source = "published"
+note = "half-velocity width growth db/dx of a round turbulent jet (Pope, Turbulent Flows, 2000, ch. 5; same value as cde-default [air] jet_spread_round). each rotor's slipstream becomes such a jet once mixing reaches its axis"
+
+[wake.impingement_height_share]
+value = 0.14
+unit = "1"
+source = "published"
+note = "share of the nozzle height H above the floor where the floor starts to turn an impinging round jet (the jet stays free down to about x/H = 0.86; Beltaos and Rajaratnam 1974 as summarised in USBR REC-ERC-80-8). below it the downward velocity falls linearly to zero at the floor"
+
+[wake.impingement_radius_share]
+value = 0.22
+unit = "1"
+source = "assumed"
+note = "radius of the stagnation region around the impact point as a share of H. impinging jet surveys put the end of the turning region at r/H of about 0.2; inside it the radial floor speed grows linearly from zero"
+
+[wake.wall_velocity_coeff]
+value = 1.32
+unit = "1"
+source = "published"
+note = "radial wall jet maximum speed U_m = 1.32 sqrt(K)/H (r/H)^-1.1, K = momentum flux / density (Poreh, Tsuei and Cermak 1967, J. Appl. Mech. 34(2) 457-463)"
+
+[wake.wall_velocity_exponent]
+value = 1.1
+unit = "1"
+source = "published"
+note = "decay exponent of the wall jet maximum speed with r (Poreh et al. 1967; Bakke 1.12, Tanaka 1.09)"
+
+[wake.wall_thickness_coeff]
+value = 0.098
+unit = "1"
+source = "published"
+note = "wall jet half-velocity thickness delta = 0.098 H (r/H)^0.9 (Poreh et al. 1967)"
+
+[wake.wall_thickness_exponent]
+value = 0.9
+unit = "1"
+source = "published"
+note = "growth exponent of the wall jet thickness with r (Poreh et al. 1967)"
+
+[wake.cutoff_speed]
+value = 0.2
+unit = "m/s"
+source = "assumed"
+note = "floor flow below this is treated as still air, so far pieces cost nothing. at 0.2 m/s the drag on a ball is about 3 % of its rolling resistance"
+
+# ---------------------------------------------------------------- balls
+
+[ball.rolling_resistance]
+value = 0.02
+unit = "1"
+source = "assumed"
+note = "rolling resistance coefficient of the hollow plastic ball in the moulded track channel, clips included. hard plastic on hard plastic is 0.002-0.01 on a flat surface; the two-line contact in a channel and the joints between pieces raise it. field check: release a ball on the loading zone and measure how far it rolls (stop distance ~ raise / coefficient)"
+
+[ball.floor_rolling_resistance]
+value = 0.015
+unit = "1"
+source = "assumed"
+note = "the ball on the gym floor inside a goal (hardwood or sport tile), a little less than in the channel"
+
+[ball.inertia_factor]
+value = 0.6667
+unit = "1"
+source = "assumed"
+note = "I / (m r^2). a thin-walled hollow sphere is 2/3 (a solid one 0.4); the ADC ball is a light hollow plastic ball (3.4 g at 41.9 mm). rolling then needs (1 + 2/3) of the mass to accelerate"
+
+[ball.drag_coefficient]
+value = 0.47
+unit = "1"
+source = "published"
+note = "smooth sphere in the subcritical range (Re about 1e3 to 2e5; a 42 mm ball at 1-10 m/s is Re 3e3-3e4). Hoerner, Fluid-Dynamic Drag, 1965"
+
+[ball.channel_shield]
+value = 0.3
+unit = "1"
+source = "assumed"
+note = "share of the cross-track air speed that reaches the part of the ball below the channel rims (the walls shelter it). along the channel the flow is not sheltered"
+
+[ball.restitution]
+value = 0.5
+unit = "1"
+source = "assumed"
+note = "ball on ball, hollow plastic balls rolling into each other"
+
+[ball.wall_restitution]
+value = 0.3
+unit = "1"
+source = "assumed"
+note = "ball against a block, a closed low switch plate or a goal wall"
+
+[ball.track_base]
+value = 0.002
+unit = "m"
+source = "assumed"
+note = "plastic under the bottom of the channel (moulded track wall thickness)"
+
+[ball.stop_speed]
+value = 0.0005
+unit = "m/s"
+source = "assumed"
+note = "numerical: a ball slower than this with no net drive is at rest (keeps far balls asleep)"
+
+# ---------------------------------------------------------------- switch plates (low and high)
+
+[plate.areal_density]
+value = 0.65
+unit = "kg/m^2"
+source = "assumed"
+note = "4 mm corrugated polypropylene sheet, typically 600-800 g/m^2. the 20.08 x 9.06 in plate (setup p23/p36) minus its notches is about 0.105 m^2, so about 68 g"
+
+[plate.pipe_mass]
+value = 0.03
+unit = "kg"
+source = "assumed"
+note = "what turns with the plate: the 17 cm (low) or 6.5 in (high) 1/2 in PVC pivot pipe, the two 6.5 x 4.5 cm spacer pieces and the zip ties (setup 2.6, 3.5)"
+
+[plate.thickness]
+value = 0.004
+unit = "m"
+source = "assumed"
+note = "common 4 mm corrugated plastic sheet; the setup document gives no thickness"
+
+[plate.com_above_pivot]
+value = 0.013
+unit = "m"
+source = "assumed"
+note = "the plate is zip tied on top of its 1/2 in PVC pivot pipe (outer radius 10.7 mm), so its centre of mass sits about 13 mm above the axis. that makes a tilted plate want to fall further: the low switch is bistable (rests on either end) and a tipped high switch keeps going"
+
+[plate.pivot_friction]
+value = 0.002
+unit = "N m"
+source = "assumed"
+note = "Coulomb friction torque of the PVC pipe turning in its tee: about 0.3 x 0.7 N (plate weight) x 10.7 mm"
+
+[plate.stop_restitution]
+value = 0.2
+unit = "1"
+source = "assumed"
+note = "bounce of a plate hitting its end stop (the floor or track for a low switch, the level plate or the travel limit for a high switch)"
+
+# ---------------------------------------------------------------- high switch
+
+[high_switch.bag_offset]
+value = 0.152
+unit = "m"
+source = "figure"
+note = "the green square marking the bean bag's start (setup p25, p48) is about 6 in from the plate's centre on one end. that end is the plate's +x end here and the wire is tied at the -x end"
+
+[high_switch.wire_inset]
+value = 0.025
+unit = "m"
+source = "figure"
+note = "the wire is tied through the plate about 1 in in from its end (render on setup p48)"
+
+[high_switch.wire_stiffness]
+value = 2000.0
+unit = "N/m"
+source = "assumed"
+note = "the tension wire is far stiffer than this; 2000 N/m stretches 0.05 mm under 0.1 N and keeps the 1 ms step stable with a 44 g block and the plate on the ends"
+
+[high_switch.wire_damping]
+value = 10.0
+unit = "N s/m"
+source = "assumed"
+note = "the real wire barely stretches and gives nothing back; with the soft spring above this damping (about 0.7 of critical for the plate's end, 0.5 for the block) keeps the spring from throwing the plate back when a push stops"
+
+[high_switch.wire_pretension]
+value = 0.08
+unit = "N"
+source = "assumed"
+note = "the manual calls it a tension wire and the plates start level (setup 3.7). the bean bag 6 in out needs about 0.05 N at the wire to stay level, the block slides at about 0.17 N; the field resetter's tension is somewhere between"
+
+# ---------------------------------------------------------------- blocks
+
+[block.static_friction]
+value = 0.4
+unit = "1"
+source = "assumed"
+note = "dry wood on moulded plastic track or a gym floor"
+
+[block.kinetic_friction]
+value = 0.3
+unit = "1"
+source = "assumed"
+note = "dry wood sliding on plastic or a gym floor"
+
+# ---------------------------------------------------------------- bean bags
+
+[bean_bag.static_friction]
+value = 0.5
+unit = "1"
+source = "assumed"
+note = "cloth bag of pellets on corrugated plastic; it starts to slide when the plate tips past about 27 degrees"
+
+[bean_bag.kinetic_friction]
+value = 0.4
+unit = "1"
+source = "assumed"
+note = "cloth sliding on corrugated plastic"
+
+[bean_bag.drag_coefficient]
+value = 1.1
+unit = "1"
+source = "assumed"
+note = "a flat square bag seen edge on is a bluff body; flat plates and boxes sit around 1.1-1.2"
+
+# ---------------------------------------------------------------- drone proxy contact
+
+[contact.stiffness]
+value = 400.0
+unit = "N/m"
+source = "assumed"
+note = "penalty spring between the drone's hull box and a plate, ball or bean bag. the drone's weight (0.54 N) sinks it about 1.3 mm; soft enough for the 1 ms step with a 3 g ball on the other end"
+
+[contact.damping]
+value = 1.0
+unit = "N s/m"
+source = "assumed"
+note = "penalty damper: about 0.4 of critical for a 3.4 g ball, 0.1 for the 55 g drone"
+
+[contact.friction]
+value = 0.4
+unit = "1"
+source = "assumed"
+note = "drone guard (plastic) sliding on corrugated plastic or a ball"
+
+[contact.margin]
+value = 0.02
+unit = "m"
+source = "assumed"
+note = "how far through a plate a hull point may be and still count as touching it from its own side (deeper means it came from the other side)"
+
+# ---------------------------------------------------------------- loading
+
+[loading.placement_share]
+value = 0.5
+unit = "1"
+source = "assumed"
+note = "a visual observer puts a ball somewhere in the first half of the loading zone (the raised piece), the end next to the loading station"

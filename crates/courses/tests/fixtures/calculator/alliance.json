@@ -1,0 +1,1431 @@
+{
+  "source": {
+    "url": "https://games.recf.org/adc/calculator",
+    "captured": "2026-12-14T17:24:14.811Z",
+    "method": "headless chromium (Chrome/156.0.8078.80) driven by puppeteer-core 26.1.0: fresh page per case, real mouse clicks on the calculator's own buttons, total read from the rendered score card",
+    "bundle_hash": "sha256:ea55cbd3ca40d7b91b8fd4d426e3fe2b62f779cd036d0a3d0fa14604631095ad",
+    "bundle_files": {
+      "/_next/static/chunks/0-hyhqzqaafek.js": "sha256:ea55cbd3ca40d7b91b8fd4d426e3fe2b62f779cd036d0a3d0fa14604631095ad",
+      "/_next/static/chunks/261yl04axgmtj.js": "sha256:3fb1e12c1baec1df4600852136aa4d54f7a9b01bab51d9118460e74e37341acd"
+    },
+    "manual_version": "1.2",
+    "manual_url": "https://games.recf.org/adc/1.2",
+    "calculator_tab": "Teamwork",
+    "served_config": {
+      "teamwork": {
+        "ballInGoal": 2,
+        "goalBonusPerBall": 5,
+        "ballInScoringZone": 1,
+        "beanBagCleared": 10,
+        "flightPathComplete": 10,
+        "landingSmallCube": 20,
+        "landingLargeCube": 15
+      },
+      "auto": {
+        "takeoff": 5,
+        "archGate": 5,
+        "keyholeGreen": 10,
+        "keyholeYellow": 20,
+        "flyThroughCube": 25,
+        "smallKeyhole": 15,
+        "spiralBonus": 10,
+        "tunnel": 15,
+        "landingCube": 10,
+        "landingPad": 5,
+        "landingBullseye": 15
+      },
+      "piloting": {
+        "takeoff": 5,
+        "phase1": 5,
+        "phase2": 10,
+        "phase3": 15,
+        "phase4": 10,
+        "landingCube": 10,
+        "landingPad": 5,
+        "landingBullseye": 15
+      },
+      "limits": {
+        "balls": 40,
+        "beanBags": 2,
+        "flightPaths": 2,
+        "autoMaxPerTask": 2
+      },
+      "timer": {
+        "teamworkSeconds": 90,
+        "autoSeconds": 180,
+        "pilotingSeconds": 60,
+        "midMatchSoundSeconds": [
+          30
+        ]
+      }
+    },
+    "storage_restore_probe": [
+      {
+        "stored": {
+          "mode": "teamwork",
+          "goals": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "beanBags": 5,
+          "flightPaths": 4
+        },
+        "shown_total": 480,
+        "shown_bonus": "Bonus +150"
+      },
+      {
+        "stored": {
+          "mode": "auto",
+          "autoArchRed": 7,
+          "autoTakeoff": true
+        },
+        "shown_total": 40,
+        "shown_bonus": null
+      }
+    ]
+  },
+  "mission": "alliance",
+  "cases": [
+    {
+      "name": "all_zero",
+      "description": "nothing entered",
+      "actions": [],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "0",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 0,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "goal_1_single_ball",
+      "description": "one ball in goal 1, the other goals empty (bonus 0)",
+      "actions": [
+        {
+          "plus": "Goal 1",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "goals": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "2",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 1/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 1,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 2,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "goal_bonus_fewest_1",
+      "description": "one ball in each goal (fewest 1)",
+      "actions": [
+        {
+          "plus": "Goal 1",
+          "n": 1
+        },
+        {
+          "plus": "Goal 2",
+          "n": 1
+        },
+        {
+          "plus": "Goal 3",
+          "n": 1
+        },
+        {
+          "plus": "Goal 4",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "goals": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "13",
+        "bonus": "Bonus +5",
+        "goals_header": "GOALS · BONUS +5 · 4/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 1,
+          "goal_2": 1,
+          "goal_3": 1,
+          "goal_4": 1,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 13,
+      "expected_lines": {
+        "goal_bonus": 5
+      }
+    },
+    {
+      "name": "goal_bonus_fewest_0",
+      "description": "goals 0, 5, 5, 5 (fewest 0)",
+      "actions": [
+        {
+          "plus": "Goal 2",
+          "n": 5
+        },
+        {
+          "plus": "Goal 3",
+          "n": 5
+        },
+        {
+          "plus": "Goal 4",
+          "n": 5
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          5,
+          5,
+          5
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "30",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 15/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 5,
+          "goal_3": 5,
+          "goal_4": 5,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 30,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "goal_bonus_fewest_4",
+      "description": "goals 4, 5, 6, 7 (fewest 4)",
+      "actions": [
+        {
+          "plus": "Goal 1",
+          "n": 4
+        },
+        {
+          "plus": "Goal 2",
+          "n": 5
+        },
+        {
+          "plus": "Goal 3",
+          "n": 6
+        },
+        {
+          "plus": "Goal 4",
+          "n": 7
+        }
+      ],
+      "inputs": {
+        "goals": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "64",
+        "bonus": "Bonus +20",
+        "goals_header": "GOALS · BONUS +20 · 22/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 4,
+          "goal_2": 5,
+          "goal_3": 6,
+          "goal_4": 7,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 64,
+      "expected_lines": {
+        "goal_bonus": 20
+      }
+    },
+    {
+      "name": "goal_bonus_fewest_10",
+      "description": "goals 10, 10, 10, 10 (fewest 10, all 40 balls)",
+      "actions": [
+        {
+          "plus": "Goal 1",
+          "n": 10
+        },
+        {
+          "plus": "Goal 2",
+          "n": 10
+        },
+        {
+          "plus": "Goal 3",
+          "n": 10
+        },
+        {
+          "plus": "Goal 4",
+          "n": 10
+        }
+      ],
+      "inputs": {
+        "goals": [
+          10,
+          10,
+          10,
+          10
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "130",
+        "bonus": "Bonus +50",
+        "goals_header": "GOALS · BONUS +50 · 40/40 BALLS",
+        "increase_disabled": [
+          "Goal 1",
+          "Goal 2",
+          "Goal 3",
+          "Goal 4",
+          "Balls in scoring zone"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 10,
+          "goal_2": 10,
+          "goal_3": 10,
+          "goal_4": 10,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 130,
+      "expected_lines": {
+        "goal_bonus": 50
+      }
+    },
+    {
+      "name": "scoring_zone_7",
+      "description": "seven balls in scoring zones",
+      "actions": [
+        {
+          "plus": "Balls in scoring zone",
+          "n": 7
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 7,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "7",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 7/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 7,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 7,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "bean_bag_1",
+      "description": "one bean bag cleared",
+      "actions": [
+        {
+          "plus": "Bean bags cleared",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 1,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "10",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 1,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "bean_bags_2",
+      "description": "two bean bags cleared",
+      "actions": [
+        {
+          "plus": "Bean bags cleared",
+          "n": 2
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 2,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "20",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS",
+        "increase_disabled": [
+          "Bean bags cleared"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 2,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 20,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "bean_bags_cap",
+      "description": "bean bags + clicked four times; the calculator stops at 2",
+      "actions": [
+        {
+          "plus": "Bean bags cleared",
+          "n": 4
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 2,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "attempted": {
+        "beanBags": 4
+      },
+      "shown": {
+        "total": "20",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS",
+        "increase_disabled": [
+          "Bean bags cleared"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 4,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "attempted",
+      "expected_total": 20,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "flight_path_1",
+      "description": "one flight path",
+      "actions": [
+        {
+          "plus": "Fast Track flight path",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 1,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "10",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 1
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "flight_paths_2",
+      "description": "two flight paths (one per drone)",
+      "actions": [
+        {
+          "plus": "Fast Track flight path",
+          "n": 2
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 2,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "20",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS",
+        "increase_disabled": [
+          "Fast Track flight path"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 2
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 20,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "flight_paths_cap",
+      "description": "flight path + clicked three times; the calculator stops at 2",
+      "actions": [
+        {
+          "plus": "Fast Track flight path",
+          "n": 3
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 2,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "attempted": {
+        "flightPaths": 3
+      },
+      "shown": {
+        "total": "20",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS",
+        "increase_disabled": [
+          "Fast Track flight path"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 3
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "attempted",
+      "expected_total": 20,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "land_small_cube",
+      "description": "one drone on the small cube",
+      "actions": [
+        {
+          "toggle": "Land on small cube"
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": true,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "20",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "small_cube",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 20,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "land_large_cube",
+      "description": "one drone on the large cube",
+      "actions": [
+        {
+          "toggle": "Land on large cube"
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": true
+      },
+      "shown": {
+        "total": "15",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "large_cube",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "land_both_cubes",
+      "description": "one drone on each cube",
+      "actions": [
+        {
+          "toggle": "Land on small cube"
+        },
+        {
+          "toggle": "Land on large cube"
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": true,
+        "landLargeCube": true
+      },
+      "shown": {
+        "total": "35",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "small_cube",
+            "large_cube"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 35,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "land_both_cubes_drone_order_swapped",
+      "description": "one drone on each cube, drone 1 on the large one",
+      "actions": [
+        {
+          "toggle": "Land on large cube"
+        },
+        {
+          "toggle": "Land on small cube"
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": true,
+        "landLargeCube": true
+      },
+      "shown": {
+        "total": "35",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "large_cube",
+            "small_cube"
+          ]
+        }
+      },
+      "tally_from": "mapping",
+      "expected_total": 35,
+      "expected_lines": {
+        "goal_bonus": 0
+      },
+      "note": "the calculator does not say which drone is on which cube; the tally lists drone 1 first"
+    },
+    {
+      "name": "landing_toggled_off",
+      "description": "small cube clicked twice (back off), three balls in scoring zones",
+      "actions": [
+        {
+          "toggle": "Land on small cube"
+        },
+        {
+          "toggle": "Land on small cube"
+        },
+        {
+          "plus": "Balls in scoring zone",
+          "n": 3
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 3,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "3",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 3/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 3,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 3,
+      "expected_lines": {
+        "goal_bonus": 0
+      }
+    },
+    {
+      "name": "two_drones_same_cube",
+      "description": "both drones on the small cube: only one counts",
+      "actions": [
+        {
+          "toggle": "Land on small cube"
+        }
+      ],
+      "inputs": {
+        "goals": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": true,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "20",
+        "bonus": "Bonus +0",
+        "goals_header": "GOALS · BONUS +0 · 0/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 0,
+          "goal_2": 0,
+          "goal_3": 0,
+          "goal_4": 0,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "small_cube",
+            "small_cube"
+          ]
+        }
+      },
+      "tally_from": "mapping",
+      "expected_total": 20,
+      "expected_lines": {
+        "goal_bonus": 0
+      },
+      "note": "the calculator has one checkbox per cube, so a second drone on the same cube cannot be entered. manual 5.1.6: only one drone counts"
+    },
+    {
+      "name": "forty_ball_limit_goals",
+      "description": "10 balls in each goal, then one more for goal 1 and two for the scoring zone: refused at 40 balls",
+      "actions": [
+        {
+          "plus": "Goal 1",
+          "n": 10
+        },
+        {
+          "plus": "Goal 2",
+          "n": 10
+        },
+        {
+          "plus": "Goal 3",
+          "n": 10
+        },
+        {
+          "plus": "Goal 4",
+          "n": 10
+        },
+        {
+          "plus": "Goal 1",
+          "n": 1
+        },
+        {
+          "plus": "Balls in scoring zone",
+          "n": 2
+        }
+      ],
+      "inputs": {
+        "goals": [
+          10,
+          10,
+          10,
+          10
+        ],
+        "scoringZone": 0,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "attempted_note": "goal 1 +11, scoring zone +2; the calculator keeps 40 balls (goal 1 at 10, scoring zone 0)",
+      "shown": {
+        "total": "130",
+        "bonus": "Bonus +50",
+        "goals_header": "GOALS · BONUS +50 · 40/40 BALLS",
+        "increase_disabled": [
+          "Goal 1",
+          "Goal 2",
+          "Goal 3",
+          "Goal 4",
+          "Balls in scoring zone"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 10,
+          "goal_2": 10,
+          "goal_3": 10,
+          "goal_4": 10,
+          "scoring_zone": 0,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 130,
+      "expected_lines": {
+        "goal_bonus": 50
+      },
+      "note": "the tally keeps the 40 balls the calculator holds: 40 is the field inventory (5.1 setup: 2 x 18 supply + 4 on tracks), not a scoring cap"
+    },
+    {
+      "name": "forty_ball_limit_mixed",
+      "description": "9 balls in each goal and 4 in scoring zones (40), then three more scoring-zone clicks refused",
+      "actions": [
+        {
+          "plus": "Goal 1",
+          "n": 9
+        },
+        {
+          "plus": "Goal 2",
+          "n": 9
+        },
+        {
+          "plus": "Goal 3",
+          "n": 9
+        },
+        {
+          "plus": "Goal 4",
+          "n": 9
+        },
+        {
+          "plus": "Balls in scoring zone",
+          "n": 7
+        }
+      ],
+      "inputs": {
+        "goals": [
+          9,
+          9,
+          9,
+          9
+        ],
+        "scoringZone": 4,
+        "beanBags": 0,
+        "flightPaths": 0,
+        "landSmallCube": false,
+        "landLargeCube": false
+      },
+      "attempted_note": "scoring zone +7; the calculator stops at 4 (40 balls in total)",
+      "shown": {
+        "total": "121",
+        "bonus": "Bonus +45",
+        "goals_header": "GOALS · BONUS +45 · 40/40 BALLS",
+        "increase_disabled": [
+          "Goal 1",
+          "Goal 2",
+          "Goal 3",
+          "Goal 4",
+          "Balls in scoring zone"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 9,
+          "goal_2": 9,
+          "goal_3": 9,
+          "goal_4": 9,
+          "scoring_zone": 4,
+          "bean_bag": 0,
+          "flight_path": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 121,
+      "expected_lines": {
+        "goal_bonus": 45
+      },
+      "note": "the tally keeps the 40 balls the calculator holds (field inventory, not a scoring cap)"
+    },
+    {
+      "name": "combo_mid_match",
+      "description": "goals 3, 2, 4, 1, five balls in scoring zones, one bean bag, one flight path, small cube",
+      "actions": [
+        {
+          "plus": "Goal 1",
+          "n": 3
+        },
+        {
+          "plus": "Goal 2",
+          "n": 2
+        },
+        {
+          "plus": "Goal 3",
+          "n": 4
+        },
+        {
+          "plus": "Goal 4",
+          "n": 1
+        },
+        {
+          "plus": "Balls in scoring zone",
+          "n": 5
+        },
+        {
+          "plus": "Bean bags cleared",
+          "n": 1
+        },
+        {
+          "plus": "Fast Track flight path",
+          "n": 1
+        },
+        {
+          "toggle": "Land on small cube"
+        }
+      ],
+      "inputs": {
+        "goals": [
+          3,
+          2,
+          4,
+          1
+        ],
+        "scoringZone": 5,
+        "beanBags": 1,
+        "flightPaths": 1,
+        "landSmallCube": true,
+        "landLargeCube": false
+      },
+      "shown": {
+        "total": "70",
+        "bonus": "Bonus +5",
+        "goals_header": "GOALS · BONUS +5 · 15/40 BALLS"
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 3,
+          "goal_2": 2,
+          "goal_3": 4,
+          "goal_4": 1,
+          "scoring_zone": 5,
+          "bean_bag": 1,
+          "flight_path": 1
+        },
+        "outcomes": {
+          "landing": [
+            "small_cube",
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 70,
+      "expected_lines": {
+        "goal_bonus": 5
+      }
+    },
+    {
+      "name": "max_plausible",
+      "description": "maximum: 10 balls in each goal, both bean bags, both flight paths, both cubes",
+      "actions": [
+        {
+          "plus": "Goal 1",
+          "n": 10
+        },
+        {
+          "plus": "Goal 2",
+          "n": 10
+        },
+        {
+          "plus": "Goal 3",
+          "n": 10
+        },
+        {
+          "plus": "Goal 4",
+          "n": 10
+        },
+        {
+          "plus": "Bean bags cleared",
+          "n": 2
+        },
+        {
+          "plus": "Fast Track flight path",
+          "n": 2
+        },
+        {
+          "toggle": "Land on small cube"
+        },
+        {
+          "toggle": "Land on large cube"
+        }
+      ],
+      "inputs": {
+        "goals": [
+          10,
+          10,
+          10,
+          10
+        ],
+        "scoringZone": 0,
+        "beanBags": 2,
+        "flightPaths": 2,
+        "landSmallCube": true,
+        "landLargeCube": true
+      },
+      "shown": {
+        "total": "205",
+        "bonus": "Bonus +50",
+        "goals_header": "GOALS · BONUS +50 · 40/40 BALLS",
+        "increase_disabled": [
+          "Goal 1",
+          "Goal 2",
+          "Goal 3",
+          "Goal 4",
+          "Balls in scoring zone",
+          "Bean bags cleared",
+          "Fast Track flight path"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "goal_1": 10,
+          "goal_2": 10,
+          "goal_3": 10,
+          "goal_4": 10,
+          "scoring_zone": 0,
+          "bean_bag": 2,
+          "flight_path": 2
+        },
+        "outcomes": {
+          "landing": [
+            "small_cube",
+            "large_cube"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 205,
+      "expected_lines": {
+        "goal_bonus": 50
+      }
+    }
+  ]
+}

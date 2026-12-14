@@ -1,0 +1,184 @@
+{
+  "$defs": {
+    "AngleUnit": { "enum": ["deg", "rad"], "type": "string" },
+    "Cite": {
+      "additionalProperties": false,
+      "description": "a page of a source document",
+      "properties": {
+        "as_written": {
+          "description": "the original wording or number, e.g. \"approximately 102\\\"\"",
+          "type": ["string", "null"]
+        },
+        "doc": { "description": "a key of `meta.sources`", "type": "string" },
+        "figure": { "type": ["string", "null"] },
+        "note": { "type": ["string", "null"] },
+        "page": {
+          "description": "pdf page (the printed page number is the same in the RECF documents)",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "section": { "type": ["string", "null"] }
+      },
+      "required": ["doc", "page"],
+      "type": "object"
+    },
+    "ElementType": {
+      "additionalProperties": false,
+      "properties": {
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "description": { "type": "string" },
+        "kit": { "$ref": "#/$defs/Kit" },
+        "label": { "type": "string" },
+        "params": {
+          "additionalProperties": { "$ref": "#/$defs/ParamSpec" },
+          "default": {},
+          "type": "object"
+        }
+      },
+      "required": ["label", "kit"],
+      "type": "object"
+    },
+    "Kit": {
+      "oneOf": [
+        {
+          "const": "field",
+          "description": "RECF field element kit, reused every season",
+          "type": "string"
+        },
+        { "const": "game", "description": "this season's game elements", "type": "string" },
+        {
+          "const": "marker",
+          "description": "sim-only helpers (drill markers, zones)",
+          "type": "string"
+        }
+      ]
+    },
+    "LengthUnit": { "enum": ["m", "cm", "mm", "in", "ft"], "type": "string" },
+    "ParamKind": {
+      "oneOf": [
+        { "enum": ["bool"], "type": "string" },
+        { "const": "length", "description": "in the file's length unit", "type": "string" },
+        { "const": "angle", "description": "in the file's angle unit", "type": "string" },
+        {
+          "const": "number",
+          "description": "a plain number (in `unit`, if the spec gives one)",
+          "type": "string"
+        },
+        { "const": "count", "description": "a whole number", "type": "string" },
+        {
+          "const": "choice",
+          "description": "one of `choices` (any string when `choices` is empty)",
+          "type": "string"
+        },
+        {
+          "const": "list",
+          "description": "a list of objects (track segments, spiral rings): the object shape\nper type is in the module doc and `list_fields`",
+          "type": "string"
+        },
+        { "const": "text", "description": "any string (element ids)", "type": "string" }
+      ]
+    },
+    "ParamSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "choices": { "items": { "type": "string" }, "type": "array" },
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "default": true,
+        "defaults": {
+          "additionalProperties": true,
+          "description": "with `follows`: the default for each choice; `default` for the rest",
+          "type": "object"
+        },
+        "follows": {
+          "description": "a choice param of the same type whose value picks this param's\ndefault from `defaults` (cube sizes)",
+          "type": ["string", "null"]
+        },
+        "kind": { "$ref": "#/$defs/ParamKind" },
+        "max": { "format": "double", "type": ["number", "null"] },
+        "min": {
+          "description": "in the library's units (for lengths and angles) or `unit`",
+          "format": "double",
+          "type": ["number", "null"]
+        },
+        "note": { "type": ["string", "null"] },
+        "source": { "anyOf": [{ "$ref": "#/$defs/Source" }, { "type": "null" }] },
+        "unit": {
+          "description": "plain numbers: g, kg, oz, lb, s, ms or % (`resolve` gives SI)",
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["kind", "default"],
+      "type": "object"
+    },
+    "Source": {
+      "description": "where a number came from",
+      "oneOf": [
+        {
+          "const": "official",
+          "description": "a number printed in an official document",
+          "type": "string"
+        },
+        {
+          "const": "figure",
+          "description": "scaled from an official drawing or figure (no number printed)",
+          "type": "string"
+        },
+        {
+          "const": "measured",
+          "description": "measured on a real field or drone",
+          "type": "string"
+        },
+        {
+          "const": "assumed",
+          "description": "nobody gave it: picked, with a note why",
+          "type": "string"
+        }
+      ]
+    },
+    "SourceDoc": {
+      "additionalProperties": false,
+      "properties": {
+        "date": { "type": ["string", "null"] },
+        "file": {
+          "description": "path in the repo (reference/ is gitignored, so it may be missing)",
+          "type": ["string", "null"]
+        },
+        "title": { "type": "string" },
+        "url": { "type": ["string", "null"] },
+        "version": { "type": ["string", "null"] }
+      },
+      "required": ["title"],
+      "type": "object"
+    },
+    "Units": {
+      "additionalProperties": false,
+      "properties": {
+        "angle": { "$ref": "#/$defs/AngleUnit" },
+        "length": { "$ref": "#/$defs/LengthUnit" }
+      },
+      "required": ["length", "angle"],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "an element library file",
+  "properties": {
+    "format": { "format": "uint32", "minimum": 0, "type": "integer" },
+    "sources": {
+      "additionalProperties": { "$ref": "#/$defs/SourceDoc" },
+      "default": {},
+      "type": "object"
+    },
+    "types": {
+      "additionalProperties": { "$ref": "#/$defs/ElementType" },
+      "default": {},
+      "type": "object"
+    },
+    "units": { "$ref": "#/$defs/Units" }
+  },
+  "required": ["format", "units"],
+  "title": "ElementLibrary",
+  "type": "object"
+}

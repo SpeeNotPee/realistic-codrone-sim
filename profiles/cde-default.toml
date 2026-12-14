@@ -312,6 +312,56 @@ unit = "m/s"
 source = "assumed"
 note = "impacts slower than this don't bounce, so a resting drone stays still instead of micro bouncing"
 
+# ---------------------------------------------------------------- course solids (M5, sim-core contact.rs, docs/collisions.md)
+
+[contact.rigid_restitution]
+value = 0.3
+unit = "1"
+source = "assumed"
+note = "bounce off rigid course solids (pvc pipe frames, cube walls, pillars, track walls): plastic guards on hard plastic or painted wood, a bit livelier than the gym floor's 0.2. hardware check: film a 1 m/s side hit on a pipe"
+
+[contact.rigid_friction]
+value = 0.4
+unit = "1"
+source = "assumed"
+note = "coulomb friction of the plastic frame on pvc pipe and painted wood (smoother than the gym floor's 0.6)"
+
+[contact.soft_restitution]
+value = 0.05
+unit = "1"
+source = "assumed"
+note = "fabric and foam (arch banners, the tunnel sleeve, pop-up cubes) soak up nearly the whole hit. the fabric's give itself is not modelled (it is a hard surface with this bounce)"
+
+[contact.soft_friction]
+value = 0.8
+unit = "1"
+source = "assumed"
+note = "fabric grips the plastic frame and the prop guards"
+
+[contact.net_stiffness]
+value = 4.0
+unit = "N/m"
+source = "assumed"
+note = "a loosely hung net as a spring on the drone's centre of mass, along the net's normal. with net_damping it stops 2.5 m/s within about 14 cm, (v/w) exp(-z/sqrt(1-z^2) atan(sqrt(1-z^2)/z)) for w = sqrt(k/m) = 8.5 rad/s and z = 0.64. hardware check: film a full speed hit on the field net"
+
+[contact.net_damping]
+value = 0.6
+unit = "N s/m"
+source = "assumed"
+note = "net damping: damping ratio c/(2 sqrt(k m)) = 0.64 with the 54.8 g drone, so it barely springs back (about 7 % of the impact speed)"
+
+[contact.net_friction]
+value = 0.8
+unit = "1"
+source = "assumed"
+note = "netting snags the frame: coulomb friction along the net, on the net's push"
+
+[contact.hull_clearance]
+value = 0.005
+unit = "m"
+source = "assumed"
+note = "the frame's underside above the bottom of the feet. the collision hull is the airframe.size box (138.8 x 138.5 mm, published) from this height up to the top (34.8 mm), with points on its 8 corners, the middles of its 8 top and bottom edges and the top centre, plus the four feet under the motors. the real outline has round guards (the box corners stick out about 10 mm); a frame tilted more than atan(clearance / (half size - arm offset)) = 12 degrees touches with its edge before its feet"
+
 # ---------------------------------------------------------------- firmware (Position mode)
 
 [firmware.speed_levels]

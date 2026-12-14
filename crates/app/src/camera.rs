@@ -1,14 +1,15 @@
 //! pilot station (default), chase, onboard, top-down, free orbit, mini-map.
 //! owner: core (B1)
 //!
-//! the pilot station camera never moves: its position is the scene file's
-//! pilot eye (eye height per pilot from the settings). it only turns, either
+//! the pilot station camera never moves: its position is the active
+//! course's pilot station (the scene file's without a course) at eye height
+//! (per pilot from the settings, else the course's, else the scene file's). it only turns, either
 //! by itself toward the drone like a head (auto-look) or with the right mouse
 //! button. the math is in pure functions below so it can be tested.
 
 use crate::frames;
 use crate::pilot_input::Action;
-use crate::scene::SceneLayout;
+use crate::scene::{ActiveField, SceneLayout};
 use crate::settings::Settings;
 use crate::shared::AppState;
 use crate::sim_link::SimLink;
@@ -265,8 +266,16 @@ const PITCH_LIMIT: f32 = 1.5;
 const FOV_STEP_DEG: f32 = 5.0;
 /// top-down and mini-map cameras hang this share of the ceiling height up
 const TOP_DOWN_CEILING_SHARE: f64 = 0.9;
+/// the top-down view and the mini-map show this much more than the field
+const TOP_DOWN_MARGIN: f64 = 1.1;
+const MINI_MAP_MARGIN: f64 = 1.15;
 
-fn spawn_cameras(mut commands: Commands, settings: Res<Settings>, layout: Res<SceneLayout>) {
+fn spawn_cameras(
+    mut commands: Commands,
+    settings: Res<Settings>,
+    layout: Res<SceneLayout>,
+    field: Res<ActiveField>,
+) {
     let fov = clamp_fov(settings.camera.fov_deg).to_radians();
     let exposure = bevy::camera::Exposure {
         ev100: layout.0.exposure_ev100 as f32,
@@ -281,7 +290,7 @@ fn spawn_cameras(mut commands: Commands, settings: Res<Settings>, layout: Res<Sc
             ..default()
         }),
         exposure,
-        Transform::from_translation(pilot_eye(&layout, &settings)),
+        Transform::from_translation(pilot_eye(&layout, &field, &settings)),
     ));
     commands.spawn((
         Name::new("mini-map camera"),
@@ -297,7 +306,7 @@ fn spawn_cameras(mut commands: Commands, settings: Res<Settings>, layout: Res<Sc
         },
         Projection::Orthographic(OrthographicProjection {
             scaling_mode: bevy::camera::ScalingMode::FixedVertical {
-                viewport_height: (layout.0.field_length.max(layout.0.field_width) * 1.15) as f32,
+                viewport_height: (field.extent() * MINI_MAP_MARGIN) as f32,
             },
             ..OrthographicProjection::default_3d()
         }),
@@ -306,10 +315,8 @@ fn spawn_cameras(mut commands: Commands, settings: Res<Settings>, layout: Res<Sc
     ));
 }
 
-pub fn pilot_eye(layout: &SceneLayout, settings: &Settings) -> Vec3 {
-    let e = layout
-        .0
-        .pilot_eye(settings.camera.eye_height_m.map(f64::from));
+pub fn pilot_eye(layout: &SceneLayout, field: &ActiveField, settings: &Settings) -> Vec3 {
+    let e = field.pilot_eye(&layout.0, settings.camera.eye_height_m.map(f64::from));
     frames::position(sim_core::Vec3::new(e[0], e[1], e[2]))
 }
 
@@ -425,6 +432,7 @@ fn mouse_controls(
 fn place_main_camera(
     link: Res<SimLink>,
     layout: Res<SceneLayout>,
+    active_field: Res<ActiveField>,
     settings: Res<Settings>,
     time: Res<Time>,
     mut rig: ResMut<CameraRig>,
@@ -436,9 +444,21 @@ fn place_main_camera(
     let fov = clamp_fov(settings.camera.fov_deg).to_radians();
     // top-down is orthographic so the picture shows true x / y, the others
     // perspective with the pilot's field of view
-    let field = (layout.0.field_length.max(layout.0.field_width) * 1.1) as f32;
+    let field = (active_field.extent() * TOP_DOWN_MARGIN) as f32;
     let want_ortho = rig.kind == CameraKind::TopDown;
+    let fit = bevy::camera::ScalingMode::AutoMin {
+        min_width: field,
+        min_height: field,
+    };
     match &mut *proj {
+        // a new course: the same view, fitted to its field
+        Projection::Orthographic(o)
+            if want_ortho
+                && !matches!(o.scaling_mode, bevy::camera::ScalingMode::AutoMin { min_width, .. }
+                    if min_width == field) =>
+        {
+            o.scaling_mode = fit;
+        }
         Projection::Perspective(_) if want_ortho => {
             *proj = Projection::Orthographic(OrthographicProjection {
                 scaling_mode: bevy::camera::ScalingMode::AutoMin {
@@ -465,7 +485,7 @@ fn place_main_camera(
     let rig = &mut *rig;
     *t = match rig.kind {
         CameraKind::Pilot => {
-            let eye = pilot_eye(&layout, &settings);
+            let eye = pilot_eye(&layout, &active_field, &settings);
             if settings.camera.auto_look && rig.manual_left <= 0.0 {
                 let (yaw, pitch) = look_angles(eye, drone);
                 let tc = settings.camera.auto_look_time_s;
@@ -504,7 +524,7 @@ fn place_main_camera(
         }
         CameraKind::TopDown => {
             let s = &layout.0;
-            let (cx, cy) = s.field_centre();
+            let (cx, cy) = active_field.centre();
             let centre = frames::position(sim_core::Vec3::new(cx, cy, 0.0));
             // orthographic: the height only has to clear the net, under the ceiling
             let h = (s.gym_height * TOP_DOWN_CEILING_SHARE) as f32;
@@ -525,15 +545,17 @@ fn place_main_camera(
     };
 }
 
+#[allow(clippy::too_many_arguments)]
 fn place_mini_map(
     settings: Res<Settings>,
     scale: Res<crate::perf::RenderScale>,
     layout: Res<SceneLayout>,
+    field: Res<ActiveField>,
     state: Res<State<AppState>>,
     windows: Query<&Window>,
-    mut cams: Query<(&mut Camera, &mut Transform), With<MiniMapCamera>>,
+    mut cams: Query<(&mut Camera, &mut Transform, &mut Projection), With<MiniMapCamera>>,
 ) {
-    let Ok((mut cam, mut t)) = cams.single_mut() else {
+    let Ok((mut cam, mut t, mut proj)) = cams.single_mut() else {
         return;
     };
     let on = settings.camera.mini_map && *state.get() == AppState::Flying;
@@ -565,8 +587,18 @@ fn place_mini_map(
     if !same {
         cam.viewport = Some(vp);
     }
+    if let Projection::Orthographic(o) = &mut *proj {
+        let height = (field.extent() * MINI_MAP_MARGIN) as f32;
+        let fitted = matches!(o.scaling_mode, bevy::camera::ScalingMode::FixedVertical { viewport_height }
+            if viewport_height == height);
+        if !fitted {
+            o.scaling_mode = bevy::camera::ScalingMode::FixedVertical {
+                viewport_height: height,
+            };
+        }
+    }
     let s = &layout.0;
-    let (cx, cy) = s.field_centre();
+    let (cx, cy) = field.centre();
     let centre = frames::position(sim_core::Vec3::new(cx, cy, 0.0));
     *t = Transform::from_translation(
         centre + Vec3::Y * (s.gym_height * TOP_DOWN_CEILING_SHARE) as f32,
@@ -576,7 +608,7 @@ fn place_mini_map(
 
 fn draw_grid(
     settings: Res<Settings>,
-    layout: Res<SceneLayout>,
+    field: Res<ActiveField>,
     state: Res<State<AppState>>,
     link: Res<SimLink>,
     mut gizmos: Gizmos,
@@ -584,9 +616,7 @@ fn draw_grid(
     if !settings.camera.grid || *state.get() != AppState::Flying {
         return;
     }
-    let s = &layout.0;
-    let (x0, x1) = s.field_x_range();
-    let (y0, y1) = s.field_y_range();
+    let ((x0, x1), (y0, y1)) = (field.x, field.y);
     let step = f64::from(settings.camera.grid_spacing_m.max(0.05));
     let lift = 0.004;
     let p = |x: f64, y: f64| frames::position(sim_core::Vec3::new(x, y, lift));

@@ -2,15 +2,19 @@
 //! object per line out, always {"ok":true,...} or {"ok":false,"error":"..."}.
 //! for tests and later the app. commands are listed in docs/emulator.md.
 
+use crate::course::CourseHub;
 use crate::device::{Device, LedRecord, SoundEvent, Stats, UnknownLog};
 use crate::inputs::ButtonAction;
 use crate::physics::{PhysicsMsg, PhysicsShared};
 use crate::screen::{HEIGHT, WIDTH};
 use crate::server::{DroneShared, lock};
+use courses::matchflow::MatchOptions;
+use courses::scoring::{ManualEntry, referenced_triggers};
+use courses::{ElementLibrary, LoadedCourse};
 use serde_json::{Map, Value, json};
 use sim_core::frames;
 use sim_core::math::{Quat, Vec3};
-use sim_core::{Led, Snapshot};
+use sim_core::{Led, Snapshot, World};
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
@@ -32,6 +36,8 @@ pub struct ControlTarget {
     pub physics: Arc<PhysicsShared>,
     /// called on {"cmd":"shutdown"}
     pub shutdown: Box<dyn Fn() + Send + Sync>,
+    /// courses and matches (M5)
+    pub courses: Arc<CourseHub>,
 }
 
 impl ControlTarget {
@@ -68,6 +74,25 @@ impl ControlTarget {
             "reset" => self.reset(req),
             "set_battery" => self.set_battery(req),
             "stats" => Ok(self.stats()),
+            "course_load" => self.course_load(req),
+            "course_clear" => {
+                self.courses.clear_course();
+                Ok(json!({}))
+            }
+            "course" => Ok(json!({ "course": self.courses.course().map(|c| course_json(&c)) })),
+            "match_start" => self.match_start(req),
+            "match_stop" => {
+                self.courses.match_stop();
+                Ok(json!({}))
+            }
+            "match_state" => self.match_state(),
+            "manual_entry" => self.manual_entry(req),
+            "load_ball" => self.load_ball(req),
+            "reset_to_start" => {
+                let d = self.drone(req)?;
+                self.courses.reset_to_start(d.index)?;
+                Ok(json!({}))
+            }
             "shutdown" => {
                 (self.shutdown)();
                 Ok(json!({}))
@@ -216,6 +241,104 @@ impl ControlTarget {
         Ok(json!({}))
     }
 
+    fn course_load(&self, req: &Value) -> Reply {
+        let path = req
+            .get("path")
+            .and_then(Value::as_str)
+            .ok_or("\"path\" must be a course file path")?;
+        let library = match req.get("library").and_then(Value::as_str) {
+            Some(lib) => ElementLibrary::load(std::path::Path::new(lib))
+                .map_err(|e| format!("library {lib}: {e}"))?,
+            None => crate::course::element_library(Some(std::path::Path::new(path))),
+        };
+        let course = LoadedCourse::load(std::path::Path::new(path), &library)
+            .map_err(|e| format!("course {path}: {e}"))?;
+        let info = course_json(&course);
+        self.courses.set_course(course, World::default());
+        Ok(json!({ "course": info }))
+    }
+
+    fn match_start(&self, req: &Value) -> Reply {
+        let mut o = MatchOptions::default();
+        if let Some(v) = req.get("countdown_s").filter(|v| !v.is_null()) {
+            let c = v
+                .as_f64()
+                .filter(|c| c.is_finite() && *c >= 0.0)
+                .ok_or("\"countdown_s\" must be a number >= 0")?;
+            o.countdown_s = Some(c);
+        }
+        if let Some(v) = req.get("battery").filter(|v| !v.is_null()) {
+            let b = v
+                .as_f64()
+                .filter(|b| (0.0..=PERCENT_MAX).contains(b))
+                .ok_or("\"battery\" must be a number 0..100")?;
+            o.battery = Some(b);
+        }
+        if let Some(v) = req.get("place") {
+            o.place = v.as_bool().ok_or("\"place\" must be true or false")?;
+        }
+        if self.courses.course().is_none() {
+            return Err("no course is loaded (course_load first)".into());
+        }
+        self.courses.match_start(o);
+        Ok(json!({}))
+    }
+
+    fn match_state(&self) -> Reply {
+        match self.courses.try_match_state() {
+            Some(st) => {
+                let mut v = serde_json::to_value(st).map_err(|e| e.to_string())?;
+                v["has_course"] = json!(true);
+                Ok(v)
+            }
+            None => Ok(json!({ "has_course": false })),
+        }
+    }
+
+    fn manual_entry(&self, req: &Value) -> Reply {
+        let text = |k: &str| -> Result<Option<String>, String> {
+            match req.get(k) {
+                None | Some(Value::Null) => Ok(None),
+                Some(v) => v
+                    .as_str()
+                    .map(|s| Some(s.to_string()))
+                    .ok_or(format!("\"{k}\" must be a string")),
+            }
+        };
+        let id = text("id")?.ok_or("\"id\" must name a manual entry of the rules")?;
+        let drone = match req.get("drone") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(
+                v.as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or("\"drone\" must be a whole number")?,
+            ),
+        };
+        let value = match req.get("value") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(v.as_i64().ok_or("\"value\" must be a whole number")?),
+        };
+        let entry = ManualEntry {
+            id,
+            drone,
+            task: text("task")?,
+            value,
+            outcome: text("outcome")?,
+            note: text("note")?,
+        };
+        self.courses.manual_entry(entry)?;
+        Ok(json!({}))
+    }
+
+    fn load_ball(&self, req: &Value) -> Reply {
+        let station = req
+            .get("station")
+            .and_then(Value::as_u64)
+            .and_then(|s| u8::try_from(s).ok())
+            .ok_or("\"station\" must be a loading station index 0..255")?;
+        Ok(json!({ "loaded": self.courses.load_ball(station) }))
+    }
+
     fn stats(&self) -> Value {
         let drones: Vec<Value> = self
             .drones
@@ -237,6 +360,33 @@ impl ControlTarget {
             },
         })
     }
+}
+
+/// what the control port says about a course
+fn course_json(c: &LoadedCourse) -> Value {
+    let rules = c.rules.as_ref();
+    let offered: Vec<String> = courses::elements::course_triggers(c)
+        .into_iter()
+        .map(|t| t.id)
+        .collect();
+    let missing: Vec<String> = rules
+        .map(referenced_triggers)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|t| !offered.contains(t))
+        .collect();
+    json!({
+        "name": c.course.meta.name,
+        "kind": c.course.meta.kind,
+        "mission": c.course.meta.mission,
+        "path": c.path.as_ref().map(|p| p.display().to_string()),
+        "elements": c.course.elements.len(),
+        "triggers": offered.len(),
+        "rules": rules.map(|r| r.name.clone()),
+        "length_s": rules.map(|r| r.length()),
+        "manual": rules.map(|r| r.manual.iter().map(|m| json!({ "id": m.id, "label": m.label })).collect::<Vec<_>>()),
+        "missing_triggers": missing,
+    })
 }
 
 fn vec3(v: Vec3) -> Value {

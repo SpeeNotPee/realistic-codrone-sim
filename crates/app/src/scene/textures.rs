@@ -271,6 +271,52 @@ pub fn blob(size: u32) -> Texture {
     }
 }
 
+/// a programming mat's print (assumed look, the real print isn't drawn in
+/// the documents): near white vinyl with a thin dark border and a light grid
+/// of 8 x 8 squares, multiplied by the mat's colour
+pub fn mat_print(size: u32) -> Texture {
+    let mut px = vec![0u8; (size * size * 4) as usize];
+    let cell = (size / 8).max(1);
+    let border = (size / 64).max(1);
+    let line = (size / 256).max(1);
+    for y in 0..size {
+        for x in 0..size {
+            let edge = x < border || y < border || x >= size - border || y >= size - border;
+            let grid = x % cell < line || y % cell < line;
+            let k = if edge {
+                0.25
+            } else if grid {
+                0.7
+            } else {
+                0.97 + 0.03 * unit(x * 7_919 + y * 104_729)
+            };
+            put(&mut px, size, x, y, [255.0; 3], k);
+        }
+    }
+    Texture {
+        size,
+        levels: mip_chain(size, px),
+    }
+}
+
+/// a fine woven look for fabric and cloth: light, low contrast threads
+/// (multiplied by the part's colour)
+pub fn weave(size: u32) -> Texture {
+    let mut px = vec![0u8; (size * size * 4) as usize];
+    for y in 0..size {
+        for x in 0..size {
+            let over = (x / 2 + y / 2) % 2 == 0;
+            let thread = if over { 0.95 } else { 0.86 };
+            let fleck = 0.97 + 0.03 * unit(x * 31_337 + y * 7_919);
+            put(&mut px, size, x, y, [255.0; 3], thread * fleck);
+        }
+    }
+    Texture {
+        size,
+        levels: mip_chain(size, px),
+    }
+}
+
 /// a bevy image with the mips, repeating, trilinear + anisotropic filtering
 pub fn image(t: &Texture, srgb: bool) -> Image {
     let data: Vec<u8> = t.levels.concat();
@@ -365,6 +411,20 @@ mod tests {
         assert_eq!(a(40, 32), 255);
         assert_eq!(a(0, 0), 0);
         assert_eq!(a(0, 32), 0);
+    }
+
+    #[test]
+    fn the_mat_print_has_a_dark_border_and_a_light_grid() {
+        let t = mat_print(128);
+        let lum = |x: u32, y: u32| t.levels[0][((y * 128 + x) * 4) as usize];
+        assert!(lum(0, 64) < 80, "border");
+        assert!(lum(16, 70) < lum(20, 70), "grid line darker than the vinyl");
+        assert!(lum(20, 70) > 230);
+        assert_eq!(t, mat_print(128));
+        let w = weave(16);
+        assert_eq!(w.levels.len(), 5);
+        let (mean, contrast) = stats(&w);
+        assert!(mean > 200.0 && contrast < 20.0, "{mean} {contrast}");
     }
 
     #[test]

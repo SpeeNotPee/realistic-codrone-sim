@@ -19,6 +19,8 @@ usage: codrone-sim-headless [options]
   --edition standard|jrotc (default standard)
   --color-data DIR         codrone_edu style colour samples (default: $CODRONE_SIM_COLOR_DATA,
                            else an installed codrone_edu's data folder, else the bundled table)
+  --course FILE            load this course file (assets/courses/...) with the bundled element
+                           library; its match is started from the control port (match_start)
   --help";
 
 pub const MAX_DRONES: usize = 2;
@@ -46,6 +48,8 @@ pub struct CliOptions {
     pub edition: Edition,
     /// a folder of colour samples (codrone_edu data layout)
     pub color_data: Option<PathBuf>,
+    /// a course file to load at start (M5)
+    pub course: Option<PathBuf>,
     pub help: bool,
 }
 
@@ -62,6 +66,7 @@ impl Default for CliOptions {
             no_discovery: false,
             edition: Edition::Standard,
             color_data: None,
+            course: None,
             help: false,
         }
     }
@@ -82,6 +87,8 @@ pub struct Config {
     pub edition: Edition,
     /// colour samples to load at start (None = the bundled table)
     pub color_data: Option<PathBuf>,
+    /// a course to load at start (M5)
+    pub course: Option<PathBuf>,
 }
 
 impl Config {
@@ -99,6 +106,7 @@ impl Config {
             discovery_file: None,
             edition: Edition::Standard,
             color_data: None,
+            course: None,
         }
     }
 
@@ -124,6 +132,7 @@ impl Config {
             discovery_file,
             edition: o.edition,
             color_data: crate::colors::resolve_color_data(o.color_data.as_deref()),
+            course: o.course.clone(),
         })
     }
 
@@ -227,6 +236,7 @@ pub fn parse(args: &[String]) -> Result<CliOptions, String> {
             "--no-discovery" => o.no_discovery = true,
             "--edition" => o.edition = parse_edition(&value()?)?,
             "--color-data" => o.color_data = Some(PathBuf::from(value()?)),
+            "--course" => o.course = Some(PathBuf::from(value()?)),
             "--help" | "-h" => o.help = true,
             other => return Err(format!("unknown option {other}")),
         }
@@ -286,9 +296,10 @@ mod tests {
         let o = parse(&args(
             "--drones 2 --port-base 40100 --control-port 40000 --realism realistic --seed 9 \
              --profile p.toml --discovery-file d.json --no-discovery --edition jrotc \
-             --color-data cd",
+             --color-data cd --course c.json",
         ))
         .unwrap();
+        assert_eq!(o.course, Some(PathBuf::from("c.json")));
         assert_eq!(o.drones, 2);
         assert_eq!((o.port_base, o.control_port, o.seed), (40100, 40000, 9));
         assert_eq!(o.realism, Realism::Realistic);

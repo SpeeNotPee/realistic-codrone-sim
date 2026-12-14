@@ -1,0 +1,677 @@
+{
+  "format": 1,
+  "mission": "solo_piloting",
+  "name": "Fast Track: Solo Piloting",
+  "season": "Mission 2027: Fast Track (2026-2027)",
+  "version": "1.0.0",
+  "description": "Mission 2027: Fast Track solo piloting: four phases of the flight path in order, repeated after flying over the red arch, then a final landing.",
+  "sources": {
+    "manual": {
+      "title": "ADC Mission 2027: Fast Track Game Manual",
+      "version": "1.2",
+      "date": "2026-11-10",
+      "file": "reference/adc-manual-v1.2.pdf"
+    }
+  },
+  "drones": 1,
+  "timing": {
+    "length": {
+      "value": 60.0,
+      "unit": "s",
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 22,
+          "section": "3",
+          "as_written": "60 seconds"
+        }
+      ]
+    },
+    "countdown": {
+      "value": 3.0,
+      "unit": "s",
+      "source": "assumed",
+      "note": "the manual gives no start countdown; a short one so pilots see the start coming (field check: what the event's timer app does)"
+    },
+    "resets": false,
+    "cite": [
+      {
+        "doc": "manual",
+        "page": 23,
+        "section": "3.1.1.1",
+        "as_written": "All scoring ends when the match timer reaches 0."
+      }
+    ]
+  },
+  "events": [
+    {
+      "id": "arch_red",
+      "label": "under the red arch",
+      "detect": {
+        "gate": {
+          "trigger": "arch_red.under"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 23,
+          "section": "3.1.3",
+          "figure": "3.1.3"
+        }
+      ]
+    },
+    {
+      "id": "arch_red_over",
+      "label": "over the red arch, back to the start",
+      "detect": {
+        "gate": {
+          "trigger": "arch_red.under",
+          "direction": "reverse",
+          "region": "over"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 31,
+          "section": "3.3.4",
+          "figure": "3.3.4",
+          "as_written": "the drone must fly over the red arch gate"
+        }
+      ],
+      "note": "crossing the arch's plane above the opening, against its pass direction"
+    },
+    {
+      "id": "keyhole_green",
+      "label": "through the green keyhole",
+      "detect": {
+        "gate": {
+          "trigger": "keyhole_green.through"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 24,
+          "section": "3.1.4",
+          "figure": "3.1.4"
+        }
+      ]
+    },
+    {
+      "id": "cube_large",
+      "label": "through the large cube",
+      "detect": {
+        "volume": {
+          "trigger": "cube_large.through"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 25,
+          "section": "3.1.6",
+          "as_written": "entered through any side of the cube and the drone exits the cube through one of the other three sides"
+        }
+      ]
+    },
+    {
+      "id": "mini_1",
+      "label": "through mini keyhole 1 (lowest)",
+      "detect": {
+        "gate": {
+          "trigger": "spiral.mini_1"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 26,
+          "section": "3.1.9",
+          "figure": "3.1.9"
+        }
+      ]
+    },
+    {
+      "id": "mini_2",
+      "label": "through mini keyhole 2 (middle)",
+      "detect": {
+        "gate": {
+          "trigger": "spiral.mini_2"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 26,
+          "section": "3.1.9",
+          "figure": "3.1.9"
+        }
+      ]
+    },
+    {
+      "id": "mini_3",
+      "label": "through mini keyhole 3 (highest)",
+      "detect": {
+        "gate": {
+          "trigger": "spiral.mini_3"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 26,
+          "section": "3.1.9",
+          "figure": "3.1.9"
+        }
+      ]
+    },
+    {
+      "id": "arch_blue",
+      "label": "under the blue arch",
+      "detect": {
+        "gate": {
+          "trigger": "arch_blue.under"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 23,
+          "section": "3.1.3",
+          "figure": "3.1.3"
+        }
+      ]
+    },
+    {
+      "id": "arch_blue_back",
+      "label": "under the blue arch again (back)",
+      "detect": {
+        "gate": {
+          "trigger": "arch_blue.under",
+          "direction": "reverse"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 27,
+          "section": "3.1.10",
+          "figure": "3.1.10",
+          "as_written": "Fly under the blue arch gate again."
+        }
+      ],
+      "note": "figure 3.1.10 shows the return pass going the other way"
+    },
+    {
+      "id": "keyhole_yellow",
+      "label": "through the yellow keyhole",
+      "detect": {
+        "gate": {
+          "trigger": "keyhole_yellow.through"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 24,
+          "section": "3.1.4",
+          "figure": "3.1.4"
+        }
+      ]
+    },
+    {
+      "id": "keyhole_yellow_over",
+      "label": "over the yellow keyhole (10 to 2 o'clock)",
+      "detect": {
+        "gate": {
+          "trigger": "keyhole_yellow.over"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 25,
+          "section": "3.1.7",
+          "as_written": "return by flying over the top of the gate between the 10 o'clock position and the 2 o'clock position"
+        }
+      ]
+    },
+    {
+      "id": "tunnel",
+      "label": "through the tunnel, top to bottom",
+      "detect": {
+        "through": {
+          "enter": "tunnel.top",
+          "exit": "tunnel.bottom"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 24,
+          "section": "3.1.5",
+          "figure": "3.1.5"
+        },
+        {
+          "doc": "manual",
+          "page": 27,
+          "section": "3.1.10",
+          "as_written": "Fly through the tunnel from top to bottom."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "takeoff",
+      "label": "Take off",
+      "points": 5,
+      "max": 1,
+      "kind": "takeoff",
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 22,
+          "section": "3.1",
+          "as_written": "Take off 5 points Once"
+        },
+        {
+          "doc": "manual",
+          "page": 23,
+          "section": "3.1.2"
+        }
+      ]
+    },
+    {
+      "id": "phase_1",
+      "label": "Phase 1",
+      "points": 5,
+      "kind": {
+        "phase": {
+          "steps": [
+            "arch_red",
+            "keyhole_green",
+            "cube_large"
+          ]
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 22,
+          "section": "3.1",
+          "as_written": "Phase 1 5 points Unlimited"
+        },
+        {
+          "doc": "manual",
+          "page": 25,
+          "section": "3.1.8",
+          "figure": "3.1.8"
+        }
+      ]
+    },
+    {
+      "id": "phase_2",
+      "label": "Phase 2",
+      "points": 10,
+      "kind": {
+        "phase": {
+          "steps": [
+            "mini_1",
+            "mini_2",
+            "mini_3"
+          ]
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 22,
+          "section": "3.1",
+          "as_written": "Phase 2 10 points Unlimited"
+        },
+        {
+          "doc": "manual",
+          "page": 26,
+          "section": "3.1.9",
+          "figure": "3.1.9"
+        }
+      ]
+    },
+    {
+      "id": "phase_3",
+      "label": "Phase 3",
+      "points": 15,
+      "kind": {
+        "phase": {
+          "steps": [
+            "arch_blue",
+            "keyhole_yellow",
+            "keyhole_yellow_over",
+            "keyhole_yellow",
+            "tunnel",
+            "arch_blue_back"
+          ]
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 22,
+          "section": "3.1",
+          "as_written": "Phase 3 15 points Unlimited"
+        },
+        {
+          "doc": "manual",
+          "page": 27,
+          "section": "3.1.10",
+          "figure": "3.1.10"
+        },
+        {
+          "doc": "manual",
+          "page": 25,
+          "section": "3.1.7"
+        }
+      ],
+      "note": "the loop around the yellow keyhole (3.1.7) is its three passes: through, back over the top, through again"
+    },
+    {
+      "id": "phase_4",
+      "label": "Phase 4",
+      "points": 10,
+      "kind": {
+        "phase": {
+          "steps": [
+            "mini_1",
+            "mini_2",
+            "mini_3"
+          ]
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 22,
+          "section": "3.1",
+          "as_written": "Phase 4 10 points Unlimited"
+        },
+        {
+          "doc": "manual",
+          "page": 27,
+          "section": "3.1.11"
+        }
+      ]
+    },
+    {
+      "id": "landing",
+      "label": "Landing",
+      "points": 0,
+      "max": 1,
+      "kind": {
+        "landing": {
+          "options": [
+            {
+              "id": "bullseye",
+              "label": "on a bullseye",
+              "points": 15,
+              "areas": [
+                "landing_pad.bullseye"
+              ],
+              "contact": "all_feet",
+              "cite": [
+                {
+                  "doc": "manual",
+                  "page": 28,
+                  "section": "3.1.14",
+                  "as_written": "The line of the ring is considered part of the bullseye."
+                }
+              ],
+              "note": "every foot that touches something is inside the bullseye disc (the trigger includes the line)"
+            },
+            {
+              "id": "cube",
+              "label": "on any cube",
+              "points": 10,
+              "areas": [
+                "cube_large.top",
+                "cube_small.top"
+              ],
+              "contact": "any_part",
+              "cite": [
+                {
+                  "doc": "manual",
+                  "page": 28,
+                  "section": "3.1.15",
+                  "as_written": "any part of the drone is touching the flat surface on the top of the cube"
+                }
+              ]
+            },
+            {
+              "id": "pad",
+              "label": "on a landing pad",
+              "points": 5,
+              "areas": [
+                "landing_pad.pad"
+              ],
+              "contact": "all_feet",
+              "alone": true,
+              "cite": [
+                {
+                  "doc": "manual",
+                  "page": 28,
+                  "section": "3.1.13",
+                  "as_written": "The drone is not touching any field element or game element."
+                }
+              ]
+            }
+          ],
+          "none": "none"
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 22,
+          "section": "3.1",
+          "as_written": "Once, regardless of landing location"
+        },
+        {
+          "doc": "manual",
+          "page": 27,
+          "section": "3.1.12"
+        },
+        {
+          "doc": "manual",
+          "page": 32,
+          "section": "3.3.5"
+        }
+      ],
+      "note": "judged when the timer reaches 0 (3.1.12): landed (Ready and still), not touching the floor, not upside down; a take off after the last landing leaves the drone not landed. options in order of points (3.1.1.3)"
+    }
+  ],
+  "path": {
+    "phases": [
+      "phase_1",
+      "phase_2",
+      "phase_3",
+      "phase_4"
+    ],
+    "repeat": [
+      "arch_red_over"
+    ],
+    "cite": [
+      {
+        "doc": "manual",
+        "page": 31,
+        "section": "3.3.2"
+      },
+      {
+        "doc": "manual",
+        "page": 31,
+        "section": "3.3.3",
+        "as_written": "they will not receive points for that phase"
+      },
+      {
+        "doc": "manual",
+        "page": 31,
+        "section": "3.3.4",
+        "figure": "3.3.4"
+      }
+    ],
+    "note": "a step of the current phase done before the expected one spoils the phase (no points); the drone has to return to the missed step. steps of other phases flown meanwhile don't count and don't spoil (assumed reading of 3.3.3)"
+  },
+  "manual": [
+    {
+      "id": "red_card",
+      "label": "Red card: zero score",
+      "effect": "zero_score",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 18,
+          "section": "1.6.3",
+          "as_written": "A team that receives a red card will earn zero points for the current match."
+        },
+        {
+          "doc": "manual",
+          "page": 32,
+          "section": "3.4.3"
+        }
+      ],
+      "note": "a referee's call"
+    },
+    {
+      "id": "grounded",
+      "label": "Drone grounded",
+      "effect": "grounded",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 20,
+          "section": "2.4.4"
+        },
+        {
+          "doc": "manual",
+          "page": 21,
+          "section": "2.4.5",
+          "as_written": "the team must land the drone immediately"
+        }
+      ],
+      "note": "nothing more counts for that drone, and it earns no landing points (assumed: a grounded drone no longer participates, manual 1.5.1 'Grounded')"
+    },
+    {
+      "id": "ruling",
+      "label": "Referee ruling: adjust a task count",
+      "effect": "adjust_task",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 23,
+          "section": "3.1.1.3",
+          "as_written": "the head referees should give teams the higher point value of the two options"
+        }
+      ],
+      "note": "for calls the sim can't measure cleanly: an edge-of-aperture pass, a loop seen from the referee's angle"
+    },
+    {
+      "id": "landing_ruling",
+      "label": "Referee ruling: landing outcome",
+      "effect": "set_outcome",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 27,
+          "section": "3.1.12"
+        },
+        {
+          "doc": "manual",
+          "page": 23,
+          "section": "3.1.1.3"
+        }
+      ]
+    },
+    {
+      "id": "foul",
+      "label": "Foul (notice)",
+      "effect": "notice",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 18,
+          "section": "1.6"
+        }
+      ]
+    },
+    {
+      "id": "touched_drone",
+      "label": "Team touched the drone (reset needed)",
+      "effect": "notice",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 32,
+          "section": "3.3.6"
+        },
+        {
+          "doc": "manual",
+          "page": 34,
+          "section": "4.1.2"
+        }
+      ],
+      "note": "the team has to reset before more points count (solo autonomous 4.1.2); in solo piloting the drone may not be touched"
+    }
+  ],
+  "engine": {
+    "crash_impact_speed": {
+      "value": 1.5,
+      "unit": "m/s",
+      "source": "assumed",
+      "note": "faster than a firm landing (about 0.5 m/s) and slower than an emergency stop from 1 m (4.4 m/s)"
+    },
+    "rest_speed": {
+      "value": 0.05,
+      "unit": "m/s",
+      "source": "assumed",
+      "note": "well under any commanded motion"
+    },
+    "rest_time": {
+      "value": 0.5,
+      "unit": "s",
+      "source": "assumed",
+      "note": "long enough to tell a touch from a stop"
+    },
+    "surface_tolerance": {
+      "value": 0.02,
+      "unit": "m",
+      "source": "assumed",
+      "note": "foot contact height slop: thin pads, mats and the contact solver's penetration"
+    },
+    "flight_zone_margin": {
+      "value": 0.5,
+      "unit": "m",
+      "source": "assumed",
+      "note": "solo field flight zone = outer edges of the elements (manual 1.5.1); the element poses are their centres, so a margin covers their size"
+    }
+  },
+  "cite": [
+    {
+      "doc": "manual",
+      "page": 22,
+      "section": "3.1"
+    },
+    {
+      "doc": "manual",
+      "page": 31,
+      "section": "3.3"
+    }
+  ]
+}

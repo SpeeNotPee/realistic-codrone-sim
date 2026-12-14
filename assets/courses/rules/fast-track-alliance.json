@@ -1,0 +1,566 @@
+{
+  "format": 1,
+  "mission": "alliance",
+  "name": "Fast Track: Alliance (Teamwork)",
+  "season": "Mission 2027: Fast Track (2026-2027)",
+  "version": "1.0.0",
+  "description": "Mission 2027: Fast Track alliance/teamwork: balls in goals with the goal bonus, balls in scoring zones, bean bags cleared, the flight path in the last 30 s, cube landings.",
+  "sources": {
+    "manual": {
+      "title": "ADC Mission 2027: Fast Track Game Manual",
+      "version": "1.2",
+      "date": "2026-11-10",
+      "file": "reference/adc-manual-v1.2.pdf"
+    }
+  },
+  "drones": 2,
+  "timing": {
+    "length": {
+      "value": 90.0,
+      "unit": "s",
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5",
+          "as_written": "90 seconds"
+        }
+      ]
+    },
+    "countdown": {
+      "value": 3.0,
+      "unit": "s",
+      "source": "assumed",
+      "note": "the manual gives no start countdown; a short one so pilots see the start coming (field check: what the event's timer app does)"
+    },
+    "resets": false,
+    "cite": [
+      {
+        "doc": "manual",
+        "page": 42,
+        "section": "5.3.1",
+        "as_written": "Points scored after the timer reaches 0 will be deducted"
+      }
+    ]
+  },
+  "events": [
+    {
+      "id": "keyhole_green",
+      "label": "through the green keyhole",
+      "detect": {
+        "gate": {
+          "trigger": "keyhole_green.through"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 40,
+          "section": "5.1.5",
+          "figure": "5.1.5"
+        }
+      ]
+    },
+    {
+      "id": "keyhole_yellow",
+      "label": "through the yellow keyhole",
+      "detect": {
+        "gate": {
+          "trigger": "keyhole_yellow.through"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 40,
+          "section": "5.1.5",
+          "figure": "5.1.5"
+        }
+      ]
+    },
+    {
+      "id": "arch_blue",
+      "label": "under the blue arch",
+      "detect": {
+        "gate": {
+          "trigger": "arch_blue.under"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 40,
+          "section": "5.1.5",
+          "figure": "5.1.5"
+        }
+      ]
+    },
+    {
+      "id": "arch_red",
+      "label": "around and under the red arch",
+      "detect": {
+        "gate": {
+          "trigger": "arch_red.under"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 40,
+          "section": "5.1.5",
+          "figure": "5.1.5",
+          "as_written": "Fly around and under the red arch gate."
+        }
+      ]
+    },
+    {
+      "id": "arch_blue_back",
+      "label": "under the blue arch again",
+      "detect": {
+        "gate": {
+          "trigger": "arch_blue.under",
+          "direction": "reverse"
+        }
+      },
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 40,
+          "section": "5.1.5",
+          "figure": "5.1.5",
+          "as_written": "Fly under the blue arch gate again."
+        }
+      ],
+      "note": "assumed from figure 5.1.5 (drawn before the v1.2 layout change): the path comes back from the red arch, so the second pass goes the other way"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "goal_1",
+      "label": "Balls in goal 1",
+      "points": 2,
+      "kind": {
+        "pieces": {
+          "goal": "goal_1"
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1",
+          "as_written": "Each ball in a goal 2 points"
+        },
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1.1"
+        }
+      ]
+    },
+    {
+      "id": "goal_2",
+      "label": "Balls in goal 2",
+      "points": 2,
+      "kind": {
+        "pieces": {
+          "goal": "goal_2"
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1",
+          "as_written": "Each ball in a goal 2 points"
+        },
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1.1"
+        }
+      ]
+    },
+    {
+      "id": "goal_3",
+      "label": "Balls in goal 3",
+      "points": 2,
+      "kind": {
+        "pieces": {
+          "goal": "goal_3"
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1",
+          "as_written": "Each ball in a goal 2 points"
+        },
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1.1"
+        }
+      ]
+    },
+    {
+      "id": "goal_4",
+      "label": "Balls in goal 4",
+      "points": 2,
+      "kind": {
+        "pieces": {
+          "goal": "goal_4"
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1",
+          "as_written": "Each ball in a goal 2 points"
+        },
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1.1"
+        }
+      ]
+    },
+    {
+      "id": "goal_bonus",
+      "label": "Goal bonus",
+      "points": 5,
+      "kind": {
+        "min_of": [
+          "goal_1",
+          "goal_2",
+          "goal_3",
+          "goal_4"
+        ]
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1",
+          "as_written": "5 x the number of balls in the goal with the fewest balls scored"
+        },
+        {
+          "doc": "manual",
+          "page": 38,
+          "section": "5.1.2"
+        }
+      ],
+      "note": "'Max per match 1' in the table: one bonus, worth 5 per ball of the emptiest goal"
+    },
+    {
+      "id": "scoring_zone",
+      "label": "Balls in a scoring zone",
+      "points": 1,
+      "kind": {
+        "pieces": "scoring_zone"
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1",
+          "as_written": "Each ball in a scoring zone 1 point"
+        },
+        {
+          "doc": "manual",
+          "page": 39,
+          "section": "5.1.3"
+        }
+      ]
+    },
+    {
+      "id": "bean_bag",
+      "label": "Bean bags cleared",
+      "points": 10,
+      "max": 2,
+      "kind": {
+        "pieces": "bean_bags_cleared"
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1",
+          "as_written": "Each bean bag cleared 10 points 2"
+        },
+        {
+          "doc": "manual",
+          "page": 39,
+          "section": "5.1.4"
+        }
+      ]
+    },
+    {
+      "id": "flight_path",
+      "label": "Completed flight path",
+      "points": 10,
+      "max": 2,
+      "max_per_drone": 1,
+      "kind": {
+        "sequence": {
+          "steps": [
+            "keyhole_green",
+            "keyhole_yellow",
+            "arch_blue",
+            "arch_red",
+            "arch_blue_back"
+          ],
+          "strict": {
+            "other_tasks": false,
+            "own_gates": true,
+            "touch": true
+          },
+          "final_seconds": 30.0
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1",
+          "as_written": "Completed flight path 10 points 1 per drone"
+        },
+        {
+          "doc": "manual",
+          "page": 40,
+          "section": "5.1.5",
+          "as_written": "Any deviation in order, direction, or gate interaction will result in the attempt being incomplete"
+        }
+      ],
+      "note": "only during the final 30 s; a pass through one of the path's gates that isn't the next step, or touching one of them, voids the attempt"
+    },
+    {
+      "id": "landing",
+      "label": "Landing",
+      "points": 0,
+      "kind": {
+        "landing": {
+          "options": [
+            {
+              "id": "small_cube",
+              "label": "on the small cube",
+              "points": 20,
+              "areas": [
+                "cube_small_1.top"
+              ],
+              "contact": "any_part",
+              "max_per_area": 1,
+              "max_drones": 1,
+              "cite": [
+                {
+                  "doc": "manual",
+                  "page": 37,
+                  "section": "5.1",
+                  "as_written": "20 points on a small cube"
+                },
+                {
+                  "doc": "manual",
+                  "page": 41,
+                  "section": "5.1.6"
+                }
+              ]
+            },
+            {
+              "id": "large_cube",
+              "label": "on the large cube",
+              "points": 15,
+              "areas": [
+                "cube_large_1.top"
+              ],
+              "contact": "any_part",
+              "max_per_area": 1,
+              "max_drones": 1,
+              "cite": [
+                {
+                  "doc": "manual",
+                  "page": 37,
+                  "section": "5.1",
+                  "as_written": "15 points on a large cube"
+                },
+                {
+                  "doc": "manual",
+                  "page": 41,
+                  "section": "5.1.6"
+                }
+              ]
+            }
+          ],
+          "none": "none"
+        }
+      },
+      "source": "official",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 37,
+          "section": "5.1"
+        },
+        {
+          "doc": "manual",
+          "page": 41,
+          "section": "5.1.6",
+          "as_written": "only one drone will be considered landed"
+        }
+      ],
+      "note": "per drone, judged when the timer reaches 0 (3.1.12, 3.1.15); when two drones share a cube the one that landed first counts"
+    }
+  ],
+  "manual": [
+    {
+      "id": "red_card",
+      "label": "Red card: zero score",
+      "effect": "zero_score",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 18,
+          "section": "1.6.3",
+          "as_written": "A team that receives a red card will earn zero points for the current match."
+        },
+        {
+          "doc": "manual",
+          "page": 32,
+          "section": "3.4.3"
+        }
+      ],
+      "note": "a referee's call. in an alliance match only the red-carded team scores 0; the sim shows one alliance score"
+    },
+    {
+      "id": "grounded",
+      "label": "Drone grounded",
+      "effect": "grounded",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 20,
+          "section": "2.4.4"
+        },
+        {
+          "doc": "manual",
+          "page": 21,
+          "section": "2.4.5",
+          "as_written": "the team must land the drone immediately"
+        }
+      ],
+      "note": "nothing more counts for that drone, and it earns no landing points (assumed: a grounded drone no longer participates, manual 1.5.1 'Grounded')"
+    },
+    {
+      "id": "ruling",
+      "label": "Referee ruling: adjust a task count",
+      "effect": "adjust_task",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 23,
+          "section": "3.1.1.3",
+          "as_written": "the head referees should give teams the higher point value of the two options"
+        }
+      ],
+      "note": "for calls the sim can't measure cleanly: an edge-of-aperture pass, a loop seen from the referee's angle"
+    },
+    {
+      "id": "landing_ruling",
+      "label": "Referee ruling: landing outcome",
+      "effect": "set_outcome",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 27,
+          "section": "3.1.12"
+        },
+        {
+          "doc": "manual",
+          "page": 23,
+          "section": "3.1.1.3"
+        }
+      ]
+    },
+    {
+      "id": "foul",
+      "label": "Foul (notice)",
+      "effect": "notice",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 18,
+          "section": "1.6"
+        }
+      ]
+    },
+    {
+      "id": "vo_pushed_ball",
+      "label": "Visual observer pushed a ball (red card)",
+      "effect": "zero_score",
+      "cite": [
+        {
+          "doc": "manual",
+          "page": 43,
+          "section": "5.3.4.1",
+          "as_written": "will be considered a foul and will result in a red card for that team"
+        }
+      ],
+      "note": "intent is the referee's judgment; the sim can't tell a push from a natural roll"
+    }
+  ],
+  "engine": {
+    "crash_impact_speed": {
+      "value": 1.5,
+      "unit": "m/s",
+      "source": "assumed",
+      "note": "faster than a firm landing (about 0.5 m/s) and slower than an emergency stop from 1 m (4.4 m/s)"
+    },
+    "rest_speed": {
+      "value": 0.05,
+      "unit": "m/s",
+      "source": "assumed",
+      "note": "well under any commanded motion"
+    },
+    "rest_time": {
+      "value": 0.5,
+      "unit": "s",
+      "source": "assumed",
+      "note": "long enough to tell a touch from a stop"
+    },
+    "surface_tolerance": {
+      "value": 0.02,
+      "unit": "m",
+      "source": "assumed",
+      "note": "foot contact height slop: thin pads, mats and the contact solver's penetration"
+    },
+    "flight_zone_margin": {
+      "value": 0.5,
+      "unit": "m",
+      "source": "assumed",
+      "note": "solo field flight zone = outer edges of the elements (manual 1.5.1); the element poses are their centres, so a margin covers their size"
+    }
+  },
+  "cite": [
+    {
+      "doc": "manual",
+      "page": 37,
+      "section": "5.1"
+    },
+    {
+      "doc": "manual",
+      "page": 42,
+      "section": "5.3"
+    }
+  ],
+  "note": "piece counts (goals, scoring zones, bean bags) come from the game piece model and freeze when the timer reaches 0"
+}

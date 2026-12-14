@@ -1,0 +1,1397 @@
+{
+  "source": {
+    "url": "https://games.recf.org/adc/calculator",
+    "captured": "2026-12-14T17:24:14.811Z",
+    "method": "headless chromium (Chrome/156.0.8078.80) driven by puppeteer-core 26.1.0: fresh page per case, real mouse clicks on the calculator's own buttons, total read from the rendered score card",
+    "bundle_hash": "sha256:ea55cbd3ca40d7b91b8fd4d426e3fe2b62f779cd036d0a3d0fa14604631095ad",
+    "bundle_files": {
+      "/_next/static/chunks/0-hyhqzqaafek.js": "sha256:ea55cbd3ca40d7b91b8fd4d426e3fe2b62f779cd036d0a3d0fa14604631095ad",
+      "/_next/static/chunks/261yl04axgmtj.js": "sha256:3fb1e12c1baec1df4600852136aa4d54f7a9b01bab51d9118460e74e37341acd"
+    },
+    "manual_version": "1.2",
+    "manual_url": "https://games.recf.org/adc/1.2",
+    "calculator_tab": "Autonomous",
+    "served_config": {
+      "teamwork": {
+        "ballInGoal": 2,
+        "goalBonusPerBall": 5,
+        "ballInScoringZone": 1,
+        "beanBagCleared": 10,
+        "flightPathComplete": 10,
+        "landingSmallCube": 20,
+        "landingLargeCube": 15
+      },
+      "auto": {
+        "takeoff": 5,
+        "archGate": 5,
+        "keyholeGreen": 10,
+        "keyholeYellow": 20,
+        "flyThroughCube": 25,
+        "smallKeyhole": 15,
+        "spiralBonus": 10,
+        "tunnel": 15,
+        "landingCube": 10,
+        "landingPad": 5,
+        "landingBullseye": 15
+      },
+      "piloting": {
+        "takeoff": 5,
+        "phase1": 5,
+        "phase2": 10,
+        "phase3": 15,
+        "phase4": 10,
+        "landingCube": 10,
+        "landingPad": 5,
+        "landingBullseye": 15
+      },
+      "limits": {
+        "balls": 40,
+        "beanBags": 2,
+        "flightPaths": 2,
+        "autoMaxPerTask": 2
+      },
+      "timer": {
+        "teamworkSeconds": 90,
+        "autoSeconds": 180,
+        "pilotingSeconds": 60,
+        "midMatchSoundSeconds": [
+          30
+        ]
+      }
+    },
+    "storage_restore_probe": [
+      {
+        "stored": {
+          "mode": "teamwork",
+          "goals": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "beanBags": 5,
+          "flightPaths": 4
+        },
+        "shown_total": 480,
+        "shown_bonus": "Bonus +150"
+      },
+      {
+        "stored": {
+          "mode": "auto",
+          "autoArchRed": 7,
+          "autoTakeoff": true
+        },
+        "shown_total": 40,
+        "shown_bonus": null
+      }
+    ]
+  },
+  "mission": "solo_autonomous",
+  "cases": [
+    {
+      "name": "all_zero",
+      "description": "nothing entered",
+      "actions": [],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "0"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 0
+    },
+    {
+      "name": "takeoff_only",
+      "description": "take off checked",
+      "actions": [
+        {
+          "toggle": "Take off"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": true,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "arch_red_once",
+      "description": "fly under red arch gate once, nothing else",
+      "actions": [
+        {
+          "plus": "Fly under red arch gate",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 1,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 1,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "arch_blue_once",
+      "description": "fly under blue arch gate once, nothing else",
+      "actions": [
+        {
+          "plus": "Fly under blue arch gate",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 1,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 1,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "keyhole_green_once",
+      "description": "fly through green keyhole gate once, nothing else",
+      "actions": [
+        {
+          "plus": "Fly through green keyhole gate",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 1,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "10"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 1,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10
+    },
+    {
+      "name": "keyhole_yellow_once",
+      "description": "fly through yellow keyhole gate once, nothing else",
+      "actions": [
+        {
+          "plus": "Fly through yellow keyhole gate",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 1,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "20"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 1,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 20
+    },
+    {
+      "name": "cube_large_once",
+      "description": "fly through the large cube once, nothing else",
+      "actions": [
+        {
+          "plus": "Fly through the large cube",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 1,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "25"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 1,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 25
+    },
+    {
+      "name": "mini_keyhole_1_once",
+      "description": "mini keyhole #1 (lowest) once, nothing else",
+      "actions": [
+        {
+          "plus": "Mini keyhole #1 (lowest)",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 1,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "15"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 1,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    },
+    {
+      "name": "mini_keyhole_2_once",
+      "description": "mini keyhole #2 (middle) once, nothing else",
+      "actions": [
+        {
+          "plus": "Mini keyhole #2 (middle)",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 1,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "15"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 1,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    },
+    {
+      "name": "mini_keyhole_3_once",
+      "description": "mini keyhole #3 (top) once, nothing else",
+      "actions": [
+        {
+          "plus": "Mini keyhole #3 (top)",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 1,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "15"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 1,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    },
+    {
+      "name": "spiral_bonus_once",
+      "description": "spiral bonus once, nothing else",
+      "actions": [
+        {
+          "plus": "Spiral bonus",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 1,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "10"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 1,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10,
+      "note": "manual 4.2.2: the spiral bonus needs mini keyholes 1, 2, 3 in order. the calculator scores it alone"
+    },
+    {
+      "name": "tunnel_once",
+      "description": "fly through tunnel once, nothing else",
+      "actions": [
+        {
+          "plus": "Fly through tunnel",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 1,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "15"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 1
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    },
+    {
+      "name": "landing_pad",
+      "description": "landing on the pad only",
+      "actions": [
+        {
+          "landing": "Pad"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "pad"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "pad"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "landing_cube",
+      "description": "landing on a cube only",
+      "actions": [
+        {
+          "landing": "Cube"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "cube"
+      },
+      "shown": {
+        "total": "10"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "cube"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 10
+    },
+    {
+      "name": "landing_bullseye",
+      "description": "landing on the bullseye only",
+      "actions": [
+        {
+          "landing": "Bullseye"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "bullseye"
+      },
+      "shown": {
+        "total": "15"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "bullseye"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    },
+    {
+      "name": "landing_none_after_unpick",
+      "description": "take off, bullseye picked then picked again (back to none)",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "landing": "Bullseye"
+        },
+        {
+          "landing": "Bullseye"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": true,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "5"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 5
+    },
+    {
+      "name": "arch_red_cap",
+      "description": "red arch + clicked five times; the calculator stops at 2",
+      "actions": [
+        {
+          "plus": "Fly under red arch gate",
+          "n": 5
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 2,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "attempted": {
+        "autoArchRed": 5
+      },
+      "shown": {
+        "total": "10",
+        "increase_disabled": [
+          "Fly under red arch gate"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 5,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "attempted",
+      "expected_total": 10
+    },
+    {
+      "name": "every_task_three_times_capped",
+      "description": "take off, every repeatable task clicked three times (stops at 2 each), bullseye",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "plus": "Fly under red arch gate",
+          "n": 3
+        },
+        {
+          "plus": "Fly under blue arch gate",
+          "n": 3
+        },
+        {
+          "plus": "Fly through green keyhole gate",
+          "n": 3
+        },
+        {
+          "plus": "Fly through yellow keyhole gate",
+          "n": 3
+        },
+        {
+          "plus": "Fly through the large cube",
+          "n": 3
+        },
+        {
+          "plus": "Mini keyhole #1 (lowest)",
+          "n": 3
+        },
+        {
+          "plus": "Mini keyhole #2 (middle)",
+          "n": 3
+        },
+        {
+          "plus": "Mini keyhole #3 (top)",
+          "n": 3
+        },
+        {
+          "plus": "Spiral bonus",
+          "n": 3
+        },
+        {
+          "plus": "Fly through tunnel",
+          "n": 3
+        },
+        {
+          "landing": "Bullseye"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": true,
+        "autoArchRed": 2,
+        "autoArchBlue": 2,
+        "autoKeyholeGreen": 2,
+        "autoKeyholeYellow": 2,
+        "autoCube": 2,
+        "autoSmall1": 2,
+        "autoSmall2": 2,
+        "autoSmall3": 2,
+        "autoSpiral": 2,
+        "autoTunnel": 2,
+        "autoLanding": "bullseye"
+      },
+      "attempted": {
+        "autoArchRed": 3,
+        "autoArchBlue": 3,
+        "autoKeyholeGreen": 3,
+        "autoKeyholeYellow": 3,
+        "autoCube": 3,
+        "autoSmall1": 3,
+        "autoSmall2": 3,
+        "autoSmall3": 3,
+        "autoSpiral": 3,
+        "autoTunnel": 3
+      },
+      "shown": {
+        "total": "290",
+        "increase_disabled": [
+          "Fly under red arch gate",
+          "Fly under blue arch gate",
+          "Fly through green keyhole gate",
+          "Fly through yellow keyhole gate",
+          "Mini keyhole #1 (lowest)",
+          "Mini keyhole #2 (middle)",
+          "Mini keyhole #3 (top)",
+          "Spiral bonus",
+          "Fly through the large cube",
+          "Fly through tunnel"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "arch_red": 3,
+          "arch_blue": 3,
+          "keyhole_green": 3,
+          "keyhole_yellow": 3,
+          "cube_large": 3,
+          "mini_keyhole_1": 3,
+          "mini_keyhole_2": 3,
+          "mini_keyhole_3": 3,
+          "spiral_bonus": 3,
+          "tunnel": 3
+        },
+        "outcomes": {
+          "landing": [
+            "bullseye"
+          ]
+        }
+      },
+      "tally_from": "attempted",
+      "expected_total": 290
+    },
+    {
+      "name": "max_every_task_twice_bullseye",
+      "description": "maximum: take off, every repeatable task twice, bullseye",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "plus": "Fly under red arch gate",
+          "n": 2
+        },
+        {
+          "plus": "Fly under blue arch gate",
+          "n": 2
+        },
+        {
+          "plus": "Fly through green keyhole gate",
+          "n": 2
+        },
+        {
+          "plus": "Fly through yellow keyhole gate",
+          "n": 2
+        },
+        {
+          "plus": "Fly through the large cube",
+          "n": 2
+        },
+        {
+          "plus": "Mini keyhole #1 (lowest)",
+          "n": 2
+        },
+        {
+          "plus": "Mini keyhole #2 (middle)",
+          "n": 2
+        },
+        {
+          "plus": "Mini keyhole #3 (top)",
+          "n": 2
+        },
+        {
+          "plus": "Spiral bonus",
+          "n": 2
+        },
+        {
+          "plus": "Fly through tunnel",
+          "n": 2
+        },
+        {
+          "landing": "Bullseye"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": true,
+        "autoArchRed": 2,
+        "autoArchBlue": 2,
+        "autoKeyholeGreen": 2,
+        "autoKeyholeYellow": 2,
+        "autoCube": 2,
+        "autoSmall1": 2,
+        "autoSmall2": 2,
+        "autoSmall3": 2,
+        "autoSpiral": 2,
+        "autoTunnel": 2,
+        "autoLanding": "bullseye"
+      },
+      "shown": {
+        "total": "290",
+        "increase_disabled": [
+          "Fly under red arch gate",
+          "Fly under blue arch gate",
+          "Fly through green keyhole gate",
+          "Fly through yellow keyhole gate",
+          "Mini keyhole #1 (lowest)",
+          "Mini keyhole #2 (middle)",
+          "Mini keyhole #3 (top)",
+          "Spiral bonus",
+          "Fly through the large cube",
+          "Fly through tunnel"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "arch_red": 2,
+          "arch_blue": 2,
+          "keyhole_green": 2,
+          "keyhole_yellow": 2,
+          "cube_large": 2,
+          "mini_keyhole_1": 2,
+          "mini_keyhole_2": 2,
+          "mini_keyhole_3": 2,
+          "spiral_bonus": 2,
+          "tunnel": 2
+        },
+        "outcomes": {
+          "landing": [
+            "bullseye"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 290
+    },
+    {
+      "name": "spiral_run_pad",
+      "description": "take off, mini keyholes 1-3 once with the spiral bonus, pad",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "plus": "Mini keyhole #1 (lowest)",
+          "n": 1
+        },
+        {
+          "plus": "Mini keyhole #2 (middle)",
+          "n": 1
+        },
+        {
+          "plus": "Mini keyhole #3 (top)",
+          "n": 1
+        },
+        {
+          "plus": "Spiral bonus",
+          "n": 1
+        },
+        {
+          "landing": "Pad"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": true,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 1,
+        "autoSmall2": 1,
+        "autoSmall3": 1,
+        "autoSpiral": 1,
+        "autoTunnel": 0,
+        "autoLanding": "pad"
+      },
+      "shown": {
+        "total": "65"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 1,
+          "mini_keyhole_2": 1,
+          "mini_keyhole_3": 1,
+          "spiral_bonus": 1,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "pad"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 65
+    },
+    {
+      "name": "gates_cube_tunnel_cube_landing",
+      "description": "take off, each arch and keyhole gate once, large cube once, tunnel once, cube landing",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "plus": "Fly under red arch gate",
+          "n": 1
+        },
+        {
+          "plus": "Fly under blue arch gate",
+          "n": 1
+        },
+        {
+          "plus": "Fly through green keyhole gate",
+          "n": 1
+        },
+        {
+          "plus": "Fly through yellow keyhole gate",
+          "n": 1
+        },
+        {
+          "plus": "Fly through the large cube",
+          "n": 1
+        },
+        {
+          "plus": "Fly through tunnel",
+          "n": 1
+        },
+        {
+          "landing": "Cube"
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": true,
+        "autoArchRed": 1,
+        "autoArchBlue": 1,
+        "autoKeyholeGreen": 1,
+        "autoKeyholeYellow": 1,
+        "autoCube": 1,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 1,
+        "autoLanding": "cube"
+      },
+      "shown": {
+        "total": "95"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 1,
+          "arch_red": 1,
+          "arch_blue": 1,
+          "keyhole_green": 1,
+          "keyhole_yellow": 1,
+          "cube_large": 1,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 1
+        },
+        "outcomes": {
+          "landing": [
+            "cube"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 95
+    },
+    {
+      "name": "takeoff_after_resets",
+      "description": "a tally with three take offs (one per reset); the calculator has a once-per-match checkbox",
+      "actions": [
+        {
+          "toggle": "Take off"
+        },
+        {
+          "plus": "Fly through yellow keyhole gate",
+          "n": 2
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": true,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 2,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 0,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "45",
+        "increase_disabled": [
+          "Fly through yellow keyhole gate"
+        ]
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 3,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 2,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 0
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "mapping",
+      "expected_total": 45,
+      "note": "the calculator cannot enter a second take off (checkbox). manual 4.2: take off max 1, even with resets (4.1.3)"
+    },
+    {
+      "name": "tunnel_plus_two_minus_one",
+      "description": "tunnel raised to 2 then lowered to 1",
+      "actions": [
+        {
+          "plus": "Fly through tunnel",
+          "n": 2
+        },
+        {
+          "minus": "Fly through tunnel",
+          "n": 1
+        }
+      ],
+      "inputs": {
+        "autoTakeoff": false,
+        "autoArchRed": 0,
+        "autoArchBlue": 0,
+        "autoKeyholeGreen": 0,
+        "autoKeyholeYellow": 0,
+        "autoCube": 0,
+        "autoSmall1": 0,
+        "autoSmall2": 0,
+        "autoSmall3": 0,
+        "autoSpiral": 0,
+        "autoTunnel": 1,
+        "autoLanding": "none"
+      },
+      "shown": {
+        "total": "15"
+      },
+      "tally": {
+        "counts": {
+          "takeoff": 0,
+          "arch_red": 0,
+          "arch_blue": 0,
+          "keyhole_green": 0,
+          "keyhole_yellow": 0,
+          "cube_large": 0,
+          "mini_keyhole_1": 0,
+          "mini_keyhole_2": 0,
+          "mini_keyhole_3": 0,
+          "spiral_bonus": 0,
+          "tunnel": 1
+        },
+        "outcomes": {
+          "landing": [
+            "none"
+          ]
+        }
+      },
+      "tally_from": "calculator_state",
+      "expected_total": 15
+    }
+  ]
+}

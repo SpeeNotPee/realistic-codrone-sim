@@ -13,12 +13,14 @@
 //! - `physics`: the 1 kHz thread that owns the sims (time scale, pause)
 //! - `pilot`: the emulated controller firmware for a pilot's sticks and buttons
 //! - `server`, `control`, `discovery`, `args`, `emulator`: the runtime
+//! - `course`: courses and matches; the physics thread runs the scoring (M5)
 //!
 //! docs/emulator.md describes the behaviour and every assumption.
 
 pub mod args;
 pub mod colors;
 pub mod control;
+pub mod course;
 pub mod device;
 pub mod discovery;
 pub mod emulator;
@@ -31,6 +33,8 @@ pub mod screen;
 pub mod server;
 
 pub use args::{Config, Edition};
+pub use courses::matchflow::{MatchOptions, MatchPhase, MatchState};
+pub use courses::scoring::ManualEntry;
 pub use device::SoundEvent;
 pub use emulator::{Emulator, LinkStats, PilotSender, ScreenView};
 pub use pilot::PilotStatus;

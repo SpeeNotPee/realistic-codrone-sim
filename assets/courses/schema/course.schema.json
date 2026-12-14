@@ -1,0 +1,981 @@
+{
+  "$defs": {
+    "AngleUnit": { "enum": ["deg", "rad"], "type": "string" },
+    "Better": { "enum": ["higher", "lower"], "type": "string" },
+    "Cite": {
+      "additionalProperties": false,
+      "description": "a page of a source document",
+      "properties": {
+        "as_written": {
+          "description": "the original wording or number, e.g. \"approximately 102\\\"\"",
+          "type": ["string", "null"]
+        },
+        "doc": { "description": "a key of `meta.sources`", "type": "string" },
+        "figure": { "type": ["string", "null"] },
+        "note": { "type": ["string", "null"] },
+        "page": {
+          "description": "pdf page (the printed page number is the same in the RECF documents)",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "section": { "type": ["string", "null"] }
+      },
+      "required": ["doc", "page"],
+      "type": "object"
+    },
+    "CourseKind": {
+      "oneOf": [
+        {
+          "const": "competition",
+          "description": "an official field and mission",
+          "type": "string"
+        },
+        { "const": "drill", "description": "a practice drill", "type": "string" },
+        {
+          "const": "free_flight",
+          "description": "free flight (the field enclosure only)",
+          "type": "string"
+        },
+        {
+          "const": "custom",
+          "description": "something a pilot built in the sandbox or the editor",
+          "type": "string"
+        }
+      ]
+    },
+    "Detector": {
+      "description": "how an event is detected",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "the drone's centre crossed a Gate trigger's plane in `region` going\n`direction`, and then no part of the drone remains in the plane",
+          "properties": {
+            "gate": {
+              "properties": {
+                "direction": { "$ref": "#/$defs/Direction" },
+                "region": { "$ref": "#/$defs/Region" },
+                "trigger": { "type": "string" }
+              },
+              "required": ["trigger"],
+              "type": "object"
+            }
+          },
+          "required": ["gate"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "all of the drone went in through one side of a Volume trigger and it\nleft through one of the other sides",
+          "properties": {
+            "volume": {
+              "properties": { "trigger": { "type": "string" } },
+              "required": ["trigger"],
+              "type": "object"
+            }
+          },
+          "required": ["volume"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "in through the `enter` gate, out through the `exit` gate (both\nforward), without going back out through `enter` in between",
+          "properties": {
+            "through": {
+              "properties": { "enter": { "type": "string" }, "exit": { "type": "string" } },
+              "required": ["enter", "exit"],
+              "type": "object"
+            }
+          },
+          "required": ["through"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "the drone came to rest touching a Landing trigger's area",
+          "properties": {
+            "touchdown": {
+              "properties": { "trigger": { "type": "string" } },
+              "required": ["trigger"],
+              "type": "object"
+            }
+          },
+          "required": ["touchdown"],
+          "type": "object"
+        }
+      ]
+    },
+    "Direction": {
+      "description": "which way through a gate, relative to its trigger's normal",
+      "oneOf": [
+        { "enum": ["any"], "type": "string" },
+        {
+          "const": "forward",
+          "description": "along the normal (the element's pass direction)",
+          "type": "string"
+        },
+        { "const": "reverse", "description": "against it", "type": "string" }
+      ]
+    },
+    "DistanceScore": {
+      "additionalProperties": false,
+      "description": "points by distance: `max_points` at 0, falling linearly to 0 at `zero_at`\n(rounded). the task's count is the points; each target scores once",
+      "properties": {
+        "at": { "$ref": "#/$defs/MeasureAt" },
+        "avoid": {
+          "description": "element ids: touching one first spends every target unscored (0)",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "max_points": { "format": "double", "type": "number" },
+        "measure": { "$ref": "#/$defs/Measure" },
+        "targets": {
+          "description": "Landing or Zone triggers",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "zero_at": { "description": "m", "format": "double", "type": "number" }
+      },
+      "required": ["targets", "measure", "at", "max_points", "zero_at"],
+      "type": "object"
+    },
+    "DrillResult": {
+      "additionalProperties": false,
+      "properties": {
+        "better": { "$ref": "#/$defs/Better" },
+        "kind": { "$ref": "#/$defs/ResultKind" },
+        "label": { "type": "string" }
+      },
+      "required": ["kind", "better", "label"],
+      "type": "object"
+    },
+    "Element": {
+      "additionalProperties": false,
+      "description": "one placed element. `type` is a key of the element library; `params`\noverride the library's defaults (same names, the course's units)",
+      "properties": {
+        "cite": { "default": [], "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "id": { "type": "string" },
+        "note": { "type": ["string", "null"] },
+        "params": { "additionalProperties": true, "type": "object" },
+        "pose": { "$ref": "#/$defs/Pose" },
+        "source": { "anyOf": [{ "$ref": "#/$defs/Source" }, { "type": "null" }] },
+        "type": { "type": "string" }
+      },
+      "required": ["id", "type", "pose"],
+      "type": "object"
+    },
+    "EngineSettings": {
+      "additionalProperties": false,
+      "description": "detection thresholds. none of them is in the manual",
+      "properties": {
+        "crash_impact_speed": {
+          "$ref": "#/$defs/Quantity",
+          "description": "an impact faster than this is a crash, m/s"
+        },
+        "flight_zone_margin": {
+          "$ref": "#/$defs/Quantity",
+          "description": "fields without a perimeter: the flight zone is the elements' extent\nplus this, m"
+        },
+        "rest_speed": {
+          "$ref": "#/$defs/Quantity",
+          "description": "slower than this the drone is at rest, m/s"
+        },
+        "rest_time": {
+          "$ref": "#/$defs/Quantity",
+          "description": "how long it has to stay that slow to count as at rest, s"
+        },
+        "surface_tolerance": {
+          "$ref": "#/$defs/Quantity",
+          "description": "a foot this close to a surface's height touches it, m"
+        }
+      },
+      "required": [
+        "crash_impact_speed",
+        "rest_speed",
+        "rest_time",
+        "surface_tolerance",
+        "flight_zone_margin"
+      ],
+      "type": "object"
+    },
+    "EventSpec": {
+      "additionalProperties": false,
+      "description": "a named detection the tasks refer to",
+      "properties": {
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "detect": { "$ref": "#/$defs/Detector" },
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "note": { "type": ["string", "null"] }
+      },
+      "required": ["id", "label", "detect"],
+      "type": "object"
+    },
+    "Field": {
+      "additionalProperties": false,
+      "properties": {
+        "cite": { "default": [], "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "flight_zone_height": { "format": "double", "type": ["number", "null"] },
+        "floor": {
+          "description": "a surface key of profiles/floors.toml; None = the environment's",
+          "type": ["string", "null"]
+        },
+        "lighting_lux": { "format": "double", "type": ["number", "null"] },
+        "net": { "anyOf": [{ "$ref": "#/$defs/Net" }, { "type": "null" }] },
+        "note": { "type": ["string", "null"] },
+        "perimeter": {
+          "anyOf": [{ "$ref": "#/$defs/Perimeter" }, { "type": "null" }],
+          "description": "the netted or marked boundary; None for the solo field, whose flight\nzone is the outer edges of its elements"
+        },
+        "stations": { "default": [], "items": { "$ref": "#/$defs/Station" }, "type": "array" }
+      },
+      "type": "object"
+    },
+    "FlightPath": {
+      "additionalProperties": false,
+      "description": "the solo flight path (3.3.2-3.3.4): phases in order; a missed or skipped\nstep spoils its phase (no points) and the team has to return to it;\nafter the last phase the path repeats once the `repeat` steps are done",
+      "properties": {
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "note": { "type": ["string", "null"] },
+        "phases": {
+          "description": "ids of `phase` tasks, in order",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "repeat": {
+          "default": [],
+          "description": "event ids that start a repeated path after the last phase (fly over\nthe red arch, 3.3.4). empty = the path is flown once",
+          "items": { "type": "string" },
+          "type": "array"
+        }
+      },
+      "required": ["phases"],
+      "type": "object"
+    },
+    "Heading": {
+      "additionalProperties": false,
+      "description": "facing a world direction",
+      "properties": {
+        "tolerance": { "description": "deg either side", "format": "double", "type": "number" },
+        "yaw": {
+          "description": "course yaw the nose points to, deg (180 = toward the pilot station)",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": ["yaw", "tolerance"],
+      "type": "object"
+    },
+    "Hold": {
+      "additionalProperties": false,
+      "description": "stay inside a Zone trigger",
+      "properties": {
+        "heading": { "anyOf": [{ "$ref": "#/$defs/Heading" }, { "type": "null" }] },
+        "per_second": {
+          "description": "count whole seconds of the longest hold (up to `seconds`) instead of\ncompleted holds",
+          "type": "boolean"
+        },
+        "seconds": { "description": "s, continuously", "format": "double", "type": "number" },
+        "zone": { "type": "string" }
+      },
+      "required": ["zone", "seconds"],
+      "type": "object"
+    },
+    "Landing": {
+      "additionalProperties": false,
+      "description": "the final landing, judged when the timer reaches 0 (3.1.12): landed\nbefore 0, not touching the floor, no take off again, not upside down.\noptions are tried in order; list the highest points first (3.1.1.3)",
+      "properties": {
+        "none": {
+          "default": "none",
+          "description": "the outcome when no option fits",
+          "type": "string"
+        },
+        "options": { "items": { "$ref": "#/$defs/LandingOption" }, "type": "array" }
+      },
+      "required": ["options"],
+      "type": "object"
+    },
+    "LandingContact": {
+      "description": "what part of the drone has to touch a landing option's areas",
+      "oneOf": [
+        {
+          "const": "all_feet",
+          "description": "every foot that touches something is on the area (bullseye 3.1.14,\npad 3.1.13)",
+          "type": "string"
+        },
+        {
+          "const": "any_part",
+          "description": "any part touches the area (cube top 3.1.15)",
+          "type": "string"
+        }
+      ]
+    },
+    "LandingOption": {
+      "additionalProperties": false,
+      "description": "one way a final landing can score",
+      "properties": {
+        "alone": {
+          "description": "the drone touches no other element (3.1.13)",
+          "type": "boolean"
+        },
+        "areas": {
+          "description": "Landing triggers where it counts",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "contact": { "$ref": "#/$defs/LandingContact" },
+        "id": {
+          "description": "the outcome string (\"pad\", \"cube\", \"bullseye\", \"large_cube\", ...)",
+          "type": "string"
+        },
+        "label": { "type": "string" },
+        "max_drones": {
+          "description": "at most this many drones with this outcome per match",
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "max_per_area": {
+          "description": "at most this many drones on each of the areas (5.1.6: 1 per cube)",
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "note": { "type": ["string", "null"] },
+        "points": { "format": "int64", "type": "integer" }
+      },
+      "required": ["id", "label", "points", "areas", "contact"],
+      "type": "object"
+    },
+    "LengthUnit": { "enum": ["m", "cm", "mm", "in", "ft"], "type": "string" },
+    "ManualEffect": {
+      "description": "what a manual entry does",
+      "oneOf": [
+        {
+          "const": "zero_score",
+          "description": "the match scores 0 (red card 1.6.3)",
+          "type": "string"
+        },
+        {
+          "const": "grounded",
+          "description": "the drone may not fly for the rest of the match: nothing more counts\nfor it, no landing points (2.4.5)",
+          "type": "string"
+        },
+        {
+          "const": "adjust_task",
+          "description": "add `value` (may be negative) to a task's count (a ruling)",
+          "type": "string"
+        },
+        {
+          "const": "set_outcome",
+          "description": "set a drone's landing outcome (a ruling)",
+          "type": "string"
+        },
+        {
+          "const": "notice",
+          "description": "a foul or remark for the log, no score effect",
+          "type": "string"
+        }
+      ]
+    },
+    "ManualRule": {
+      "additionalProperties": false,
+      "description": "a button for something a referee judges that the sim can't measure",
+      "properties": {
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "effect": { "$ref": "#/$defs/ManualEffect" },
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "note": { "type": ["string", "null"] }
+      },
+      "required": ["id", "label", "effect"],
+      "type": "object"
+    },
+    "Measure": {
+      "description": "where a distance is measured to",
+      "oneOf": [
+        {
+          "const": "center",
+          "description": "horizontal distance from the drone's centre to the area's centre",
+          "type": "string"
+        },
+        {
+          "const": "front_to_face",
+          "description": "from the drone's front (centre + bounding radius) to the zone's +x face",
+          "type": "string"
+        }
+      ]
+    },
+    "MeasureAt": {
+      "description": "when the distance is taken",
+      "oneOf": [
+        {
+          "const": "touchdown",
+          "description": "the drone comes to rest on the ground",
+          "type": "string"
+        },
+        {
+          "const": "rest",
+          "description": "the drone holds still (on the ground or in the air)",
+          "type": "string"
+        }
+      ]
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "properties": {
+        "description": { "type": "string" },
+        "frame": {
+          "description": "where the origin is and which way x points, in words",
+          "type": ["string", "null"]
+        },
+        "kind": { "$ref": "#/$defs/CourseKind" },
+        "mission": {
+          "description": "solo_piloting, solo_autonomous, alliance, or the drill's id",
+          "type": ["string", "null"]
+        },
+        "name": { "type": "string" },
+        "season": { "type": ["string", "null"] },
+        "sources": {
+          "additionalProperties": { "$ref": "#/$defs/SourceDoc" },
+          "default": {},
+          "type": "object"
+        },
+        "units": { "$ref": "#/$defs/Units" },
+        "version": { "description": "version of this file", "type": "string" }
+      },
+      "required": ["name", "kind", "version", "units"],
+      "type": "object"
+    },
+    "Net": {
+      "additionalProperties": false,
+      "properties": {
+        "cite": { "default": [], "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "height": { "format": "double", "type": "number" },
+        "ir_hit_probability": {
+          "description": "chance an infrared ray returns from the netting, 0..1",
+          "format": "double",
+          "type": "number"
+        },
+        "note": { "type": ["string", "null"] },
+        "source": { "anyOf": [{ "$ref": "#/$defs/Source" }, { "type": "null" }] }
+      },
+      "required": ["height", "ir_hit_probability"],
+      "type": "object"
+    },
+    "Perimeter": {
+      "additionalProperties": false,
+      "properties": {
+        "center": {
+          "default": [0, 0],
+          "items": { "format": "double", "type": "number" },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "cite": { "default": [], "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "note": { "type": ["string", "null"] },
+        "size": {
+          "description": "[length along x, width along y]",
+          "items": { "format": "double", "type": "number" },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "source": { "anyOf": [{ "$ref": "#/$defs/Source" }, { "type": "null" }] },
+        "yaw": { "default": 0, "format": "double", "type": "number" }
+      },
+      "required": ["size"],
+      "type": "object"
+    },
+    "Phase": {
+      "additionalProperties": false,
+      "description": "one phase of the flight path (see `FlightPath`)",
+      "properties": {
+        "steps": {
+          "description": "event ids, in order",
+          "items": { "type": "string" },
+          "type": "array"
+        }
+      },
+      "required": ["steps"],
+      "type": "object"
+    },
+    "PieceCount": {
+      "description": "a count the game pieces keep (sim_core::PieceCounts)",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "balls in the goal element with this id",
+          "properties": { "goal": { "type": "string" } },
+          "required": ["goal"],
+          "type": "object"
+        },
+        {
+          "const": "scoring_zone",
+          "description": "balls on or beyond a yellow segment and not in a goal (5.1.3)",
+          "type": "string"
+        },
+        {
+          "const": "bean_bags_cleared",
+          "description": "bean bags no longer touching their high switch platform (5.1.4)",
+          "type": "string"
+        }
+      ]
+    },
+    "Pose": {
+      "additionalProperties": false,
+      "description": "floor position and heading. yaw turns the element's own x (its pass\ndirection, for gates) left from the course's x",
+      "properties": {
+        "x": { "format": "double", "type": "number" },
+        "y": { "format": "double", "type": "number" },
+        "yaw": { "default": 0, "format": "double", "type": "number" },
+        "z": {
+          "description": "height of the element's origin above the floor (stacked elements);\nleft out of the file when 0",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": ["x", "y"],
+      "type": "object"
+    },
+    "Quantity": {
+      "additionalProperties": false,
+      "description": "a number with where it came from",
+      "properties": {
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "note": { "type": ["string", "null"] },
+        "source": { "anyOf": [{ "$ref": "#/$defs/Source" }, { "type": "null" }] },
+        "unit": {
+          "description": "\"s\", \"m\", \"m/s\", \"deg\", ...",
+          "type": ["string", "null"]
+        },
+        "value": { "format": "double", "type": "number" }
+      },
+      "required": ["value"],
+      "type": "object"
+    },
+    "Region": {
+      "description": "where in a gate's plane the drone crossed",
+      "oneOf": [
+        { "const": "aperture", "description": "inside the aperture", "type": "string" },
+        {
+          "const": "over",
+          "description": "above the aperture's top, within its width (over an arch)",
+          "type": "string"
+        }
+      ]
+    },
+    "ResultKind": {
+      "description": "a drill's main result, for personal bests",
+      "oneOf": [
+        { "const": "score", "description": "the match score", "type": "string" },
+        {
+          "const": "time",
+          "description": "match time when every `Timing::end_when_done` task was done",
+          "type": "string"
+        }
+      ]
+    },
+    "Rules": {
+      "additionalProperties": false,
+      "description": "a rules file",
+      "properties": {
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "description": { "type": "string" },
+        "drones": {
+          "default": 1,
+          "description": "drones in a match",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "engine": {
+          "$ref": "#/$defs/EngineSettings",
+          "default": {
+            "crash_impact_speed": {
+              "note": "faster than a firm landing (about 0.5 m/s) and slower than an emergency stop from 1 m (4.4 m/s)",
+              "source": "assumed",
+              "unit": "m/s",
+              "value": 1.5
+            },
+            "flight_zone_margin": {
+              "note": "solo field flight zone = outer edges of the elements (manual 1.5.1); the element poses are their centres, so a margin covers their size",
+              "source": "assumed",
+              "unit": "m",
+              "value": 0.5
+            },
+            "rest_speed": {
+              "note": "well under any commanded motion",
+              "source": "assumed",
+              "unit": "m/s",
+              "value": 0.05
+            },
+            "rest_time": {
+              "note": "long enough to tell a touch from a stop",
+              "source": "assumed",
+              "unit": "s",
+              "value": 0.5
+            },
+            "surface_tolerance": {
+              "note": "foot contact height slop: thin pads, mats and the contact solver's penetration",
+              "source": "assumed",
+              "unit": "m",
+              "value": 0.02
+            }
+          }
+        },
+        "events": { "default": [], "items": { "$ref": "#/$defs/EventSpec" }, "type": "array" },
+        "format": { "description": "1", "format": "uint32", "minimum": 0, "type": "integer" },
+        "manual": { "default": [], "items": { "$ref": "#/$defs/ManualRule" }, "type": "array" },
+        "mission": {
+          "description": "solo_piloting, solo_autonomous, alliance, or the drill's id",
+          "type": "string"
+        },
+        "name": { "type": "string" },
+        "note": { "type": ["string", "null"] },
+        "path": { "anyOf": [{ "$ref": "#/$defs/FlightPath" }, { "type": "null" }] },
+        "result": {
+          "anyOf": [{ "$ref": "#/$defs/DrillResult" }, { "type": "null" }],
+          "description": "drills: the main result for personal bests"
+        },
+        "season": { "type": ["string", "null"] },
+        "sources": {
+          "additionalProperties": { "$ref": "#/$defs/SourceDoc" },
+          "default": {},
+          "description": "the documents `cite` entries name",
+          "type": "object"
+        },
+        "tasks": { "items": { "$ref": "#/$defs/Task" }, "type": "array" },
+        "timing": { "$ref": "#/$defs/Timing" },
+        "version": { "description": "version of this file", "type": "string" }
+      },
+      "required": ["format", "mission", "name", "version", "timing", "tasks"],
+      "type": "object"
+    },
+    "RulesRef": {
+      "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/Rules" }],
+      "description": "scoring rules: a file next to the course (path relative to the course\nfile's folder) or inline"
+    },
+    "Sequence": {
+      "additionalProperties": false,
+      "description": "events in order",
+      "properties": {
+        "final_seconds": {
+          "description": "only counts in the last this many seconds of the match (5.1.5)",
+          "format": "double",
+          "type": ["number", "null"]
+        },
+        "speed_level": {
+          "description": "every step at this speed level (drills; Snapshot.speed_level)",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "steps": {
+          "description": "event ids, in order",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "strict": { "$ref": "#/$defs/Strictness" }
+      },
+      "required": ["steps"],
+      "type": "object"
+    },
+    "Source": {
+      "description": "where a number came from",
+      "oneOf": [
+        {
+          "const": "official",
+          "description": "a number printed in an official document",
+          "type": "string"
+        },
+        {
+          "const": "figure",
+          "description": "scaled from an official drawing or figure (no number printed)",
+          "type": "string"
+        },
+        {
+          "const": "measured",
+          "description": "measured on a real field or drone",
+          "type": "string"
+        },
+        {
+          "const": "assumed",
+          "description": "nobody gave it: picked, with a note why",
+          "type": "string"
+        }
+      ]
+    },
+    "SourceDoc": {
+      "additionalProperties": false,
+      "properties": {
+        "date": { "type": ["string", "null"] },
+        "file": {
+          "description": "path in the repo (reference/ is gitignored, so it may be missing)",
+          "type": ["string", "null"]
+        },
+        "title": { "type": "string" },
+        "url": { "type": ["string", "null"] },
+        "version": { "type": ["string", "null"] }
+      },
+      "required": ["title"],
+      "type": "object"
+    },
+    "Start": {
+      "additionalProperties": false,
+      "description": "where a drone starts a match",
+      "properties": {
+        "battery": {
+          "description": "starting charge, %; None = the environment's",
+          "format": "double",
+          "type": ["number", "null"]
+        },
+        "cite": { "default": [], "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "drone": {
+          "description": "1-based, as the emulator numbers drones",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": { "type": ["string", "null"] },
+        "pose": { "$ref": "#/$defs/Pose" },
+        "source": { "anyOf": [{ "$ref": "#/$defs/Source" }, { "type": "null" }] }
+      },
+      "required": ["drone", "pose"],
+      "type": "object"
+    },
+    "Station": {
+      "additionalProperties": false,
+      "description": "a pilot, visual observer or loading station beside the field",
+      "properties": {
+        "center": {
+          "items": { "format": "double", "type": "number" },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "cite": { "default": [], "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "eye_height": {
+          "description": "pilots: eye height above the floor",
+          "format": "double",
+          "type": ["number", "null"]
+        },
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/$defs/StationKind" },
+        "note": { "type": ["string", "null"] },
+        "serves": {
+          "description": "loading stations: ids of the track elements whose loading zones it feeds",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "size": {
+          "description": "[along its own x, along its own y]",
+          "items": { "format": "double", "type": "number" },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "source": { "anyOf": [{ "$ref": "#/$defs/Source" }, { "type": "null" }] },
+        "supply": {
+          "description": "loading stations: balls at the start of a match",
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "team": { "description": "alliance: red or blue", "type": ["string", "null"] },
+        "yaw": { "default": 0, "format": "double", "type": "number" }
+      },
+      "required": ["id", "kind", "center", "size"],
+      "type": "object"
+    },
+    "StationKind": { "enum": ["pilot", "observer", "loading"], "type": "string" },
+    "Strictness": {
+      "additionalProperties": false,
+      "description": "what ends an attempt at a sequence early",
+      "properties": {
+        "other_tasks": {
+          "default": false,
+          "description": "any other scoring task done in between (spiral bonus 4.2.2)",
+          "type": "boolean"
+        },
+        "own_gates": {
+          "default": false,
+          "description": "crossing one of the sequence's own gates other than as the next step\n(out of order or the wrong direction; flight path 5.1.5)",
+          "type": "boolean"
+        },
+        "touch": {
+          "default": false,
+          "description": "the drone touches one of the sequence's gates (flight path 5.1.5)",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "description": "only detected after this task was done once (drills)",
+          "type": ["string", "null"]
+        },
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/$defs/TaskKind" },
+        "label": { "type": "string" },
+        "max": {
+          "description": "most counts per match (None = unlimited)",
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "max_per_drone": {
+          "description": "most counts per drone (5.1.5: one flight path per drone)",
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "note": { "type": ["string", "null"] },
+        "points": {
+          "default": 0,
+          "description": "points per count (unused by landings, whose options carry points)",
+          "format": "int64",
+          "type": "integer"
+        },
+        "source": { "anyOf": [{ "$ref": "#/$defs/Source" }, { "type": "null" }] }
+      },
+      "required": ["id", "label", "kind"],
+      "type": "object"
+    },
+    "TaskKind": {
+      "description": "how a task is detected and counted",
+      "oneOf": [
+        {
+          "const": "takeoff",
+          "description": "lifted entirely off the ground after the timer started (3.1.2)",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "each time the event happens",
+          "properties": { "event": { "type": "string" } },
+          "required": ["event"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": { "sequence": { "$ref": "#/$defs/Sequence" } },
+          "required": ["sequence"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "a phase of `Rules::path`",
+          "properties": { "phase": { "$ref": "#/$defs/Phase" } },
+          "required": ["phase"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "the final landing (once per drone)",
+          "properties": { "landing": { "$ref": "#/$defs/Landing" } },
+          "required": ["landing"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "a count the game pieces keep, read live and frozen when the timer\nreaches 0",
+          "properties": { "pieces": { "$ref": "#/$defs/PieceCount" } },
+          "required": ["pieces"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "the smallest count of these tasks (goal bonus 5.1.2); computed by\n`Rules::score`, never tallied",
+          "properties": { "min_of": { "items": { "type": "string" }, "type": "array" } },
+          "required": ["min_of"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": { "hold": { "$ref": "#/$defs/Hold" } },
+          "required": ["hold"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": { "turn": { "$ref": "#/$defs/Turn" } },
+          "required": ["turn"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": { "distance": { "$ref": "#/$defs/DistanceScore" } },
+          "required": ["distance"],
+          "type": "object"
+        },
+        { "const": "manual", "description": "only manual entries count it", "type": "string" }
+      ]
+    },
+    "Timing": {
+      "additionalProperties": false,
+      "description": "match length, start countdown, resets",
+      "properties": {
+        "cite": { "items": { "$ref": "#/$defs/Cite" }, "type": "array" },
+        "countdown": {
+          "$ref": "#/$defs/Quantity",
+          "description": "the start countdown before the timer runs, s"
+        },
+        "end_when_done": {
+          "description": "drills: the match ends early once each of these tasks is through\n(counted up to its max, or once without one; a distance task with\nevery target measured)",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "length": { "$ref": "#/$defs/Quantity", "description": "the match timer, s" },
+        "note": { "type": ["string", "null"] },
+        "resets": {
+          "default": false,
+          "description": "the team may put the drone back at a legal start during the match\n(solo autonomous 4.1.3); the timer keeps running",
+          "type": "boolean"
+        }
+      },
+      "required": ["length", "countdown"],
+      "type": "object"
+    },
+    "Turn": {
+      "additionalProperties": false,
+      "description": "turn in place inside a Zone trigger",
+      "properties": {
+        "degrees": { "description": "deg, one way", "format": "double", "type": "number" },
+        "zone": { "type": "string" }
+      },
+      "required": ["zone", "degrees"],
+      "type": "object"
+    },
+    "Units": {
+      "additionalProperties": false,
+      "properties": {
+        "angle": { "$ref": "#/$defs/AngleUnit" },
+        "length": { "$ref": "#/$defs/LengthUnit" }
+      },
+      "required": ["length", "angle"],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "a course file",
+  "properties": {
+    "elements": { "default": [], "items": { "$ref": "#/$defs/Element" }, "type": "array" },
+    "field": { "$ref": "#/$defs/Field" },
+    "format": { "description": "1", "format": "uint32", "minimum": 0, "type": "integer" },
+    "meta": { "$ref": "#/$defs/Meta" },
+    "rules": { "anyOf": [{ "$ref": "#/$defs/RulesRef" }, { "type": "null" }] },
+    "start": { "default": [], "items": { "$ref": "#/$defs/Start" }, "type": "array" }
+  },
+  "required": ["format", "meta", "field"],
+  "title": "Course",
+  "type": "object"
+}

@@ -1,0 +1,136 @@
+{
+  "format": 1,
+  "mission": "drill_low_battery_run",
+  "name": "Drill: low-battery run",
+  "version": "1.0.0",
+  "description": "The gate run on a battery that starts at 30 %.",
+  "sources": {
+    "manual": {
+      "title": "ADC Mission 2027: Fast Track Game Manual",
+      "version": "1.2",
+      "date": "2026-11-10",
+      "file": "reference/adc-manual-v1.2.pdf"
+    }
+  },
+  "drones": 1,
+  "timing": {
+    "length": {
+      "value": 120.0,
+      "unit": "s",
+      "source": "assumed",
+      "note": "practice drill length (SPEC practice drills give none)"
+    },
+    "countdown": {
+      "value": 3.0,
+      "unit": "s",
+      "source": "assumed",
+      "note": "the manual gives no start countdown; a short one so pilots see the start coming (field check: what the event's timer app does)"
+    },
+    "resets": true,
+    "end_when_done": [
+      "gate_run"
+    ]
+  },
+  "events": [
+    {
+      "id": "arch_1",
+      "label": "under arch 1",
+      "detect": {
+        "gate": {
+          "trigger": "arch_1.under"
+        }
+      }
+    },
+    {
+      "id": "keyhole_1",
+      "label": "through keyhole 1",
+      "detect": {
+        "gate": {
+          "trigger": "keyhole_1.through"
+        }
+      }
+    },
+    {
+      "id": "arch_2",
+      "label": "under arch 2",
+      "detect": {
+        "gate": {
+          "trigger": "arch_2.under"
+        }
+      }
+    },
+    {
+      "id": "keyhole_2",
+      "label": "through keyhole 2",
+      "detect": {
+        "gate": {
+          "trigger": "keyhole_2.through"
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "gate_run",
+      "label": "Gate run",
+      "points": 10,
+      "max": 1,
+      "kind": {
+        "sequence": {
+          "steps": [
+            "arch_1",
+            "keyhole_1",
+            "arch_2",
+            "keyhole_2"
+          ]
+        }
+      },
+      "source": "assumed",
+      "note": "SPEC 'Practice drills'; the drill and its points are the simulator's own"
+    }
+  ],
+  "manual": [
+    {
+      "id": "foul",
+      "label": "Note",
+      "effect": "notice"
+    }
+  ],
+  "engine": {
+    "crash_impact_speed": {
+      "value": 1.5,
+      "unit": "m/s",
+      "source": "assumed",
+      "note": "faster than a firm landing (about 0.5 m/s) and slower than an emergency stop from 1 m (4.4 m/s)"
+    },
+    "rest_speed": {
+      "value": 0.05,
+      "unit": "m/s",
+      "source": "assumed",
+      "note": "well under any commanded motion"
+    },
+    "rest_time": {
+      "value": 0.5,
+      "unit": "s",
+      "source": "assumed",
+      "note": "long enough to tell a touch from a stop"
+    },
+    "surface_tolerance": {
+      "value": 0.02,
+      "unit": "m",
+      "source": "assumed",
+      "note": "foot contact height slop: thin pads, mats and the contact solver's penetration"
+    },
+    "flight_zone_margin": {
+      "value": 0.5,
+      "unit": "m",
+      "source": "assumed",
+      "note": "solo field flight zone = outer edges of the elements (manual 1.5.1); the element poses are their centres, so a margin covers their size"
+    }
+  },
+  "result": {
+    "kind": "time",
+    "better": "lower",
+    "label": "run time"
+  }
+}

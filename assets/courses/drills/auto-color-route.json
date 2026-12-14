@@ -1,0 +1,94 @@
+{
+  "format": 1,
+  "meta": {
+    "name": "Autonomous drill: colour route",
+    "kind": "drill",
+    "mission": "drill_auto_color_route",
+    "version": "1.0.0",
+    "units": {
+      "length": "m",
+      "angle": "deg"
+    },
+    "description": "Land on the red, then the green, then the blue card.",
+    "frame": "origin on the floor at the drone's start; x points away from the pilot station, y left"
+  },
+  "field": {
+    "floor": "gym_hardwood",
+    "flight_zone_height": 3.0,
+    "stations": [
+      {
+        "id": "pilot",
+        "kind": "pilot",
+        "center": [
+          -1.5,
+          0.0
+        ],
+        "size": [
+          0.9,
+          2.4
+        ],
+        "eye_height": 1.6,
+        "source": "assumed",
+        "note": "a pilot station behind the start, like the solo field's"
+      }
+    ],
+    "note": "a practice drill of the simulator, not an official field"
+  },
+  "elements": [
+    {
+      "id": "card_red",
+      "type": "color_card",
+      "pose": {
+        "x": 1.0,
+        "y": 0.0,
+        "yaw": 0.0
+      },
+      "params": {
+        "color": "red"
+      },
+      "source": "assumed",
+      "note": "drill layout (sim only)"
+    },
+    {
+      "id": "card_green",
+      "type": "color_card",
+      "pose": {
+        "x": 2.0,
+        "y": 0.8,
+        "yaw": 0.0
+      },
+      "params": {
+        "color": "green"
+      },
+      "source": "assumed",
+      "note": "drill layout (sim only)"
+    },
+    {
+      "id": "card_blue",
+      "type": "color_card",
+      "pose": {
+        "x": 3.0,
+        "y": 0.0,
+        "yaw": 0.0
+      },
+      "params": {
+        "color": "blue"
+      },
+      "source": "assumed",
+      "note": "drill layout (sim only)"
+    }
+  ],
+  "start": [
+    {
+      "drone": 1,
+      "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "yaw": 0.0
+      },
+      "source": "assumed",
+      "note": "the drill starts here, facing away from the pilot"
+    }
+  ],
+  "rules": "../rules/drill-auto-color-route.json"
+}

@@ -140,6 +140,12 @@ pub enum Command {
         motor: u8,
         value: i16,
     },
+    /// not for the drone: a visual observer puts a ball from this loading
+    /// station's supply on its loading zone (game pieces, M5). logged like
+    /// every command so a replay loads it on the same tick
+    LoadBall {
+        station: u8,
+    },
 }
 
 /// something the firmware wants the outside world to know (the emulator logs these)

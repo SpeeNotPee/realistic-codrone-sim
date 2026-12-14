@@ -1,12 +1,17 @@
 //! the gym, the netted field and the lights. dimensions come from
 //! assets/scenes/free-flight.toml, which cites the official documents (see
-//! `layout`). owner: core (B1)
+//! `layout`). the gym hangs under one root (`RoomRoot`) that moves to sit
+//! around the active course's field (`field::ActiveField`); the scene file's
+//! own field markings and net (`SceneFieldRoot`) only show while no course
+//! draws its field. owner U1 (M5; the M3 core before)
 
 pub mod env_visuals;
+pub mod field;
 pub mod layout;
 pub mod textures;
 pub mod world;
 
+pub use field::ActiveField;
 pub use layout::Scene;
 
 use crate::frames;
@@ -20,14 +25,22 @@ pub struct ScenePlugin;
 impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         let scene = load_scene();
-        app.insert_resource(SceneLayout(scene))
+        // the sim link builds the gym's sim world around each course
+        if let Some(mut link) = app
+            .world_mut()
+            .get_resource_mut::<crate::sim_link::SimLink>()
+        {
+            link.set_room_scene(scene.clone());
+        }
+        app.insert_resource(ActiveField::from_scene(&scene))
+            .insert_resource(SceneLayout(scene))
             .add_systems(Startup, spawn_scene)
             .add_systems(
                 Update,
                 (
                     env_visuals::follow_environment,
                     env_visuals::show_training_aids,
-                    world::load_world,
+                    place_room,
                 ),
             );
     }
@@ -40,6 +53,39 @@ pub struct SceneLayout(pub Scene);
 /// the overhead light; perf.rs turns its shadow maps on for Medium and High
 #[derive(Component)]
 pub struct SceneSun;
+
+/// the gym (floor, walls, ceiling, bleachers, lights), moved by the active
+/// field's room offset
+#[derive(Component)]
+pub struct RoomRoot;
+
+/// the scene file's field markings and net, hidden while a course is active
+#[derive(Component)]
+pub struct SceneFieldRoot;
+
+/// move the gym around the active field and show the scene file's field
+/// only without a course
+fn place_room(
+    field: Res<ActiveField>,
+    mut rooms: Query<&mut Transform, With<RoomRoot>>,
+    mut scene_fields: Query<&mut Visibility, With<SceneFieldRoot>>,
+) {
+    if !field.is_changed() {
+        return;
+    }
+    let [ox, oy] = field.room_offset;
+    for mut t in &mut rooms {
+        t.translation = at(ox, oy, 0.0);
+    }
+    let v = if field.from_course {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
+    for mut vis in &mut scene_fields {
+        vis.set_if_neq(v);
+    }
+}
 
 const SCENE_FILE: &str = "assets/scenes/free-flight.toml";
 
@@ -121,7 +167,23 @@ fn spawn_scene(
     let (fx0, fx1) = s.field_x_range();
     let (fy0, fy1) = s.field_y_range();
     let (gcx, gcy) = ((gx0 + gx1) / 2.0, (gy0 + gy1) / 2.0);
-    let (fcx, fcy) = s.field_centre();
+    let room = commands
+        .spawn((
+            Name::new("room"),
+            RoomRoot,
+            Transform::default(),
+            Visibility::default(),
+        ))
+        .id();
+    let scene_field = commands
+        .spawn((
+            Name::new("scene field"),
+            SceneFieldRoot,
+            Transform::default(),
+            Visibility::default(),
+            ChildOf(room),
+        ))
+        .id();
 
     // floor: maple strips running along x
     let floor_tex = images.add(textures::image(
@@ -155,6 +217,7 @@ fn spawn_scene(
         ))),
         MeshMaterial3d(floor_mat),
         Transform::from_translation(at(gcx, gcy, 0.0)),
+        ChildOf(room),
     ));
 
     // field markings: white perimeter, the pilot station and the start strip
@@ -165,21 +228,14 @@ fn spawn_scene(
     });
     let w = s.perimeter_line_width;
     let z = MARKING_LIFT + MARKING_THICKNESS / 2.0;
-    let lines = [
-        ([fx0, fcy, z], [w, s.field_width + w, MARKING_THICKNESS]),
-        ([fx1, fcy, z], [w, s.field_width + w, MARKING_THICKNESS]),
-        ([fcx, fy0, z], [s.field_length + w, w, MARKING_THICKNESS]),
-        ([fcx, fy1, z], [s.field_length + w, w, MARKING_THICKNESS]),
-    ];
-    for (c, size) in lines {
-        let (cuboid, t) = sim_box(c, size);
-        commands.spawn((
-            Name::new("perimeter"),
-            Mesh3d(meshes.add(cuboid)),
-            MeshMaterial3d(white.clone()),
-            t,
-        ));
-    }
+    spawn_perimeter_lines(
+        &mut commands,
+        &mut meshes,
+        white,
+        ((fx0, fx1), (fy0, fy1)),
+        w,
+        scene_field,
+    );
     // colours as drawn in figure 5.2 (manual p41): blue pilot station, green start strip
     let station_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.22, 0.24, 0.62),
@@ -195,6 +251,7 @@ fn spawn_scene(
         Mesh3d(meshes.add(cuboid)),
         MeshMaterial3d(station_mat),
         t,
+        ChildOf(scene_field),
     ));
     let strip_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.10, 0.55, 0.15),
@@ -210,10 +267,21 @@ fn spawn_scene(
         Mesh3d(meshes.add(cuboid)),
         MeshMaterial3d(strip_mat),
         t,
+        ChildOf(scene_field),
     ));
 
-    spawn_net(&mut commands, s, &mut meshes, &mut materials, &mut images);
-    let (panel_mat, panel_emissive) = spawn_gym(&mut commands, s, &mut meshes, &mut materials);
+    spawn_net(
+        &mut commands,
+        s,
+        &mut meshes,
+        &mut materials,
+        &mut images,
+        ((fx0, fx1), (fy0, fy1)),
+        s.net_height,
+        scene_field,
+    );
+    let (panel_mat, panel_emissive) =
+        spawn_gym(&mut commands, s, &mut meshes, &mut materials, room);
     commands.insert_resource(env_visuals::RoomLook::new(
         panel_mat,
         panel_emissive,
@@ -221,27 +289,67 @@ fn spawn_scene(
     ));
 }
 
-fn spawn_net(
+/// a field's perimeter as white lines on the floor, `width` wide, centred on
+/// the rectangle's edges ((x0, x1), (y0, y1), sim frame)
+pub fn spawn_perimeter_lines(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    material: Handle<StandardMaterial>,
+    rect: ((f64, f64), (f64, f64)),
+    width: f64,
+    parent: Entity,
+) {
+    let ((x0, x1), (y0, y1)) = rect;
+    let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let (len_x, len_y) = (x1 - x0, y1 - y0);
+    let w = width;
+    let z = MARKING_LIFT + MARKING_THICKNESS / 2.0;
+    let lines = [
+        ([x0, cy, z], [w, len_y + w, MARKING_THICKNESS]),
+        ([x1, cy, z], [w, len_y + w, MARKING_THICKNESS]),
+        ([cx, y0, z], [len_x + w, w, MARKING_THICKNESS]),
+        ([cx, y1, z], [len_x + w, w, MARKING_THICKNESS]),
+    ];
+    for (c, size) in lines {
+        let (cuboid, t) = sim_box(c, size);
+        commands.spawn((
+            Name::new("perimeter"),
+            Mesh3d(meshes.add(cuboid)),
+            MeshMaterial3d(material.clone()),
+            t,
+            ChildOf(parent),
+        ));
+    }
+}
+
+/// netting around a rectangle ((x0, x1), (y0, y1), sim frame) from the floor
+/// to `height`, with posts and a top rope. the look (mesh size, opacity,
+/// posts) comes from the scene file
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_net(
     commands: &mut Commands,
     s: &Scene,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     images: &mut Assets<Image>,
+    rect: ((f64, f64), (f64, f64)),
+    height: f64,
+    parent: Entity,
 ) {
-    let (fx0, fx1) = s.field_x_range();
-    let (fy0, fy1) = s.field_y_range();
-    let (fcx, fcy) = s.field_centre();
+    let ((fx0, fx1), (fy0, fy1)) = rect;
+    let (fcx, fcy) = ((fx0 + fx1) / 2.0, (fy0 + fy1) / 2.0);
+    let (field_length, field_width) = (fx1 - fx0, fy1 - fy0);
     let tex = images.add(textures::image(
         &textures::net(NET_TEX_SIZE, NET_CORD_SHARE, s.net_opacity as f32),
         true,
     ));
-    let h = s.net_height;
+    let h = height;
     // (centre, length, normal axis is x?)
     let sides = [
-        ([fx0, fcy], s.field_width, true),
-        ([fx1, fcy], s.field_width, true),
-        ([fcx, fy0], s.field_length, false),
-        ([fcx, fy1], s.field_length, false),
+        ([fx0, fcy], field_width, true),
+        ([fx1, fcy], field_width, true),
+        ([fcx, fy0], field_length, false),
+        ([fcx, fy1], field_length, false),
     ];
     for (c, len, across_x) in sides {
         let mat = materials.add(StandardMaterial {
@@ -269,6 +377,7 @@ fn spawn_net(
             MeshMaterial3d(mat),
             Transform::from_translation(at(c[0], c[1], h / 2.0)).with_rotation(rot),
             NotShadowCaster,
+            ChildOf(parent),
         ));
     }
     // posts at the corners and every post_spacing along each side, and a top rope
@@ -298,14 +407,15 @@ fn spawn_net(
             Mesh3d(post_mesh.clone()),
             MeshMaterial3d(post_mat.clone()),
             Transform::from_translation(at(p[0], p[1], h / 2.0)),
+            ChildOf(parent),
         ));
     }
     let d = s.net_post_diameter / 2.0;
     for (c, size) in [
-        ([fx0, fcy, h], [d, s.field_width, d]),
-        ([fx1, fcy, h], [d, s.field_width, d]),
-        ([fcx, fy0, h], [s.field_length, d, d]),
-        ([fcx, fy1, h], [s.field_length, d, d]),
+        ([fx0, fcy, h], [d, field_width, d]),
+        ([fx1, fcy, h], [d, field_width, d]),
+        ([fcx, fy0, h], [field_length, d, d]),
+        ([fcx, fy1, h], [field_length, d, d]),
     ] {
         let (cuboid, t) = sim_box(c, size);
         commands.spawn((
@@ -314,6 +424,7 @@ fn spawn_net(
             MeshMaterial3d(post_mat.clone()),
             t,
             NotShadowCaster,
+            ChildOf(parent),
         ));
     }
 }
@@ -324,6 +435,7 @@ fn spawn_gym(
     s: &Scene,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    room: Entity,
 ) -> (Handle<StandardMaterial>, LinearRgba) {
     let (gx0, gx1) = s.gym_x_range();
     let (gy0, gy1) = s.gym_y_range();
@@ -361,6 +473,7 @@ fn spawn_gym(
             MeshMaterial3d(wall_mat.clone()),
             tr,
             NotShadowCaster,
+            ChildOf(room),
         ));
         let (cuboid, tr) = sim_box([c[0], c[1], band / 2.0], [size[0], size[1], band]);
         commands.spawn((
@@ -369,6 +482,7 @@ fn spawn_gym(
             MeshMaterial3d(band_mat.clone()),
             tr,
             NotShadowCaster,
+            ChildOf(room),
         ));
     }
     let ceiling_mat = materials.add(StandardMaterial {
@@ -386,6 +500,7 @@ fn spawn_gym(
         MeshMaterial3d(ceiling_mat),
         tr,
         NotShadowCaster,
+        ChildOf(room),
     ));
 
     // bleachers along the +y wall
@@ -406,6 +521,7 @@ fn spawn_gym(
             Mesh3d(meshes.add(cuboid)),
             MeshMaterial3d(seat_mat.clone()),
             tr,
+            ChildOf(room),
         ));
     }
 
@@ -431,6 +547,7 @@ fn spawn_gym(
                 MeshMaterial3d(panel_mat.clone()),
                 Transform::from_translation(at(x, y, h - 0.05)),
                 NotShadowCaster,
+                ChildOf(room),
             ));
         }
     }
@@ -450,6 +567,7 @@ fn spawn_gym(
             ..default()
         }
         .build(),
+        ChildOf(room),
     ));
     // indirect light: illuminance -> luminance of a white diffuse surface (E / pi)
     commands.insert_resource(GlobalAmbientLight {
