@@ -1,0 +1,16 @@
+# fidelity ci case (crates/calibration/tests/fidelity.rs, docs/calibration.md section 7):
+# the profile below must meet the spec's fidelity targets on the session in this folder.
+profile = "profiles/cde-default.toml"
+synthetic = true
+note = """synthetic placeholder until the team's first real session (M6 part 2): flown in the \
+simulator with cde-default itself, Realistic mode, seed 1, on the reference floor, by \
+`codrone-sim-calibrate synth --out tests/fidelity/synthetic-cde-default --routine \
+tests/fidelity/synthetic-cde-default/routine.json --profile profiles/cde-default.toml --seed 1 \
+--date 2026-12-15T12:00:00-06:00`, then truth.csv deleted (real sessions have none, and it \
+would double the size). routine.json is a cut-down routine: a 4 s hover, pitch and roll steps \
+of 50 % for 0.5 s at speed level 2 and a 360 degree turn. it has no position move: in Realistic \
+mode one 100 cm move lands anywhere within about 40 cm (the drift model), so the landing target \
+needs many moves and stays unchecked here. it proves the check runs end to end; it says nothing \
+about the real drone."""
+require = ["step_velocity_rmse", "hover_height_rmse", "turn_yaw_error", "battery_voltage_rmse"]
+seed = 1

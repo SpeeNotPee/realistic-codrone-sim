@@ -12,6 +12,15 @@ cde-protocol.workspace = true
 serde.workspace = true
 # float_roundtrip: session times and values reload bit for bit
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+# fit engine: replays go through the emulator's packet mapping and replies
+device-emulator.workspace = true
+argmin.workspace = true
+argmin-math.workspace = true
+# fit engine: its settings and group definitions (src/engine.toml); the fidelity
+# ci reads tests/fidelity/*/fidelity.toml with it too
+toml.workspace = true
+# profile_out: fitted values written into the base profile's toml text, comments kept
+toml_edit.workspace = true
 
 [lints]
 workspace = true

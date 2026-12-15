@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "source": "sim",
+  "created": "2026-12-15T09:00:00-06:00",
+  "drone": {
+    "name": "sim-drone",
+    "battery_id": "",
+    "edition": "standard",
+    "firmware": [
+      25,
+      2,
+      1
+    ],
+    "controller_firmware": null,
+    "model_number": null
+  },
+  "venue": {
+    "floor": "",
+    "lighting": "",
+    "lux": null,
+    "temperature_c": null,
+    "elevation_m": null,
+    "humidity_pct": null,
+    "notes": ""
+  },
+  "software": {
+    "codrone_sim": "0.1.0",
+    "generator": "calibration::synth"
+  },
+  "sim": {
+    "profile": "cde-default",
+    "realism": "realistic",
+    "seed": 1
+  },
+  "routine": {
+    "name": "CoDrone EDU calibration routine v1",
+    "format": 1,
+    "sha256": ""
+  },
+  "phases": [
+    {
+      "id": "takeoff-land-1",
+      "t_start": 0.0,
+      "t_end": 12.689,
+      "battery_start": 100.0,
+      "battery_end": 92.0,
+      "ended": "done",
+      "notes": ""
+    }
+  ],
+  "segments": [
+    {
+      "id": "takeoff-land-1.takeoff",
+      "phase": "takeoff-land-1",
+      "kind": "takeoff",
+      "params": {},
+      "t_start": 1.0,
+      "t_end": 5.562,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "takeoff-land-1.speed",
+      "phase": "takeoff-land-1",
+      "kind": "speed",
+      "params": {
+        "level": 2
+      },
+      "t_start": 5.562,
+      "t_end": 5.567,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "takeoff-land-1.hold",
+      "phase": "takeoff-land-1",
+      "kind": "hover",
+      "params": {
+        "duration_s": 3.0,
+        "until_battery": null
+      },
+      "t_start": 5.567,
+      "t_end": 8.567,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "takeoff-land-1.land",
+      "phase": "takeoff-land-1",
+      "kind": "land",
+      "params": {},
+      "t_start": 8.567,
+      "t_end": 12.659,
+      "ok": true,
+      "notes": ""
+    }
+  ],
+  "truth": [],
+  "captures": [],
+  "notes": "made by calibration::synth (sim session, not a real flight)"
+}

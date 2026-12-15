@@ -1,0 +1,15 @@
+{
+  "Altitude": ["temperature", "pressure", "altitude", "range_height"],
+  "Attitude": ["roll", "pitch", "yaw"],
+  "Button": ["button", "event"],
+  "CardColor": ["hsvl_0_0", "hsvl_0_1", "hsvl_0_2", "hsvl_0_3", "hsvl_1_0", "hsvl_1_1", "hsvl_1_2", "hsvl_1_3", "color_0", "color_1", "card"],
+  "Count": ["time_system", "time_flight", "count_take_off", "count_landing", "count_accident"],
+  "Joystick": ["left_x", "left_y", "left_direction", "left_event", "right_x", "right_y", "right_direction", "right_event"],
+  "Motion": ["accel_x", "accel_y", "accel_z", "gyro_roll", "gyro_pitch", "gyro_yaw", "angle_roll", "angle_pitch", "angle_yaw"],
+  "Position": ["x", "y", "z"],
+  "Range": ["left", "front", "right", "rear", "top", "bottom"],
+  "RawFlow": ["x", "y"],
+  "RawMotion": ["accel_x", "accel_y", "accel_z", "gyro_roll", "gyro_pitch", "gyro_yaw"],
+  "State": ["mode_system", "mode_flight", "mode_control_flight", "mode_movement", "headless", "control_speed", "sensor_orientation", "battery"],
+  "Trim": ["roll", "pitch", "yaw", "throttle"]
+}

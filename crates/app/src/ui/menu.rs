@@ -2,18 +2,17 @@
 //! handling is B1's); this only reacts to the state. the game modes (M5):
 //! free flight loads assets/courses/free-flight.json, Practice and
 //! Competition open the course module's lists and match setup
-//! (course::ui), Course editor enters AppState::Editor
+//! (course::ui), Course editor enters AppState::Editor, Calibration opens
+//! the calibration screen (calib, M6)
 
 use super::{MenuState, palette_of};
+use crate::calib::Calib;
 use crate::course::{ActiveCourse, Catalog, Mode, Page, PlayMenu, Session, load_course};
 use crate::settings::Settings;
 use crate::shared::{AppState, OpenPanels};
 use crate::sim_link::SimLink;
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
-
-/// (label, milestone it arrives in)
-const LATER: (&str, &str) = ("Calibration", "M6");
 
 const BUTTON_WIDTH: f32 = 300.0;
 const BUTTON_HEIGHT: f32 = 36.0;
@@ -58,8 +57,10 @@ pub fn draw(
     mut catalog: ResMut<Catalog>,
     mut active: ResMut<ActiveCourse>,
     mut session: ResMut<Session>,
+    mut calib: ResMut<Calib>,
 ) -> Result {
-    if *state.get() != AppState::Menu || menu.settings_open || play.page != Page::Main {
+    if *state.get() != AppState::Menu || menu.settings_open || play.page != Page::Main || calib.open
+    {
         return Ok(());
     }
     let ctx = contexts.ctx_mut()?;
@@ -116,7 +117,15 @@ pub fn draw(
                     panels.scripts = true;
                     next.set(AppState::Flying);
                 }
-                later_button(ui, size, LATER.0, LATER.1);
+                if ui
+                    .add_sized(size, egui::Button::new(big("Calibration")))
+                    .on_hover_text(
+                        "fit a drone profile to recorded flights, and pick the profile the sim flies",
+                    )
+                    .clicked()
+                {
+                    calib.open_screen(&settings, &link);
+                }
                 if ui
                     .add_sized(size, egui::Button::new(big("Course editor")))
                     .clicked()
@@ -146,6 +155,17 @@ pub fn draw(
                         ui.colored_label(pal.good, format!("Simulator running, {script}"));
                     }
                 }
+                // the banner has the whole warning; this stays one short line
+                match &link.profile_warning {
+                    None => ui.label(format!("Drone profile: {}", link.profile.meta.name)),
+                    Some(_) => ui.colored_label(
+                        pal.warn,
+                        format!(
+                            "Drone profile: {} (the chosen one didn't load)",
+                            link.profile.meta.name
+                        ),
+                    ),
+                };
                 if let Some(e) = &catalog.library_error {
                     ui.colored_label(pal.warn, format!("Element library: {e}"));
                 }
@@ -159,11 +179,4 @@ pub fn draw(
             });
         });
     Ok(())
-}
-
-fn later_button(ui: &mut egui::Ui, size: egui::Vec2, label: &str, milestone: &str) {
-    let text = egui::RichText::new(format!("{label}   (coming in {milestone})")).size(BUTTON_TEXT);
-    ui.add_enabled_ui(false, |ui| ui.add_sized(size, egui::Button::new(text)))
-        .inner
-        .on_disabled_hover_text(format!("{label} arrives in milestone {milestone}"));
 }

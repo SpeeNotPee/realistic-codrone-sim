@@ -1,0 +1,356 @@
+# settings of the fitting engine (crates/calibration: replay, signals, groups,
+# optim, uncertainty, metrics). docs/fitting.md explains each choice.
+#
+# every value is a table like the drone profile's: value, unit, source, note.
+# source is "spec" (docs/SPEC.md says so), "measured" (docs/hardware-notes.md)
+# or "assumed" (an engine design choice, with the reason in the note).
+# these describe how the engine fits, not the drone, so nothing here is ever
+# written into a profile.
+
+# ---------------------------------------------------------------- venue
+
+# Venue.lighting names when the session has no lux reading. "normal" is the
+# profile's reference light, so a session that only says "normal" replays in
+# the reference conditions the profile's measured drift belongs to.
+[venue.bright_lux]
+value = 1000.0
+unit = "lux"
+source = "assumed"
+note = "a brightly lit gym or classroom floor (typical sports hall lighting is 300-750 lux, a bright one about 1000)"
+
+[venue.dim_lux]
+value = 50.0
+unit = "lux"
+source = "assumed"
+note = "a dim room or evening light, a bit above the profile's flow_light_half (40 lux), so the optical flow loses about half its quality"
+
+# ---------------------------------------------------------------- signals
+
+[signals.velocity_window]
+value = 0.15
+unit = "s"
+source = "assumed"
+note = "half width of the local straight line fit that turns Position into velocity. the recorder polls Position about every 50 ms, so this uses about 7 samples; short enough to keep a 0.5 s pulse's shape. real and sim traces go through the same filter at the same times"
+
+[signals.max_gap]
+value = 0.25
+unit = "s"
+source = "assumed"
+note = "a velocity sample needs Position samples on both sides within this. a 1 in 8 reply loss rarely leaves a gap of more than 2 poll cycles (100 ms); longer gaps (the tx lock busy with commands) give no velocity there"
+
+[signals.successive_gap]
+value = 0.2
+unit = "s"
+source = "assumed"
+note = "noise statistics use differences of consecutive samples no further apart than this, so slow drift and height changes drop out"
+
+[signals.state_timing_warn]
+value = 0.5
+unit = "s"
+source = "assumed"
+note = "the fit warns when the replay reaches Flight after a takeoff, or Ready after a landing, this much earlier or later than the log on average: the state machine timing (firmware.takeoff_*, land_time) is measured, not fitted, so a gap this big means the drone or its firmware differ. about one poll cycle of State (7 kinds x 7 ms) is noise"
+
+# ---------------------------------------------------------------- replay
+
+[replay.stat_seeds]
+value = 3
+unit = "count"
+source = "assumed"
+note = "Realistic replays per segment for the statistics groups (drift, sensor noise); the mean over seeds cuts the sim side's sampling noise by sqrt(3) at three times the cost"
+
+[replay.drift_floor]
+value = 0.01
+unit = "m"
+source = "assumed"
+note = "landing error magnitudes are taken as sqrt(e^2 + this^2): about the resolution of a tape measure on a taped grid, and it keeps log(|e|) finite for a perfect landing"
+
+# ---------------------------------------------------------------- optimizer (argmin nelder-mead)
+
+[optimizer.initial_step]
+value = 0.1
+unit = "1"
+source = "assumed"
+note = "initial simplex size as a share of each parameter's bound range: big enough to see past the noise floor of a cost from integer telemetry, small enough to stay near the prior"
+
+[optimizer.sd_tolerance]
+value = 1e-5
+unit = "1"
+source = "assumed"
+note = "stop once the simplex' costs differ by less than this (sample standard deviation). costs are normalised by the targets, so 1 means at the target"
+
+[optimizer.iterations_base]
+value = 30
+unit = "count"
+source = "assumed"
+note = "default iteration cap per group is base + per_param * parameters (FitJob.max_iterations = 0)"
+
+[optimizer.iterations_per_param]
+value = 30
+unit = "count"
+source = "assumed"
+note = "nelder-mead needs roughly 10-50 iterations per dimension on smooth costs"
+
+[optimizer.bound_penalty]
+value = 100.0
+unit = "1"
+source = "assumed"
+note = "cost added per squared share of the bound range a simplex point lies outside its bounds (the cost itself is taken at the clamped point), so the simplex walks back inside"
+
+# ---------------------------------------------------------------- uncertainty
+
+[uncertainty.jacobian_step]
+value = 0.02
+unit = "1"
+source = "assumed"
+note = "central difference step for the residual jacobian, as a share of the bound range. larger than the 1e-3 steps of smooth problems because integer telemetry (deg, %) makes the residuals step-like at small scales"
+
+[uncertainty.max_condition]
+value = 1e10
+unit = "1"
+source = "assumed"
+note = "J^T J with a larger condition number is treated as singular: sigma NaN and a warning (a parameter, or a combination, the data does not pin down)"
+
+# ---------------------------------------------------------------- overlays
+
+[overlays.max_points]
+value = 200
+unit = "count"
+source = "assumed"
+note = "points per overlay trace (contract: about 200), enough for a report plot"
+
+# ---------------------------------------------------------------- metrics (docs/SPEC.md, testing layer 4)
+
+[metrics.step_velocity_rmse]
+value = 0.10
+unit = "m/s"
+source = "spec"
+note = "velocity RMSE on step responses (pitch and roll steps, holdout)"
+
+[metrics.hover_height_rmse]
+value = 3.0
+unit = "cm"
+source = "spec"
+note = "hover height RMSE (holdout hover segments)"
+
+[metrics.turn_yaw_error]
+value = 5.0
+unit = "deg"
+source = "spec"
+note = "yaw error over a 360 deg turn (holdout 360 deg turns)"
+
+[metrics.battery_voltage_rmse]
+value = 0.05
+unit = "V"
+source = "spec"
+note = "battery voltage RMSE. the drone only reports %, so both sides are the % read back through the profile's ocv curve (implied voltage)"
+
+[metrics.move_landing_median]
+value = 5.0
+unit = "cm"
+source = "spec"
+note = "100 cm position moves: the median simulated landing point within this of the measured one"
+
+[metrics.move_distance]
+value = 100.0
+unit = "cm"
+source = "spec"
+note = "the move length the landing target is about"
+
+# ---------------------------------------------------------------- groups
+#
+# one [[group]] per GroupId, fitted in GroupId order. per group:
+#   id        - GroupId::id()
+#   segments  - segment kinds that feed it: "takeoff", "land", "hover", "move",
+#               "turn" or "step:<axis>" (pitch, roll, yaw, throttle)
+#   window    - which part of each segment: "all", "pulse" (the stick held,
+#               t_start .. t_start + duration_s) or "rest" (after the stick
+#               centres, t_start + duration_s .. t_end)
+#   signals   - compared signals (signals.rs): vx, vy, height, yaw, battery_v,
+#               or statistics: landing_error (moves with measured truth),
+#               flow_noise, baro_noise
+#   realism   - "ideal" (deterministic, smooth cost) or "realistic" (fixed seeds)
+#   note      - why these keys
+# per [[group.param]]: key ("section.name"), index into the value list, min and
+# max (file units), note (why these bounds).
+
+[[group]]
+id = "motor_thrust"
+segments = ["takeoff", "land", "step:throttle"]
+window = "all"
+signals = ["height"]
+realism = "ideal"
+note = "the firmware model flies with the profile's own thrust and mass, so thrust_coeff cancels out of every unsaturated flight; what shows in takeoffs and throttle steps is the motor lag and the climb rates the firmware asks for"
+
+[[group.param]]
+key = "motors.time_constant"
+index = 0
+min = 0.01
+max = 0.10
+note = "coreless motors with 45 mm props are 20-50 ms; the range leaves room on both sides"
+
+[[group.param]]
+key = "firmware.takeoff_climb_speed"
+index = 0
+min = 0.3
+max = 1.2
+note = "the takeoff climb rate sets the overshoot (measured peak 85 cm); 0.3-1.2 m/s covers a slow climb to one that overshoots by 30 cm"
+
+[[group.param]]
+key = "firmware.top_climb_speed"
+index = 0
+min = 0.3
+max = 2.5
+note = "climb rate at full throttle at S3 (not published, assumed 1 m/s); up to the published horizontal top speed"
+
+[[group]]
+id = "velocity"
+segments = ["step:pitch", "step:roll"]
+window = "pulse"
+signals = ["vx", "vy"]
+realism = "ideal"
+note = "how fast and how far the velocity follows a stick: the setpoint ramp (stick_accel), the per level limits (top_speed x speed_levels) and the velocity loop gain"
+
+[[group.param]]
+key = "firmware.top_speed"
+index = 0
+min = 1.0
+max = 4.0
+note = "published 2.5 m/s at S3; measured full stick at S2 suggests less. 1-4 m/s"
+
+[[group.param]]
+key = "firmware.speed_levels"
+index = 0
+min = 0.1
+max = 0.6
+note = "S1 share (published 30 %)"
+
+[[group.param]]
+key = "firmware.speed_levels"
+index = 1
+min = 0.3
+max = 0.95
+note = "S2 share (published 70 %; measured full stick at S2 about 1.3 m/s = 52 % of 2.5). S3 stays 1.0 so top_speed is the S3 limit"
+
+[[group.param]]
+key = "firmware.stick_accel"
+index = 0
+min = 0.5
+max = 10.0
+note = "velocity setpoint ramp, assumed 2.5 m/s2; a stiff toy quad can reach 10"
+
+[[group.param]]
+key = "firmware.velocity_gain"
+index = 0
+min = 1.0
+max = 15.0
+note = "velocity error to acceleration, assumed 5 /s; above about 15 /s the loop would outrun the 10 /s attitude loop"
+
+[[group]]
+id = "yaw"
+segments = ["step:yaw", "turn"]
+window = "all"
+signals = ["yaw"]
+realism = "ideal"
+note = "yaw steps and turns (the library's turn_left/right fly the yaw stick): the turn rate per stick (top_yaw_rate x level) and the heading hold that stops the turn"
+
+[[group.param]]
+key = "firmware.top_yaw_rate"
+index = 0
+min = 60.0
+max = 400.0
+note = "yaw rate at full stick at S3, assumed 180 deg/s, not published"
+
+[[group.param]]
+key = "firmware.heading_gain"
+index = 0
+min = 0.5
+max = 10.0
+note = "heading error to yaw rate, assumed 3 /s"
+
+[[group]]
+id = "drag"
+segments = ["step:pitch", "step:roll"]
+window = "rest"
+signals = ["vx", "vy"]
+realism = "ideal"
+note = "the coast after the sticks centre. in Position mode the firmware ramps the velocity setpoint down at brake_decel and the velocity loop follows it, so the brake ramp governs the coast; the rotor drag only matters while the loop catches up"
+
+[[group.param]]
+key = "firmware.brake_decel"
+index = 0
+min = 0.2
+max = 5.0
+note = "setpoint ramp to zero after centring, assumed 1 m/s2 from the measured 0.3-0.6 s coast at 0.35 m/s"
+
+[[group.param]]
+key = "aero.rotor_drag_coeff"
+index = 0
+min = 0.005
+max = 0.15
+note = "rotor drag, assumed 0.04 s/m (0.4 /s linear damping in hover); small quads range about 0.01-0.1"
+
+[[group]]
+id = "drift"
+segments = ["move"]
+window = "all"
+signals = ["landing_error"]
+realism = "realistic"
+note = "the optical flow's wandering error is what makes the drone drift while it believes it holds still. it shows as the gap between where the drone says it landed (Position) and the tape measure (TruthRecord.measured_cm), compared as a statistic over moves, never trace by trace"
+
+[[group.param]]
+key = "sensors.flow_bias_spread"
+index = 0
+min = 0.005
+max = 0.15
+note = "1 sigma of the flow's wandering error at reference quality, assumed 0.04 m/s (tuned to the measured 4.6 cm/s drift)"
+
+[[group]]
+id = "battery"
+segments = ["takeoff", "hover", "step:pitch", "step:roll", "step:yaw", "step:throttle", "move", "turn", "land"]
+window = "all"
+signals = ["battery_v"]
+realism = "realistic"
+note = "the reported % over every flight segment, read back through the ocv curve. Realistic mode because Ideal has no sag. capacity and motor efficiency both scale the drain rate, so only capacity is fitted; the two resistances set the sag at takeoff and its slow growth"
+
+[[group.param]]
+key = "battery.capacity"
+index = 0
+min = 250.0
+max = 700.0
+note = "published 530 mAh; old cells lose capacity, so down to about half"
+
+[[group.param]]
+key = "battery.internal_resistance"
+index = 0
+min = 0.005
+max = 0.2
+note = "ohmic sag, assumed 0.025 Ohm; small 1S cells run about 0.01-0.1, worn ones more"
+
+[[group.param]]
+key = "battery.polarization_resistance"
+index = 0
+min = 0.005
+max = 0.2
+note = "slow sag, assumed 0.040 Ohm"
+
+[[group]]
+id = "sensor_noise"
+segments = ["hover"]
+window = "all"
+signals = ["flow_noise", "baro_noise"]
+realism = "realistic"
+note = "white noise of the optical flow and the barometer from consecutive RawFlow and Altitude samples while hovering (the noise in the sim is drawn per sample, so successive differences see it and drift drops out). the range sensors' noise comes from the range captures (captures.rs), not from here"
+
+[[group.param]]
+key = "sensors.flow_noise"
+index = 0
+min = 0.002
+max = 0.1
+note = "flow white noise per sample, assumed 0.02 m/s"
+
+[[group.param]]
+key = "sensors.baro_noise"
+index = 0
+min = 0.2
+max = 10.0
+note = "barometer white noise per sample, assumed 2 Pa"

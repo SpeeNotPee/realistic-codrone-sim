@@ -19,17 +19,22 @@
 //! report = profiles, reports and the cli; captures = no-fly captures.
 
 pub mod captures;
+pub mod cost;
+pub mod env;
 pub mod fit;
 pub mod groups;
 pub mod holdout;
 pub mod metrics;
+pub mod optim;
 pub mod profile_out;
 pub mod replay;
 pub mod report;
 pub mod routine;
 pub mod session;
+pub mod settings;
 pub mod signals;
 pub mod synth;
+pub mod uncertainty;
 
 pub use captures::CaptureResult;
 pub use fit::{FitJob, FitResult, FittedParam, GroupResult, Overlay, Progress};

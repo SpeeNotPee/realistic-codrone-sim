@@ -190,13 +190,22 @@ fn fly_demo(
 
 /// longest a fly-demo screenshot waits for the hover, s of wall time
 const DEMO_TIMEOUT_S: f64 = 60.0;
+/// longest a screenshot waits for a fit the calibration hook started, s of
+/// wall time (a debug build fits a short sim session in under a minute; a
+/// whole routine takes much longer)
+const FIT_TIMEOUT_S: f64 = 1200.0;
+/// frames after the fit ends before the shot, so egui's grids settle
+const FIT_SETTLE_FRAMES: u32 = 10;
 
+#[allow(clippy::too_many_arguments)]
 fn take_screenshot(
     mut commands: Commands,
     args: Res<AppArgs>,
     demo: Res<Demo>,
     clock: Res<Launched>,
+    calib: Option<Res<crate::calib::Calib>>,
     mut frames: Local<u32>,
+    mut since_fit: Local<u32>,
     mut shot_at: Local<Option<u32>>,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -204,9 +213,14 @@ fn take_screenshot(
         return;
     };
     *frames += 1;
-    let ready = !args.fly_demo
-        || *demo == Demo::Hovering
-        || clock.0.elapsed().as_secs_f64() > DEMO_TIMEOUT_S;
+    let elapsed = clock.0.elapsed().as_secs_f64();
+    if calib.is_some_and(|c| c.waits_for_fit()) && elapsed < FIT_TIMEOUT_S {
+        *since_fit = 0;
+    } else {
+        *since_fit += 1;
+    }
+    let ready = (!args.fly_demo || *demo == Demo::Hovering || elapsed > DEMO_TIMEOUT_S)
+        && *since_fit >= FIT_SETTLE_FRAMES.min(args.frames);
     if shot_at.is_none() && *frames >= args.frames && ready {
         if args.fly_demo && *demo != Demo::Hovering {
             warn!("[screenshot] the demo didn't reach the hover in time");

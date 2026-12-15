@@ -15,6 +15,8 @@ repository = "https://github.com/SpeeNotPee/realistic-codrone-sim"
 # drone profile loading in sim-core (profiles/*.toml), surface colour table in device-emulator
 serde = { version = "1.0.229", features = ["derive"] }
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
+# calibration: fitted profiles are written into the base profile's text (comments and order kept)
+toml_edit = { version = "0.25.21", default-features = false, features = ["parse", "display"] }
 # sim-core: exact f64 ray casts for the range sensors against boxes and nets (spec: parry3d f64).
 # spade (2d triangulation) is the only default feature left out
 parry3d-f64 = { version = "0.31.1", default-features = false, features = ["required-features", "std"] }
@@ -44,7 +46,11 @@ egui_plot = "=0.37.0"
 serialport = "4.10.1"
 # controller-io: gamepads on their own thread (bevy_gilrs is off, see bevy above)
 gilrs = "0.11.2"
+# calibration: bounded nelder-mead for the profile fit (spec: argmin), on Vec<f64>
+argmin = { version = "0.11.0", default-features = false }
+argmin-math = { version = "0.5.0", default-features = false, features = ["vec"] }
 # crates of this workspace
+calibration = { path = "crates/calibration" }
 cde-protocol = { path = "crates/cde-protocol" }
 controller-io = { path = "crates/controller-io" }
 courses = { path = "crates/courses" }
@@ -60,4 +66,16 @@ todo = "warn"
 
 [profile.dev.package."*"]
 # deps get optimized even in debug so physics tests dont crawl
+opt-level = 2
+
+# the calibration fit replays sim-core thousands of times; at opt-level 0
+# its always-on recovery test takes over a minute, at 2 about 12 s.
+# debug assertions and overflow checks stay on (they are separate settings)
+[profile.dev.package.sim-core]
+opt-level = 2
+
+[profile.dev.package.device-emulator]
+opt-level = 2
+
+[profile.dev.package.cde-protocol]
 opt-level = 2

@@ -1,0 +1,12 @@
+t,kind,detail
+0,go,takeoff-land-1
+0,phase_start,takeoff-land-1
+1,segment_start,takeoff-land-1.takeoff
+5.562,segment_end,takeoff-land-1.takeoff
+5.562,segment_start,takeoff-land-1.speed
+5.567,segment_end,takeoff-land-1.speed
+5.567,segment_start,takeoff-land-1.hold
+8.567,segment_end,takeoff-land-1.hold
+8.567,segment_start,takeoff-land-1.land
+12.659,segment_end,takeoff-land-1.land
+12.689,phase_end,takeoff-land-1

@@ -32,12 +32,19 @@ jobs:
       # the bevy app has its own job below, so the conformance matrix doesn't wait on a bevy build
       - run: cargo clippy --workspace --exclude app --all-targets --locked -- -D warnings
       - run: cargo test --workspace --exclude app --locked
-      # the headless simulator the python conformance suite flies against
-      - run: cargo build --release --locked -p device-emulator --bin codrone-sim-headless
+      # the headless simulator the python conformance suite flies against, plus the
+      # calibration cli the recorder test uses to load python-written sessions in rust
+      - run: >-
+          cargo build --release --locked -p device-emulator --bin codrone-sim-headless
+          -p calibration --bin codrone-sim-calibrate
       - uses: actions/upload-artifact@v7
         with:
           name: headless-${{ matrix.os }}
-          path: target/release/codrone-sim-headless*
+          path: |
+            target/release/codrone-sim-headless
+            target/release/codrone-sim-headless.exe
+            target/release/codrone-sim-calibrate
+            target/release/codrone-sim-calibrate.exe
           if-no-files-found: error
           retention-days: 3
 
@@ -122,7 +129,7 @@ jobs:
           name: headless-${{ matrix.artifact || matrix.os }}
           path: target/release
       - if: runner.os != 'Windows'
-        run: chmod +x target/release/codrone-sim-headless
+        run: chmod +x target/release/codrone-sim-headless target/release/codrone-sim-calibrate
       - run: python -m pip install ./python[test] "codrone-edu==${{ matrix.cde }}"
       # -n 2, not 4: each test runs its own simulator (5 threads) beside the script, and an
       # overloaded runner delays the emulator's reader, which then sees packets sent 30 ms

@@ -97,6 +97,17 @@ pub struct Meta {
     pub drone: String,
     pub firmware: String,
     pub description: String,
+    // M6 calibrated profiles (calibration crate, profile_out.rs); all optional
+    /// rfc 3339 date of the fit
+    pub calibrated: Option<String>,
+    /// name of the profile the fit started from
+    pub base: Option<String>,
+    /// the sessions the fit used (session folder names)
+    pub sessions: Vec<String>,
+    /// one line, e.g. "5 of 5 targets met on 23 holdout segments"
+    pub fit_quality: Option<String>,
+    /// team average: the profiles it averages
+    pub average_of: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -568,6 +579,16 @@ struct RawMeta {
     drone: String,
     firmware: String,
     description: String,
+    #[serde(default)]
+    calibrated: Option<String>,
+    #[serde(default)]
+    base: Option<String>,
+    #[serde(default)]
+    sessions: Vec<String>,
+    #[serde(default)]
+    fit_quality: Option<String>,
+    #[serde(default)]
+    average_of: Vec<String>,
 }
 
 /// toml text -> meta + every "section.name" parameter, sources checked
@@ -586,6 +607,11 @@ fn parse_file(text: &str) -> Result<(Meta, BTreeMap<String, Param>), ProfileErro
                 drone: raw.drone,
                 firmware: raw.firmware,
                 description: raw.description,
+                calibrated: raw.calibrated,
+                base: raw.base,
+                sessions: raw.sessions,
+                fit_quality: raw.fit_quality,
+                average_of: raw.average_of,
             });
             continue;
         }

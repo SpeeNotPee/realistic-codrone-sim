@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "name": "fidelity ci, synthetic case (a cut-down calibration routine)",
+  "area_m": [
+    3.0,
+    3.0
+  ],
+  "checklist": [
+    "Only for codrone-sim-calibrate synth: this small routine made the synthetic fidelity case in this folder (see fidelity.toml). The real routine is assets/calibration/routine.json"
+  ],
+  "phases": [
+    {
+      "id": "fidelity-flight",
+      "title": "Hover, pitch and roll steps and a 360 degree turn",
+      "instructions": "Synthetic only. A short hover, pitch and roll steps forward and back at speed level 2, a full turn left, then land.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {
+          "id": "takeoff",
+          "kind": "takeoff"
+        },
+        {
+          "id": "speed",
+          "kind": "speed",
+          "level": 2
+        },
+        {
+          "id": "hold",
+          "kind": "hover",
+          "duration_s": 4.0
+        },
+        {
+          "id": "pitch+50-500ms",
+          "kind": "step",
+          "axis": "pitch",
+          "amount": 50,
+          "duration_s": 0.5,
+          "rest_s": 3.0
+        },
+        {
+          "id": "pitch-50-500ms",
+          "kind": "step",
+          "axis": "pitch",
+          "amount": -50,
+          "duration_s": 0.5,
+          "rest_s": 3.0
+        },
+        {
+          "id": "roll+50-500ms",
+          "kind": "step",
+          "axis": "roll",
+          "amount": 50,
+          "duration_s": 0.5,
+          "rest_s": 3.0
+        },
+        {
+          "id": "roll-50-500ms",
+          "kind": "step",
+          "axis": "roll",
+          "amount": -50,
+          "duration_s": 0.5,
+          "rest_s": 3.0
+        },
+        {
+          "id": "left-360",
+          "kind": "turn",
+          "degrees": 360.0,
+          "rest_s": 2.0
+        },
+        {
+          "id": "land",
+          "kind": "land"
+        }
+      ]
+    }
+  ]
+}

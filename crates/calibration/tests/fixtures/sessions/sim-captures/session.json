@@ -1,0 +1,1419 @@
+{
+  "format": 1,
+  "source": "sim",
+  "created": "2026-12-15T09:30:00-06:00",
+  "drone": {
+    "name": "sim-drone",
+    "battery_id": "",
+    "edition": "standard",
+    "firmware": [
+      25,
+      2,
+      1
+    ],
+    "controller_firmware": null,
+    "model_number": null
+  },
+  "venue": {
+    "floor": "",
+    "lighting": "",
+    "lux": null,
+    "temperature_c": null,
+    "elevation_m": null,
+    "humidity_pct": null,
+    "notes": ""
+  },
+  "software": {
+    "codrone_sim": "0.1.0",
+    "generator": "calibration::synth"
+  },
+  "sim": {
+    "profile": "cde-default",
+    "realism": "realistic",
+    "seed": 1
+  },
+  "routine": {
+    "name": "CoDrone EDU calibration routine v1",
+    "format": 1,
+    "sha256": ""
+  },
+  "phases": [
+    {
+      "id": "capture-color",
+      "t_start": 0.0,
+      "t_end": 9.27,
+      "battery_start": null,
+      "battery_end": null,
+      "ended": "done",
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front",
+      "t_start": 39.27,
+      "t_end": 54.72,
+      "battery_start": null,
+      "battery_end": null,
+      "ended": "done",
+      "notes": ""
+    },
+    {
+      "id": "capture-range-bottom",
+      "t_start": 84.72,
+      "t_end": 89.87,
+      "battery_start": null,
+      "battery_end": null,
+      "ended": "done",
+      "notes": ""
+    },
+    {
+      "id": "capture-controller",
+      "t_start": 119.87,
+      "t_end": 167.87,
+      "battery_start": null,
+      "battery_end": null,
+      "ended": "done",
+      "notes": ""
+    }
+  ],
+  "segments": [
+    {
+      "id": "capture-color.pad_red_ring",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "pad_red_ring",
+        "params": {
+          "class": "red",
+          "surface": "pad_red_ring"
+        },
+        "prompt": "Set the drone on the red ring of the red landing pad (both colour sensors on the red)."
+      },
+      "t_start": 0.0,
+      "t_end": 1.03,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-color.pad_red_bullseye",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "pad_red_bullseye",
+        "params": {
+          "surface": "pad_red_bullseye"
+        },
+        "prompt": "Set the drone on the bullseye of the red landing pad."
+      },
+      "t_start": 1.03,
+      "t_end": 2.06,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-color.pad_blue_ring",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "pad_blue_ring",
+        "params": {
+          "class": "blue",
+          "surface": "pad_blue_ring"
+        },
+        "prompt": "Set the drone on the blue ring of the blue landing pad."
+      },
+      "t_start": 2.06,
+      "t_end": 3.09,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-color.pad_blue_bullseye",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "pad_blue_bullseye",
+        "params": {
+          "surface": "pad_blue_bullseye"
+        },
+        "prompt": "Set the drone on the bullseye of the blue landing pad."
+      },
+      "t_start": 3.09,
+      "t_end": 4.12,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-color.programming_mat",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "programming_mat",
+        "params": {
+          "surface": "programming_mat"
+        },
+        "prompt": "Set the drone on a plain area of the programming mat, away from printed lines."
+      },
+      "t_start": 4.12,
+      "t_end": 5.15,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-color.track_green",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "track_green",
+        "params": {
+          "class": "green",
+          "surface": "track_green"
+        },
+        "prompt": "Set the drone on a green track piece, both sensors on the track."
+      },
+      "t_start": 5.15,
+      "t_end": 6.18,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-color.track_blue",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "track_blue",
+        "params": {
+          "class": "blue",
+          "surface": "track_blue"
+        },
+        "prompt": "Set the drone on a blue track piece, both sensors on the track."
+      },
+      "t_start": 6.18,
+      "t_end": 7.21,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-color.track_yellow",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "track_yellow",
+        "params": {
+          "class": "yellow",
+          "surface": "track_yellow"
+        },
+        "prompt": "Set the drone on a yellow track piece, both sensors on the track."
+      },
+      "t_start": 7.21,
+      "t_end": 8.24,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-color.floor",
+      "phase": "capture-color",
+      "kind": "capture",
+      "params": {
+        "capture": "color",
+        "duration_s": 1.0,
+        "label": "floor",
+        "params": {
+          "surface": "floor"
+        },
+        "prompt": "Set the drone on the bare floor the team flies on (the venue floor)."
+      },
+      "t_start": 8.24,
+      "t_end": 9.27,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_wall_20cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_wall_20cm",
+        "params": {
+          "distance_cm": 20,
+          "sensor": "front",
+          "target": "wall"
+        },
+        "prompt": "Hold the drone level with its front sensor 20 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 39.27,
+      "t_end": 40.3,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_wall_50cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_wall_50cm",
+        "params": {
+          "distance_cm": 50,
+          "sensor": "front",
+          "target": "wall"
+        },
+        "prompt": "Hold the drone level with its front sensor 50 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 40.3,
+      "t_end": 41.33,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_wall_100cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_wall_100cm",
+        "params": {
+          "distance_cm": 100,
+          "sensor": "front",
+          "target": "wall"
+        },
+        "prompt": "Hold the drone level with its front sensor 100 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 41.33,
+      "t_end": 42.36,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_wall_150cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_wall_150cm",
+        "params": {
+          "distance_cm": 150,
+          "sensor": "front",
+          "target": "wall"
+        },
+        "prompt": "Hold the drone level with its front sensor 150 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 42.36,
+      "t_end": 43.39,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_wall_200cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_wall_200cm",
+        "params": {
+          "distance_cm": 200,
+          "sensor": "front",
+          "target": "wall"
+        },
+        "prompt": "Hold the drone level with its front sensor 200 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 43.39,
+      "t_end": 44.42,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_gate_post_20cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_gate_post_20cm",
+        "params": {
+          "distance_cm": 20,
+          "sensor": "front",
+          "target": "gate_post"
+        },
+        "prompt": "Hold the drone level with its front sensor 20 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 44.42,
+      "t_end": 45.45,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_gate_post_50cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_gate_post_50cm",
+        "params": {
+          "distance_cm": 50,
+          "sensor": "front",
+          "target": "gate_post"
+        },
+        "prompt": "Hold the drone level with its front sensor 50 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 45.45,
+      "t_end": 46.48,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_gate_post_100cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_gate_post_100cm",
+        "params": {
+          "distance_cm": 100,
+          "sensor": "front",
+          "target": "gate_post"
+        },
+        "prompt": "Hold the drone level with its front sensor 100 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 46.48,
+      "t_end": 47.51,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_gate_post_150cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_gate_post_150cm",
+        "params": {
+          "distance_cm": 150,
+          "sensor": "front",
+          "target": "gate_post"
+        },
+        "prompt": "Hold the drone level with its front sensor 150 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 47.51,
+      "t_end": 48.54,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_gate_post_200cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_gate_post_200cm",
+        "params": {
+          "distance_cm": 200,
+          "sensor": "front",
+          "target": "gate_post"
+        },
+        "prompt": "Hold the drone level with its front sensor 200 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 48.54,
+      "t_end": 49.57,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_net_20cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_net_20cm",
+        "params": {
+          "distance_cm": 20,
+          "sensor": "front",
+          "target": "net"
+        },
+        "prompt": "Hold the drone level with its front sensor 20 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 49.57,
+      "t_end": 50.6,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_net_50cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_net_50cm",
+        "params": {
+          "distance_cm": 50,
+          "sensor": "front",
+          "target": "net"
+        },
+        "prompt": "Hold the drone level with its front sensor 50 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 50.6,
+      "t_end": 51.63,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_net_100cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_net_100cm",
+        "params": {
+          "distance_cm": 100,
+          "sensor": "front",
+          "target": "net"
+        },
+        "prompt": "Hold the drone level with its front sensor 100 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 51.63,
+      "t_end": 52.66,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_net_150cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_net_150cm",
+        "params": {
+          "distance_cm": 150,
+          "sensor": "front",
+          "target": "net"
+        },
+        "prompt": "Hold the drone level with its front sensor 150 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 52.66,
+      "t_end": 53.69,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-front.front_net_200cm",
+      "phase": "capture-range-front",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "front_net_200cm",
+        "params": {
+          "distance_cm": 200,
+          "sensor": "front",
+          "target": "net"
+        },
+        "prompt": "Hold the drone level with its front sensor 200 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor."
+      },
+      "t_start": 53.69,
+      "t_end": 54.72,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-bottom.bottom_floor_20cm",
+      "phase": "capture-range-bottom",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "bottom_floor_20cm",
+        "params": {
+          "distance_cm": 20,
+          "sensor": "bottom",
+          "target": "floor"
+        },
+        "prompt": "Hold the drone level with its bottom sensor 20 cm above the floor, measured with the tape."
+      },
+      "t_start": 84.72,
+      "t_end": 85.75,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-bottom.bottom_floor_50cm",
+      "phase": "capture-range-bottom",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "bottom_floor_50cm",
+        "params": {
+          "distance_cm": 50,
+          "sensor": "bottom",
+          "target": "floor"
+        },
+        "prompt": "Hold the drone level with its bottom sensor 50 cm above the floor, measured with the tape."
+      },
+      "t_start": 85.75,
+      "t_end": 86.78,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-bottom.bottom_floor_100cm",
+      "phase": "capture-range-bottom",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "bottom_floor_100cm",
+        "params": {
+          "distance_cm": 100,
+          "sensor": "bottom",
+          "target": "floor"
+        },
+        "prompt": "Hold the drone level with its bottom sensor 100 cm above the floor, measured with the tape."
+      },
+      "t_start": 86.78,
+      "t_end": 87.81,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-bottom.bottom_floor_150cm",
+      "phase": "capture-range-bottom",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "bottom_floor_150cm",
+        "params": {
+          "distance_cm": 150,
+          "sensor": "bottom",
+          "target": "floor"
+        },
+        "prompt": "Hold the drone level with its bottom sensor 150 cm above the floor, measured with the tape."
+      },
+      "t_start": 87.81,
+      "t_end": 88.84,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-range-bottom.bottom_floor_200cm",
+      "phase": "capture-range-bottom",
+      "kind": "capture",
+      "params": {
+        "capture": "range",
+        "duration_s": 1.0,
+        "label": "bottom_floor_200cm",
+        "params": {
+          "distance_cm": 200,
+          "sensor": "bottom",
+          "target": "floor"
+        },
+        "prompt": "Hold the drone level with its bottom sensor 200 cm above the floor, measured with the tape."
+      },
+      "t_start": 88.84,
+      "t_end": 89.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.sticks_centre",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "sticks_centre",
+        "params": {
+          "step": "centre"
+        },
+        "prompt": "Leave both sticks centred and do not touch them."
+      },
+      "t_start": 119.87,
+      "t_end": 122.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.left_x_full",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "left_x_full",
+        "params": {
+          "axis": "left_x",
+          "step": "travel"
+        },
+        "prompt": "Move the left stick fully left, then fully right, three times, slowly."
+      },
+      "t_start": 122.87,
+      "t_end": 125.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.left_y_full",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "left_y_full",
+        "params": {
+          "axis": "left_y",
+          "step": "travel"
+        },
+        "prompt": "Move the left stick fully down, then fully up, three times, slowly."
+      },
+      "t_start": 125.87,
+      "t_end": 128.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.right_x_full",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "right_x_full",
+        "params": {
+          "axis": "right_x",
+          "step": "travel"
+        },
+        "prompt": "Move the right stick fully left, then fully right, three times, slowly."
+      },
+      "t_start": 128.87,
+      "t_end": 131.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.right_y_full",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "right_y_full",
+        "params": {
+          "axis": "right_y",
+          "step": "travel"
+        },
+        "prompt": "Move the right stick fully down, then fully up, three times, slowly."
+      },
+      "t_start": 131.87,
+      "t_end": 134.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_l1",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_l1",
+        "params": {
+          "button": "L1",
+          "step": "buttons"
+        },
+        "prompt": "Tap the L1 button three times, about one second apart."
+      },
+      "t_start": 134.87,
+      "t_end": 137.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_l2",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_l2",
+        "params": {
+          "button": "L2",
+          "step": "buttons"
+        },
+        "prompt": "Tap the L2 button three times, about one second apart."
+      },
+      "t_start": 137.87,
+      "t_end": 140.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_r1",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_r1",
+        "params": {
+          "button": "R1",
+          "step": "buttons"
+        },
+        "prompt": "Tap the R1 button three times, about one second apart."
+      },
+      "t_start": 140.87,
+      "t_end": 143.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_r2",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_r2",
+        "params": {
+          "button": "R2",
+          "step": "buttons"
+        },
+        "prompt": "Tap the R2 button three times, about one second apart."
+      },
+      "t_start": 143.87,
+      "t_end": 146.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_h",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_h",
+        "params": {
+          "button": "H",
+          "step": "buttons"
+        },
+        "prompt": "Tap the H button three times, about one second apart."
+      },
+      "t_start": 146.87,
+      "t_end": 149.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_up",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_up",
+        "params": {
+          "button": "Up",
+          "step": "buttons"
+        },
+        "prompt": "Tap the Up button three times, about one second apart."
+      },
+      "t_start": 149.87,
+      "t_end": 152.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_left",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_left",
+        "params": {
+          "button": "Left",
+          "step": "buttons"
+        },
+        "prompt": "Tap the Left button three times, about one second apart."
+      },
+      "t_start": 152.87,
+      "t_end": 155.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_right",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_right",
+        "params": {
+          "button": "Right",
+          "step": "buttons"
+        },
+        "prompt": "Tap the Right button three times, about one second apart."
+      },
+      "t_start": 155.87,
+      "t_end": 158.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_down",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_down",
+        "params": {
+          "button": "Down",
+          "step": "buttons"
+        },
+        "prompt": "Tap the Down button three times, about one second apart."
+      },
+      "t_start": 158.87,
+      "t_end": 161.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_s",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_s",
+        "params": {
+          "button": "S",
+          "step": "buttons"
+        },
+        "prompt": "Tap the S button three times, about one second apart."
+      },
+      "t_start": 161.87,
+      "t_end": 164.87,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "capture-controller.button_p",
+      "phase": "capture-controller",
+      "kind": "capture",
+      "params": {
+        "capture": "controller",
+        "duration_s": 3.0,
+        "label": "button_p",
+        "params": {
+          "button": "P",
+          "step": "buttons"
+        },
+        "prompt": "Tap the P button three times, about one second apart."
+      },
+      "t_start": 164.87,
+      "t_end": 167.87,
+      "ok": true,
+      "notes": ""
+    }
+  ],
+  "truth": [],
+  "captures": [
+    {
+      "kind": "color",
+      "label": "pad_red_ring",
+      "t_start": 0.0,
+      "t_end": 1.03,
+      "params": {
+        "class": "red",
+        "surface": "pad_red_ring"
+      }
+    },
+    {
+      "kind": "color",
+      "label": "pad_red_bullseye",
+      "t_start": 1.03,
+      "t_end": 2.06,
+      "params": {
+        "surface": "pad_red_bullseye"
+      }
+    },
+    {
+      "kind": "color",
+      "label": "pad_blue_ring",
+      "t_start": 2.06,
+      "t_end": 3.09,
+      "params": {
+        "class": "blue",
+        "surface": "pad_blue_ring"
+      }
+    },
+    {
+      "kind": "color",
+      "label": "pad_blue_bullseye",
+      "t_start": 3.09,
+      "t_end": 4.12,
+      "params": {
+        "surface": "pad_blue_bullseye"
+      }
+    },
+    {
+      "kind": "color",
+      "label": "programming_mat",
+      "t_start": 4.12,
+      "t_end": 5.15,
+      "params": {
+        "surface": "programming_mat"
+      }
+    },
+    {
+      "kind": "color",
+      "label": "track_green",
+      "t_start": 5.15,
+      "t_end": 6.18,
+      "params": {
+        "class": "green",
+        "surface": "track_green"
+      }
+    },
+    {
+      "kind": "color",
+      "label": "track_blue",
+      "t_start": 6.18,
+      "t_end": 7.21,
+      "params": {
+        "class": "blue",
+        "surface": "track_blue"
+      }
+    },
+    {
+      "kind": "color",
+      "label": "track_yellow",
+      "t_start": 7.21,
+      "t_end": 8.24,
+      "params": {
+        "class": "yellow",
+        "surface": "track_yellow"
+      }
+    },
+    {
+      "kind": "color",
+      "label": "floor",
+      "t_start": 8.24,
+      "t_end": 9.27,
+      "params": {
+        "surface": "floor"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_wall_20cm",
+      "t_start": 39.27,
+      "t_end": 40.3,
+      "params": {
+        "distance_cm": 20,
+        "sensor": "front",
+        "target": "wall"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_wall_50cm",
+      "t_start": 40.3,
+      "t_end": 41.33,
+      "params": {
+        "distance_cm": 50,
+        "sensor": "front",
+        "target": "wall"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_wall_100cm",
+      "t_start": 41.33,
+      "t_end": 42.36,
+      "params": {
+        "distance_cm": 100,
+        "sensor": "front",
+        "target": "wall"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_wall_150cm",
+      "t_start": 42.36,
+      "t_end": 43.39,
+      "params": {
+        "distance_cm": 150,
+        "sensor": "front",
+        "target": "wall"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_wall_200cm",
+      "t_start": 43.39,
+      "t_end": 44.42,
+      "params": {
+        "distance_cm": 200,
+        "sensor": "front",
+        "target": "wall"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_gate_post_20cm",
+      "t_start": 44.42,
+      "t_end": 45.45,
+      "params": {
+        "distance_cm": 20,
+        "sensor": "front",
+        "target": "gate_post"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_gate_post_50cm",
+      "t_start": 45.45,
+      "t_end": 46.48,
+      "params": {
+        "distance_cm": 50,
+        "sensor": "front",
+        "target": "gate_post"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_gate_post_100cm",
+      "t_start": 46.48,
+      "t_end": 47.51,
+      "params": {
+        "distance_cm": 100,
+        "sensor": "front",
+        "target": "gate_post"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_gate_post_150cm",
+      "t_start": 47.51,
+      "t_end": 48.54,
+      "params": {
+        "distance_cm": 150,
+        "sensor": "front",
+        "target": "gate_post"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_gate_post_200cm",
+      "t_start": 48.54,
+      "t_end": 49.57,
+      "params": {
+        "distance_cm": 200,
+        "sensor": "front",
+        "target": "gate_post"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_net_20cm",
+      "t_start": 49.57,
+      "t_end": 50.6,
+      "params": {
+        "distance_cm": 20,
+        "sensor": "front",
+        "target": "net"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_net_50cm",
+      "t_start": 50.6,
+      "t_end": 51.63,
+      "params": {
+        "distance_cm": 50,
+        "sensor": "front",
+        "target": "net"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_net_100cm",
+      "t_start": 51.63,
+      "t_end": 52.66,
+      "params": {
+        "distance_cm": 100,
+        "sensor": "front",
+        "target": "net"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_net_150cm",
+      "t_start": 52.66,
+      "t_end": 53.69,
+      "params": {
+        "distance_cm": 150,
+        "sensor": "front",
+        "target": "net"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "front_net_200cm",
+      "t_start": 53.69,
+      "t_end": 54.72,
+      "params": {
+        "distance_cm": 200,
+        "sensor": "front",
+        "target": "net"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "bottom_floor_20cm",
+      "t_start": 84.72,
+      "t_end": 85.75,
+      "params": {
+        "distance_cm": 20,
+        "sensor": "bottom",
+        "target": "floor"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "bottom_floor_50cm",
+      "t_start": 85.75,
+      "t_end": 86.78,
+      "params": {
+        "distance_cm": 50,
+        "sensor": "bottom",
+        "target": "floor"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "bottom_floor_100cm",
+      "t_start": 86.78,
+      "t_end": 87.81,
+      "params": {
+        "distance_cm": 100,
+        "sensor": "bottom",
+        "target": "floor"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "bottom_floor_150cm",
+      "t_start": 87.81,
+      "t_end": 88.84,
+      "params": {
+        "distance_cm": 150,
+        "sensor": "bottom",
+        "target": "floor"
+      }
+    },
+    {
+      "kind": "range",
+      "label": "bottom_floor_200cm",
+      "t_start": 88.84,
+      "t_end": 89.87,
+      "params": {
+        "distance_cm": 200,
+        "sensor": "bottom",
+        "target": "floor"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "sticks_centre",
+      "t_start": 119.87,
+      "t_end": 122.87,
+      "params": {
+        "step": "centre"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "left_x_full",
+      "t_start": 122.87,
+      "t_end": 125.87,
+      "params": {
+        "axis": "left_x",
+        "step": "travel"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "left_y_full",
+      "t_start": 125.87,
+      "t_end": 128.87,
+      "params": {
+        "axis": "left_y",
+        "step": "travel"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "right_x_full",
+      "t_start": 128.87,
+      "t_end": 131.87,
+      "params": {
+        "axis": "right_x",
+        "step": "travel"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "right_y_full",
+      "t_start": 131.87,
+      "t_end": 134.87,
+      "params": {
+        "axis": "right_y",
+        "step": "travel"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_l1",
+      "t_start": 134.87,
+      "t_end": 137.87,
+      "params": {
+        "button": "L1",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_l2",
+      "t_start": 137.87,
+      "t_end": 140.87,
+      "params": {
+        "button": "L2",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_r1",
+      "t_start": 140.87,
+      "t_end": 143.87,
+      "params": {
+        "button": "R1",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_r2",
+      "t_start": 143.87,
+      "t_end": 146.87,
+      "params": {
+        "button": "R2",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_h",
+      "t_start": 146.87,
+      "t_end": 149.87,
+      "params": {
+        "button": "H",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_up",
+      "t_start": 149.87,
+      "t_end": 152.87,
+      "params": {
+        "button": "Up",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_left",
+      "t_start": 152.87,
+      "t_end": 155.87,
+      "params": {
+        "button": "Left",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_right",
+      "t_start": 155.87,
+      "t_end": 158.87,
+      "params": {
+        "button": "Right",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_down",
+      "t_start": 158.87,
+      "t_end": 161.87,
+      "params": {
+        "button": "Down",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_s",
+      "t_start": 161.87,
+      "t_end": 164.87,
+      "params": {
+        "button": "S",
+        "step": "buttons"
+      }
+    },
+    {
+      "kind": "controller",
+      "label": "button_p",
+      "t_start": 164.87,
+      "t_end": 167.87,
+      "params": {
+        "button": "P",
+        "step": "buttons"
+      }
+    }
+  ],
+  "notes": "made by calibration::synth (sim session, not a real flight)"
+}

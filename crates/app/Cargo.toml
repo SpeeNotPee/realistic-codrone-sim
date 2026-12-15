@@ -15,6 +15,7 @@ path = "src/main.rs"
 bevy.workspace = true
 bevy_egui.workspace = true
 egui_plot.workspace = true
+calibration.workspace = true
 controller-io.workspace = true
 courses.workspace = true
 device-emulator.workspace = true

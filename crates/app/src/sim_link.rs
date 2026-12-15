@@ -58,6 +58,9 @@ pub struct SimSettings {
     pub seed: u64,
     /// write the discovery file so `codrone-sim run` finds this app
     pub discovery: bool,
+    /// the drone profile file the sim flies (Calibration > Drone profile);
+    /// empty = profiles/cde-default.toml found the usual way
+    pub profile: String,
 }
 
 impl Default for SimSettings {
@@ -66,6 +69,7 @@ impl Default for SimSettings {
             realism: RealismPref::Ideal,
             seed: 1,
             discovery: true,
+            profile: String::new(),
         }
     }
 }
@@ -87,6 +91,45 @@ impl RealismPref {
     }
 }
 
+/// the emulator's command line from the app's arguments and settings
+pub fn options_for(args: &AppArgs, settings: &Settings) -> CliOptions {
+    let profile = settings.sim.profile.trim();
+    CliOptions {
+        realism: args.realism.unwrap_or(settings.sim.realism).realism(),
+        seed: args.seed.unwrap_or(settings.sim.seed),
+        no_discovery: args.no_discovery || !settings.sim.discovery,
+        profile: (!profile.is_empty()).then(|| std::path::PathBuf::from(profile)),
+        ..CliOptions::default()
+    }
+}
+
+/// resolves the emulator config. a chosen profile that doesn't load (moved,
+/// deleted, broken) falls back to the default profile with a warning, so a
+/// bad choice never keeps the simulator from starting
+pub fn resolve_config(options: &CliOptions) -> (Result<Config, String>, Option<String>) {
+    match Config::from_cli(options) {
+        Err(e) if options.profile.is_some() => {
+            let fallback = CliOptions {
+                profile: None,
+                ..options.clone()
+            };
+            let warning = format!(
+                "The chosen drone profile didn't load ({e}); the simulator flies the default \
+                 profile. Pick another one in Calibration > Drone profile."
+            );
+            (Config::from_cli(&fallback), Some(warning))
+        }
+        other => (other, None),
+    }
+}
+
+/// the hub sink's target
+#[derive(Debug, Default)]
+struct Route {
+    source: Option<InputSource>,
+    pilot: Option<PilotSender>,
+}
+
 /// the running sim, the input hub and the latest snapshot of the drone the
 /// app shows
 #[derive(Resource)]
@@ -95,8 +138,10 @@ pub struct SimLink {
     hub: Option<InputHub>,
     discovery: Option<DiscoveryFile>,
     pilot: Option<PilotSender>,
-    /// where the hub's sink sends samples; written by `route_pilot_devices`
-    route: Arc<Mutex<Option<InputSource>>>,
+    /// where the hub's sink sends samples: the device (written by
+    /// `route_pilot_devices`) and the emulator's pilot path (a rebuild
+    /// points it at the new emulator)
+    route: Arc<Mutex<Route>>,
     assignment: PilotAssignment,
     /// the latest physics snapshot of `drone`, refreshed every frame in PreUpdate.
     /// physics runs at 1 khz, so it is at most about 1 ms old when read
@@ -108,6 +153,8 @@ pub struct SimLink {
     pub profile_source: String,
     /// why the emulator couldn't start, if it didn't
     pub start_error: Option<String>,
+    /// why the chosen profile (settings `sim.profile`) isn't the one flown
+    pub profile_warning: Option<String>,
     /// the ready json (the same text as the discovery file)
     pub ready_line: Option<String>,
     pub discovery_path: Option<std::path::PathBuf>,
@@ -123,39 +170,46 @@ impl SimLink {
     /// start the emulator (and the hub unless `--no-devices`) the way the
     /// headless binary does: same profile search, same discovery file
     pub fn start(args: &AppArgs, settings: &Settings) -> SimLink {
-        let options = CliOptions {
-            realism: args.realism.unwrap_or(settings.sim.realism).realism(),
-            seed: args.seed.unwrap_or(settings.sim.seed),
-            no_discovery: args.no_discovery || !settings.sim.discovery,
-            ..CliOptions::default()
-        };
         let mut link = SimLink {
             emulator: None,
             hub: None,
             discovery: None,
             pilot: None,
-            route: Arc::new(Mutex::new(None)),
+            route: Arc::new(Mutex::new(Route::default())),
             assignment: PilotAssignment::default(),
             latest: None,
             drone: 0,
             profile: Profile::cde_default(),
             profile_source: "bundled".into(),
             start_error: None,
+            profile_warning: None,
             ready_line: None,
             discovery_path: None,
             resets: std::sync::atomic::AtomicU64::new(0),
             room_scene: None,
             course_api: Mutex::new(emu::Local::default()),
         };
-        let config = match Config::from_cli(&options) {
-            Ok(c) => c,
-            Err(e) => {
-                link.start_error = Some(e);
-                return link;
+        let (config, warning) = resolve_config(&options_for(args, settings));
+        if let Some(w) = &warning {
+            warn!("[sim] {w}");
+        }
+        link.profile_warning = warning;
+        match config {
+            Ok(c) => {
+                if link.run_emulator(c) {
+                    link.start_hub(args);
+                }
             }
-        };
-        link.profile = config.profile.clone();
-        link.profile_source = config.profile_source.clone();
+            Err(e) => link.start_error = Some(e),
+        }
+        link
+    }
+
+    /// starts an emulator with this config; false (and `start_error`) when
+    /// it couldn't
+    fn run_emulator(&mut self, config: Config) -> bool {
+        self.profile = config.profile.clone();
+        self.profile_source = config.profile_source.clone();
         let discovery_path = config.discovery_file.clone();
         info!(
             "[sim] profile {}, realism {}, seed {}",
@@ -166,46 +220,111 @@ impl SimLink {
         let emulator = match Emulator::start(config) {
             Ok(e) => e,
             Err(e) => {
-                link.start_error = Some(format!("the simulator couldn't start: {e}"));
-                return link;
+                self.start_error = Some(format!("the simulator couldn't start: {e}"));
+                return false;
             }
         };
         let line = emulator.ready_line();
         // the same file, written the same way, as the headless binary
         match emulator.discovery() {
-            Ok(f) => link.discovery = f,
+            Ok(f) => self.discovery = f,
             Err(e) => warn!(
                 "couldn't write the discovery file {:?}: {e}",
                 discovery_path.as_deref()
             ),
         }
         info!("[sim] {line}");
-        link.ready_line = Some(line);
-        link.discovery_path = discovery_path;
-        link.latest = emulator.snapshot(link.drone);
-        link.pilot = emulator.pilot_sender(link.drone);
-        if !args.no_devices
-            && let Some(pilot) = link.pilot.clone()
-        {
-            let route = link.route.clone();
-            let sink = move |input: PilotInput| {
-                // on the device thread: forward at once if this device flies the drone
-                let ours = route
-                    .lock()
-                    .map(|r| r.as_ref() == Some(&input.source))
-                    .unwrap_or(false);
-                if ours {
-                    pilot.send(input);
-                }
-            };
-            let hub = InputHub::start(HubConfig::default(), Box::new(sink));
-            for e in hub.errors() {
-                warn!("[input] {e}");
-            }
-            link.hub = Some(hub);
+        self.ready_line = Some(line);
+        self.discovery_path = discovery_path;
+        self.latest = emulator.snapshot(self.drone);
+        self.pilot = emulator.pilot_sender(self.drone);
+        if let Ok(mut r) = self.route.lock() {
+            r.pilot = self.pilot.clone();
         }
-        link.emulator = Some(emulator);
-        link
+        self.emulator = Some(emulator);
+        true
+    }
+
+    /// the controller-io hub (unless `--no-devices`); its sink forwards a
+    /// sample on the device thread when that device flies the drone
+    fn start_hub(&mut self, args: &AppArgs) {
+        if args.no_devices || self.hub.is_some() {
+            return;
+        }
+        let route = self.route.clone();
+        let sink = move |input: PilotInput| {
+            let pilot = route.lock().ok().and_then(|r| {
+                if r.source.as_ref() == Some(&input.source) {
+                    r.pilot.clone()
+                } else {
+                    None
+                }
+            });
+            if let Some(p) = pilot {
+                p.send(input);
+            }
+        };
+        let hub = InputHub::start(HubConfig::default(), Box::new(sink));
+        for e in hub.errors() {
+            warn!("[input] {e}");
+        }
+        self.hub = Some(hub);
+    }
+
+    /// the emulator down and its discovery file gone (the hub stays)
+    fn stop_emulator(&mut self) {
+        self.pilot = None;
+        if let Ok(mut r) = self.route.lock() {
+            r.pilot = None;
+        }
+        if let Some(e) = self.emulator.take() {
+            e.shutdown();
+        }
+        if let Some(d) = self.discovery.take() {
+            d.remove();
+        }
+        *self.course_api() = emu::Local::default();
+    }
+
+    /// a new emulator with the profile the settings name now (the profile
+    /// picker). Err (and the old one keeps running) when that profile doesn't
+    /// load
+    ///
+    /// the environment, the course (or the world) and the time scale carry
+    /// over; the drone starts landed on its start spot with a full battery,
+    /// and a connected script loses its connection (the new discovery file
+    /// lets it reconnect)
+    pub fn rebuild(&mut self, args: &AppArgs, settings: &Settings) -> Result<(), String> {
+        let config = Config::from_cli(&options_for(args, settings))?;
+        let env = self.emulator.as_ref().map(Emulator::environment);
+        let world = self.emulator.as_ref().map(Emulator::world);
+        let course = self.course();
+        let scale = self.time_scale();
+        // the old one first: its discovery file names this process too
+        self.stop_emulator();
+        self.start_error = None;
+        self.profile_warning = None;
+        if !self.run_emulator(config) {
+            return Err(self.start_error.clone().unwrap_or_default());
+        }
+        self.start_hub(args);
+        if let Some(e) = &self.emulator {
+            if let Some(env) = env {
+                e.set_environment(env);
+            }
+            e.set_time_scale(scale);
+        }
+        match (course, world) {
+            (Some(c), _) => self.set_course(c),
+            (None, Some(w)) => {
+                if let Some(e) = &self.emulator {
+                    e.set_world(w);
+                }
+            }
+            (None, None) => self.clear_course(),
+        }
+        info!("[sim] rebuilt with profile {}", self.profile_source);
+        Ok(())
     }
 
     pub fn emulator(&self) -> Option<&Emulator> {
@@ -418,18 +537,12 @@ impl SimLink {
     /// the discovery file. safe to call twice
     pub fn shutdown(&mut self) {
         if let Ok(mut r) = self.route.lock() {
-            *r = None;
+            *r = Route::default();
         }
         if let Some(hub) = self.hub.take() {
             hub.stop();
         }
-        self.pilot = None;
-        if let Some(e) = self.emulator.take() {
-            e.shutdown();
-        }
-        if let Some(d) = self.discovery.take() {
-            d.remove();
-        }
+        self.stop_emulator();
     }
 }
 
@@ -506,6 +619,7 @@ pub const BANNER_NO_LINK: &str = "controller-no-link";
 pub const BANNER_NO_DEVICE: &str = "no-pilot-device";
 pub const BANNER_SIM_START: &str = "sim-start";
 pub const BANNER_SCRIPT_LINK: &str = "script-link";
+pub const BANNER_PROFILE: &str = "drone-profile";
 
 const BANNER_KEYS: [&str; 6] = [
     BANNER_REAL_DRONE,
@@ -614,10 +728,10 @@ fn route_pilot_devices(mut link: ResMut<SimLink>, settings: Res<Settings>) {
     let link = &mut *link;
     let chosen = link.assignment.update(pref, &devices, airborne);
     if let Ok(mut r) = link.route.lock()
-        && *r != chosen
+        && r.source != chosen
     {
         info!("[input] pilot device: {chosen:?}");
-        *r = chosen;
+        r.source = chosen;
     }
 }
 
@@ -668,10 +782,29 @@ fn raise_banners(
             }
         }
     }
-    if let Some(e) = &link.start_error
-        && !banners.active.iter().any(|b| b.key == BANNER_SIM_START)
-    {
-        banners.set(BANNER_SIM_START, Severity::Danger, e.clone());
+    match &link.start_error {
+        Some(e) if !banners.active.iter().any(|b| b.key == BANNER_SIM_START) => {
+            banners.set(BANNER_SIM_START, Severity::Danger, e.clone());
+        }
+        // a rebuild (profile picker) that worked clears it
+        None if banners.active.iter().any(|b| b.key == BANNER_SIM_START) => {
+            banners.clear(BANNER_SIM_START);
+        }
+        _ => {}
+    }
+    match &link.profile_warning {
+        Some(w)
+            if !banners
+                .active
+                .iter()
+                .any(|b| b.key == BANNER_PROFILE && &b.text == w) =>
+        {
+            banners.set(BANNER_PROFILE, Severity::Warning, w.clone());
+        }
+        None if banners.active.iter().any(|b| b.key == BANNER_PROFILE) => {
+            banners.clear(BANNER_PROFILE);
+        }
+        _ => {}
     }
 }
 
@@ -704,6 +837,90 @@ mod tests {
             id: 0,
             name: "pad".into(),
         }
+    }
+
+    fn quiet_args() -> AppArgs {
+        AppArgs {
+            no_devices: true,
+            no_discovery: true,
+            ..AppArgs::default()
+        }
+    }
+
+    /// the default profile renamed, in a scratch file
+    fn renamed_profile(name: &str) -> std::path::PathBuf {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../profiles/cde-default.toml"),
+        )
+        .unwrap()
+        .replacen("name = \"cde-default\"", &format!("name = \"{name}\""), 1);
+        let dir = std::env::temp_dir().join(format!("codrone-app-simlink-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(format!("{name}.toml"));
+        std::fs::write(&path, text).unwrap();
+        path
+    }
+
+    #[test]
+    fn the_settings_profile_goes_to_the_emulator() {
+        let mut settings = Settings::default();
+        assert_eq!(options_for(&quiet_args(), &settings).profile, None);
+        settings.sim.profile = "/p/team-drone-a.toml".into();
+        settings.sim.seed = 4;
+        let o = options_for(&quiet_args(), &settings);
+        assert_eq!(o.profile, Some("/p/team-drone-a.toml".into()));
+        assert_eq!(o.seed, 4);
+        assert!(o.no_discovery);
+    }
+
+    #[test]
+    fn a_profile_that_does_not_load_falls_back_to_the_default_with_a_warning() {
+        let mut o = CliOptions {
+            no_discovery: true,
+            ..CliOptions::default()
+        };
+        o.profile = Some("/nonexistent/team-drone-a.toml".into());
+        let (config, warning) = resolve_config(&o);
+        assert_eq!(config.unwrap().profile.meta.name, "cde-default");
+        let w = warning.unwrap();
+        assert!(w.contains("/nonexistent/team-drone-a.toml"), "{w}");
+        o.profile = Some(renamed_profile("fallback-ok"));
+        let (config, warning) = resolve_config(&o);
+        assert_eq!(config.unwrap().profile.meta.name, "fallback-ok");
+        assert_eq!(warning, None);
+    }
+
+    #[test]
+    fn rebuilding_flies_the_new_profile_and_keeps_environment_and_time_scale() {
+        let mut settings = Settings::default();
+        let args = quiet_args();
+        let mut link = SimLink::start(&args, &settings);
+        assert!(link.start_error.is_none(), "{:?}", link.start_error);
+        assert_eq!(link.profile.meta.name, "cde-default");
+        let mut env = link.emulator().unwrap().environment();
+        env.realism = sim_core::Realism::Realistic;
+        link.emulator().unwrap().set_environment(env);
+        link.set_time_scale(0.5);
+        let path = renamed_profile("team-drone-r");
+        settings.sim.profile = path.display().to_string();
+        link.rebuild(&args, &settings).unwrap();
+        assert_eq!(link.profile.meta.name, "team-drone-r");
+        assert_eq!(link.profile_source, path.display().to_string());
+        let e = link.emulator().expect("a new emulator");
+        assert_eq!(e.config().profile.meta.name, "team-drone-r");
+        assert_eq!(e.environment().realism, sim_core::Realism::Realistic);
+        assert_eq!(link.time_scale(), 0.5);
+        assert!(
+            link.pilot.is_some(),
+            "the pilot path goes to the new emulator"
+        );
+        // a profile that doesn't load leaves the running sim alone
+        settings.sim.profile = "/nonexistent/x.toml".into();
+        assert!(link.rebuild(&args, &settings).is_err());
+        assert_eq!(link.profile.meta.name, "team-drone-r");
+        assert!(link.emulator().is_some());
+        link.shutdown();
     }
 
     #[test]

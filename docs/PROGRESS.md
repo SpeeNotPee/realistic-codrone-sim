@@ -166,6 +166,36 @@ Acceptance: course files cite manual pages; scoring matches the official calcula
 - Rust: 935 passed, 2 ignored; clippy and fmt clean. Python unit and conformance suites: 453 passed, including the real library flying a course.
 - Bench (release): a 97-solid course 1.7 µs/step, landed on a cube 3.8 µs/step, 40 balls 3.7 µs/step (under 2 % of the 200 µs budget).
 
+## M6 checklist
+
+Acceptance: on a real session's logs, the fitted profile meets the fidelity targets on held-out data, and the report is generated.
+
+M6 is split in two. Part 1 is the software, proven on sim-made sessions. Part 2 is the owner's session on the real drone (`docs/hw-check-6.md`), and the acceptance can only be met after it.
+
+**Part 1 (software, done 2026-12-15):**
+
+- [x] `calibration` crate groundwork: pinned types for sessions, the routine, the fit, metrics, captures, profiles and reports; `device_emulator::device::flight_command` (the radio path's packet → firmware command mapping, reused by replays)
+- [x] Calibration routine `assets/calibration/routine.json`: 42 phases (38 flights, 4 capture blocks) with hard limits checked in `Routine::check` (excursion at most 1 m, height 0.4–2.0 m, battery floors); session folder format (CSV plus `session.json`) with lossless load and save; `docs/log-format.md`
+- [x] Sim-made sessions (`calibration::synth`): flies the routine in sim-core with any profile and writes exactly what the recorder writes, with truth; the full routine in about 2–3 s (release)
+- [x] Fitting engine: replay through sim-core at the logged times, compared signals, seven parameter groups in order (motor and thrust, velocity, yaw, drag, drift, battery, sensor noise), bounded Nelder–Mead (`argmin`), 20 % stratified holdout, uncertainty from the residual Jacobian, the five SPEC metrics, overlays; `docs/fitting.md`
+- [x] No-fly captures: colour statistics and a measured `surface-colors.toml`, range noise and reach, controller centre, travel and buttons; `docs/captures.md`
+- [x] Calibrated profiles (`source = "calibrated"`, comments kept, `[meta]` with sessions and fit quality), team average, firmware mismatch warning; HTML report with inline SVG plots plus a JSON twin; `codrone-sim-calibrate` CLI (fit, report, average, check, synth); fidelity CI over `tests/fidelity/` (one synthetic case until real logs exist); `docs/calibration.md`
+- [x] Recorder `codrone-sim record` (check, capture, fly, pilot, list) with the safety layer (Space e-stop, Ctrl+C land, height, boundary and front-range limits, low-battery landing, land in `finally`, typed go per flight, strict real vs simulator refusal); `docs/recording.md`, `docs/hw-check-6.md`
+- [x] App: Calibration screen (sessions, fit on a worker thread with progress and cancel, metrics, parameters, overlays, save profile and report) and a drone profile picker with team average
+
+**Part 1 results (2026-12-15):**
+- **Recovery:** a secret profile (one parameter per group off by 15–30 %) flown through the whole routine in Realistic mode is fitted back from cde-default to within 0.5–7.6 % per parameter; holdout velocity 0.027 m/s, height 0.60 cm, yaw 1.8°, battery 0.0066 V, all inside the targets (`cargo test --release -p calibration --test recovery -- --ignored`, about 60 s). The always-on smaller version runs in CI.
+- **100 cm move target:** computed but not met on sim sessions (33.6 cm). With 3 moves per direction, only about 1 per direction is held out, and the sim's Realistic drift scatters a 100 cm move by about ±40 cm. Real data decides both: the drift group fits the real scatter (the hardware notes suggest it is much smaller), and the metric may need more moves.
+- **Speed:** sim-core alone runs 1460–2470x real time in release (SPEC: at least 100x).
+- Rust: 1196 passed, 5 ignored; clippy and fmt clean. Python unit 580 passed; conformance 53 passed (including three recorder flights on the headless simulator).
+
+**Part 2 (owner, open):**
+
+- [ ] `docs/hw-check-6.md` on the real drone: check, captures, hover, takeoff and landing, steps, moves with measured landing points, turns, battery, pilot pass-through, plus the open hw-check-5 rows
+- [ ] Fit the real sessions, read the report, write `profiles/team-drone-a.toml`
+- [ ] Replace the synthetic fidelity case with a held-back real phase
+- [ ] Load measured colour tables in the emulator (captures write one; nothing reads it yet)
+
 ## Session log
 
 ### Session 1 (2026-12-08)

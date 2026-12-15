@@ -1,0 +1,174 @@
+{
+  "format": 1,
+  "source": "sim",
+  "created": "2026-12-15T12:00:00-06:00",
+  "drone": {
+    "name": "sim-drone",
+    "battery_id": "",
+    "edition": "standard",
+    "firmware": [
+      25,
+      2,
+      1
+    ],
+    "controller_firmware": null,
+    "model_number": null
+  },
+  "venue": {
+    "floor": "reference",
+    "lighting": "",
+    "lux": null,
+    "temperature_c": null,
+    "elevation_m": null,
+    "humidity_pct": null,
+    "notes": ""
+  },
+  "software": {
+    "codrone_sim": "0.1.0",
+    "generator": "calibration::synth"
+  },
+  "sim": {
+    "profile": "profiles/cde-default.toml",
+    "realism": "realistic",
+    "seed": 1
+  },
+  "routine": {
+    "name": "fidelity ci, synthetic case (a cut-down calibration routine)",
+    "format": 1,
+    "sha256": ""
+  },
+  "phases": [
+    {
+      "id": "fidelity-flight",
+      "t_start": 0.0,
+      "t_end": 34.462,
+      "battery_start": 100.0,
+      "battery_end": 81.0,
+      "ended": "done",
+      "notes": ""
+    }
+  ],
+  "segments": [
+    {
+      "id": "fidelity-flight.takeoff",
+      "phase": "fidelity-flight",
+      "kind": "takeoff",
+      "params": {},
+      "t_start": 1.0,
+      "t_end": 5.562,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "fidelity-flight.speed",
+      "phase": "fidelity-flight",
+      "kind": "speed",
+      "params": {
+        "level": 2
+      },
+      "t_start": 5.562,
+      "t_end": 5.567,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "fidelity-flight.hold",
+      "phase": "fidelity-flight",
+      "kind": "hover",
+      "params": {
+        "duration_s": 4.0,
+        "until_battery": null
+      },
+      "t_start": 5.567,
+      "t_end": 9.567,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "fidelity-flight.pitch+50-500ms",
+      "phase": "fidelity-flight",
+      "kind": "step",
+      "params": {
+        "amount": 50,
+        "axis": "pitch",
+        "duration_s": 0.5,
+        "rest_s": 3.0
+      },
+      "t_start": 9.567,
+      "t_end": 13.067,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "fidelity-flight.pitch-50-500ms",
+      "phase": "fidelity-flight",
+      "kind": "step",
+      "params": {
+        "amount": -50,
+        "axis": "pitch",
+        "duration_s": 0.5,
+        "rest_s": 3.0
+      },
+      "t_start": 13.067,
+      "t_end": 16.567,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "fidelity-flight.roll+50-500ms",
+      "phase": "fidelity-flight",
+      "kind": "step",
+      "params": {
+        "amount": 50,
+        "axis": "roll",
+        "duration_s": 0.5,
+        "rest_s": 3.0
+      },
+      "t_start": 16.567,
+      "t_end": 20.067,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "fidelity-flight.roll-50-500ms",
+      "phase": "fidelity-flight",
+      "kind": "step",
+      "params": {
+        "amount": -50,
+        "axis": "roll",
+        "duration_s": 0.5,
+        "rest_s": 3.0
+      },
+      "t_start": 20.067,
+      "t_end": 23.567,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "fidelity-flight.left-360",
+      "phase": "fidelity-flight",
+      "kind": "turn",
+      "params": {
+        "degrees": 360.0,
+        "rest_s": 2.0
+      },
+      "t_start": 23.567,
+      "t_end": 30.338,
+      "ok": true,
+      "notes": ""
+    },
+    {
+      "id": "fidelity-flight.land",
+      "phase": "fidelity-flight",
+      "kind": "land",
+      "params": {},
+      "t_start": 30.338,
+      "t_end": 34.432,
+      "ok": true,
+      "notes": ""
+    }
+  ],
+  "truth": [],
+  "captures": [],
+  "notes": "made by calibration::synth (sim session, not a real flight)"
+}

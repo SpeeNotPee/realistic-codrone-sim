@@ -23,6 +23,8 @@ pub struct Settings {
     pub sim: crate::sim_link::SimSettings,
     /// course editor: grid, snapping, view, last file, sandbox key (owner U2)
     pub editor: crate::editor::EditorSettings,
+    /// calibration screen: added session folders, base profile, groups, seed
+    pub calibration: crate::calib::CalibrationSettings,
 }
 
 /// the same folder the emulator writes its discovery file to

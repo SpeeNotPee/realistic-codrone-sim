@@ -19,7 +19,6 @@ from codrone_sim import __version__, discovery, pthhook
 
 # command -> (help text, milestone that implements it)
 PLANNED = {
-    "record": ("record a calibration session on the real drone", "M6"),
     "batch": ("run a script many times headless, faster than real time", "M7"),
 }
 
@@ -289,6 +288,9 @@ def build_parser():
     doc = sub.add_parser("doctor", help="check python, pyserial, codrone_edu, the simulator and the hook")
     doc.add_argument("--discovery-file", metavar="PATH", help=argparse.SUPPRESS)
 
+    rec = sub.add_parser("record", help="record a calibration session (real drone, or --sim)", add_help=False)
+    rec.add_argument("args", nargs=argparse.REMAINDER)
+
     for name, (text, _milestone) in PLANNED.items():
         sp = sub.add_parser(name, help=text)
         sp.add_argument("args", nargs=argparse.REMAINDER)
@@ -302,6 +304,9 @@ def main(argv=None):
     if argv and argv[0] == "run":
         head, script_args = _split_run_argv(argv[1:])
         argv = ["run"] + head
+    if argv and argv[0] == "record":
+        from codrone_sim.record import cli as record_cli  # its own parser: subcommands and --help
+        return record_cli.main(argv[1:])
     ns = parser.parse_args(argv)
     if ns.command is None:
         parser.print_help()

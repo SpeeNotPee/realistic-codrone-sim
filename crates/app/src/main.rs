@@ -7,6 +7,7 @@
 
 mod args;
 mod automation;
+mod calib;
 mod camera;
 mod course;
 mod drone_view;
@@ -88,6 +89,7 @@ fn main() -> AppExit {
         sound::SoundPlugin,
         course::CoursePlugin,
         editor::EditorPlugin,
+        calib::CalibPlugin,
     ));
     app.run()
 }

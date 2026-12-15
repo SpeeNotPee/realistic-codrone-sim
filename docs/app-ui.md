@@ -10,6 +10,7 @@ This document describes the desktop app's main menu, panels, settings page, the 
 | Drills, competition and match setup pages | `course/ui.rs` | opened from the menu |
 | Match timer, score, countdown, course panel, end of match summary | `course/ui.rs` | in flight on a course |
 | Settings page | `ui/settings_page.rs` | opened from the menu |
+| Calibration screen and drone profile picker | `calib/` | opened from the menu |
 | Physics panel | `ui/physics.rs` | in flight, `OpenPanels.physics` (F1) |
 | Controller panel | `ui/controller.rs` | in flight, `OpenPanels.controller` (F2) |
 | Scripts panel | `ui/scripts.rs` | in flight, `OpenPanels.scripts` (F3) |
@@ -33,12 +34,42 @@ The menu lists the spec's entries in order: Free flight, Practice drills, Compet
 - **Free flight** loads `assets/courses/free-flight.json` (the competition field enclosure and pilot station in the gym) and switches to `AppState::Flying`. Without that file the scene file's field is flown.
 - **Practice drills** and **Competition** open the course lists and the match setup (below).
 - **Scripts** switches to flight with the Scripts panel open, so the field is visible while a script flies.
-- **Calibration** is shown but disabled until M6.
+- **Calibration** opens the calibration screen (below): fitting a drone profile to recorded sessions, and choosing the profile the simulator flies.
 - **Course editor** switches to `AppState::Editor` (`docs/editor.md`).
 - **Settings** opens the settings page.
 - **Quit** exits the app.
 
-Below the buttons, a status line says whether the simulator runs and whether a script is connected, and a warning shows if the element library didn't load. The simulator keeps running while the menu is shown.
+Below the buttons, a status line says whether the simulator runs and whether a script is connected, the next line names the drone profile the simulator flies, and a warning shows if the element library or the chosen drone profile didn't load. The simulator keeps running while the menu is shown.
+
+## Calibration
+
+The calibration screen (`crates/app/src/calib/`) is a page of the main menu, like the drills and competition pages: the simulator keeps running behind it, and a fit keeps running when the screen is closed. It has three pages. **Back to the menu** or Esc closes it. The fitting itself is the `calibration` crate's (`docs/fitting.md`, `docs/calibration.md`); the screen only runs it and shows what it returns.
+
+### Sessions and fit
+
+**Session list.** Session folders (a `session.json` plus CSV files, `docs/log-format.md`) are looked for in `<data>/sessions/` (where `codrone-sim record` writes), in the repository's `tests/fidelity/` and in folders added with the path box (a session folder or a folder of sessions, up to two levels down; added folders are kept in the settings). Only `session.json` is read for the list, so it stays quick. Each row shows the drone, the date, the source (real or sim), the drone firmware, the number of phases, the segments that were flown completely, the capture windows, the measured landing points and where the folder was found. Newest sessions come first; a folder whose `session.json` doesn't read is listed last with the reason and can't be ticked. A firmware that differs from the profile the simulator flies is marked "(differs)" with the warning from `profile_out::firmware_mismatch` on hover. Clicking a drone name shows the session's details: folder, drone and battery, how a sim session was made, firmware, venue, routine, phases and how each ended, captures by kind, measured truth and notes.
+
+**Fit.** The base profile (the bundled `cde-default` or any listed drone profile), the parameter groups (checkboxes, all seven by default, fitted in the crate's order) and the seed of the holdout split. 20 % of the segments are held out for validation, as the spec asks. **Fit** starts a worker thread that loads the ticked sessions completely (`Session::load`), runs `calibration::fit::run` with a progress callback and a cancel flag, then `captures::analyze` on the same sessions. The page polls the worker once a frame and never waits for it. The progress bar shows the loading, the group being fitted (index, iteration, current cost) and the captures; **Cancel** sets the flag and the fit stops within about a second, keeping the previous results. A session that doesn't load, a fit error or a crash in the engine ends the run with a message; when there is nothing to fit (capture-only sessions) the captures are still read. The choices are kept in the settings file's `[calibration]` section.
+
+### Results
+
+- **Summary**: the sessions, the base profile, the run time and the fit quality, for example "4 of 4 targets met on 13 holdout segments (1 without data)".
+- **Fidelity on the holdout segments**: each metric of the spec's layer 4 with its value, the target, PASS, FAIL or "no data", and the number of segments.
+- **Groups**: segments used, cost before and after, iterations, and whether the group converged, stopped at the iteration cap or was skipped (with the reason).
+- **Parameters**: key, group, value before, value after ± one standard deviation, unit and the relative change. A "?" in place of the standard deviation (orange) means the data doesn't pin the value down.
+- **Captures**: the checks against the profile (colour classes, controller centre and travel), the measured parameters (range sensor) and whether a colour table for this drone and lighting was made.
+- **Warnings**: the fit's, the captures' and a note when the sessions were flown on different firmware.
+- **Overlays**: measured, simulated with the base profile (dashed) and simulated with the fitted profile, plotted with `egui_plot` over the time from the segment start. A filter shows all overlays, only the fit segments or only the holdout segments, and the picker lists segment and signal; holdout segments are marked HOLDOUT and say that the fit never saw them. With several sessions the segment ids carry the session as "drone date/segment".
+- **Save**: a profile name (lowercase letters, digits, `-` and `_`) and a drone description, both prefilled from the sessions. **Save profile** writes the base profile's text with the fitted and the captured parameters through `profile_out::write_profile` to `<data>/profiles/<name>.toml`, after checking that the text loads; an existing file is only replaced with **Overwrite** ticked. The profile's `[meta]` records the date, the base profile, the sessions, the fit quality and the sessions' firmware (the newest session's when they differ). **Save report** writes `report.html` and `report.json` (`report::to_html`, `report::to_json`), plus the captures' `surface-colors.toml` when there is one, to `<data>/reports/<session folder>/<profile name>/`, the same place the `codrone-sim-calibrate` command line uses. The written paths are shown.
+
+### Drone profile
+
+The pilot chooses the drone profile the simulator flies, for example a team drone's fitted profile or the team average.
+
+- **List**: the bundled drone profiles (the TOML files in `profiles/` that load as a drone profile, so not `floors.toml`, `surface-colors.toml` or `game-pieces.toml`) and the user's profiles in `<data>/profiles/` (a user profile that doesn't load is listed with the reason). Each row shows the name, bundled or user, the drone, the firmware, the calibration date (the fit quality on hover) and the file. The profile the simulator flies is marked "(flying)".
+- **Fly the selected profile** stores the choice in the settings file (`sim.profile`, empty for the bundled default) and restarts the emulator with it (`SimLink::rebuild`). The environment, the course (or the world) and the time scale carry over; the drone starts landed on its start spot with a full battery, and a connected script loses its connection and has to start again (the new discovery file lets it find the simulator). A profile that doesn't load leaves the running simulator alone. If the stored profile is missing or broken at the next start, the simulator flies the default profile and a warning banner says so.
+- **Team average**: tick two or more profiles, give a name and write the average through `profile_out::team_average` to `<data>/profiles/<name>.toml` (calibrated values averaged, the rest from the first profile). The result is checked to load and selected in the list.
+- **Firmware check**: the selected profile's firmware against every listed session (`profile_out::firmware_mismatch`), to show when a drone needs a new calibration after a firmware update.
 
 ## Game modes and matches
 
@@ -210,6 +241,14 @@ The course hooks load a course and drive the match flow for screenshots and test
 - `CODRONE_SIM_COURSE=<file or id>`: fly a course file (absolute, relative to the working directory or to `assets/courses`) or the catalog course of a mission or drill id; goes straight to flight.
 - `CODRONE_SIM_MATCH=start`: start a match on it at once; `stop:<s>` also stops it after that much match time, so the end of match summary shows.
 - `CODRONE_SIM_MENU=drills`, `competition` or `setup:<course file or mission>`: open that menu page.
+
+`CODRONE_SIM_CALIBRATION` opens the calibration screen and drives it, a comma-separated list: `open` (any entry opens the screen), `open:<path>` (adds a session folder or a folder of sessions for this run and ticks what is in it), `tab:sessions|results|profiles`, `base:<profile name or path>`, `groups:<id>+<id>` (group ids such as `velocity+yaw`), `seed:<n>`, `fit` (starts the fit at once), `results` (shows the results when the fit ends), `overlay:<text>` (picks the first overlay whose label contains the text, e.g. `HOLDOUT`), `save:<name>` (saves the profile under that name and the report when the fit ends), `pick:<profile name>`, `fly` (flies the picked profile), `tick:<profile name>` (repeatable) and `average:<name>` (writes the team average of the ticked profiles). With `results`, `overlay:` or `save:`, `--screenshot` waits for the fit to end (at most 20 minutes) before it saves the window.
+
+```bash
+XDG_DATA_HOME=/tmp/xdg CODRONE_SIM_CALIBRATION=open:/tmp/xdg/codrone-sim/sessions/2026-12-15_101500_team-drone-a,fit,results,overlay:HOLDOUT \
+  target/debug/realistic-codrone-sim --no-devices --screenshot /tmp/results.png --frames 30
+CODRONE_SIM_CALIBRATION=tab:profiles,pick:team-drone-a target/debug/realistic-codrone-sim --screenshot /tmp/profiles.png --frames 40
+```
 
 ```bash
 CODRONE_SIM_COURSE=solo_piloting CODRONE_SIM_MATCH=start target/debug/realistic-codrone-sim --view match --screenshot /tmp/match.png --frames 90

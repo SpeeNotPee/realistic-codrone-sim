@@ -1,40 +1,767 @@
 {
   "format": 1,
-  "name": "CoDrone EDU calibration routine (groundwork placeholder, M6 agent L writes the full routine)",
+  "name": "CoDrone EDU calibration routine v1",
   "area_m": [3.0, 3.0],
   "checklist": [
-    "Open floor of at least 3 x 3 m on the team's usual floor, taped grid with a takeoff mark",
-    "Propellers and guards intact, battery charged",
-    "A person stands next to the flying area, ready to catch or switch off the drone"
+    "An open floor of at least 3 x 3 m on the team's usual floor, with nothing within 1.5 m of the takeoff mark and a ceiling above 2.5 m",
+    "A taped grid on the floor: a takeoff mark at the centre and the x axis (forward) and y axis (left) marked every 10 cm out to 1.2 m",
+    "A tape measure for the landing points and the range captures",
+    "Propellers and guards intact, charged batteries labelled (B1, B2, ...)",
+    "A person stands next to the flying area for every flight, ready to catch the drone or switch it off; Space is the emergency stop, Ctrl+C lands",
+    "The drone sits on the takeoff mark with its nose along +x before each flight's go"
   ],
   "phases": [
     {
-      "id": "hover",
-      "title": "Hover 20 s",
-      "instructions": "Put the drone on the takeoff mark, nose along the grid's x axis.",
-      "flight": true,
-      "min_battery": 50,
+      "id": "capture-color",
+      "title": "Colour sensors on the official surfaces",
+      "instructions": "No flight. Use the team's usual lighting. The drone stays on, propellers still. For each window, set the drone flat on the named surface when asked, keep hands and shadows away from it, then confirm; it records CardColor for 10 s.",
+      "flight": false,
       "segments": [
-        { "id": "takeoff", "kind": "takeoff" },
-        { "id": "hold", "kind": "hover", "duration_s": 20 },
-        { "id": "land", "kind": "land" }
+        {"id": "pad_red_ring", "kind": "capture", "capture": "color", "label": "pad_red_ring", "prompt": "Set the drone on the red ring of the red landing pad (both colour sensors on the red).", "duration_s": 10.0, "params": {"surface": "pad_red_ring", "class": "red"}},
+        {"id": "pad_red_bullseye", "kind": "capture", "capture": "color", "label": "pad_red_bullseye", "prompt": "Set the drone on the bullseye of the red landing pad.", "duration_s": 10.0, "params": {"surface": "pad_red_bullseye"}},
+        {"id": "pad_blue_ring", "kind": "capture", "capture": "color", "label": "pad_blue_ring", "prompt": "Set the drone on the blue ring of the blue landing pad.", "duration_s": 10.0, "params": {"surface": "pad_blue_ring", "class": "blue"}},
+        {"id": "pad_blue_bullseye", "kind": "capture", "capture": "color", "label": "pad_blue_bullseye", "prompt": "Set the drone on the bullseye of the blue landing pad.", "duration_s": 10.0, "params": {"surface": "pad_blue_bullseye"}},
+        {"id": "programming_mat", "kind": "capture", "capture": "color", "label": "programming_mat", "prompt": "Set the drone on a plain area of the programming mat, away from printed lines.", "duration_s": 10.0, "params": {"surface": "programming_mat"}},
+        {"id": "track_green", "kind": "capture", "capture": "color", "label": "track_green", "prompt": "Set the drone on a green track piece, both sensors on the track.", "duration_s": 10.0, "params": {"surface": "track_green", "class": "green"}},
+        {"id": "track_blue", "kind": "capture", "capture": "color", "label": "track_blue", "prompt": "Set the drone on a blue track piece, both sensors on the track.", "duration_s": 10.0, "params": {"surface": "track_blue", "class": "blue"}},
+        {"id": "track_yellow", "kind": "capture", "capture": "color", "label": "track_yellow", "prompt": "Set the drone on a yellow track piece, both sensors on the track.", "duration_s": 10.0, "params": {"surface": "track_yellow", "class": "yellow"}},
+        {"id": "floor", "kind": "capture", "capture": "color", "label": "floor", "prompt": "Set the drone on the bare floor the team flies on (the venue floor).", "duration_s": 10.0, "params": {"surface": "floor"}}
       ]
     },
     {
-      "id": "color-pads",
-      "title": "Colour sensors on the landing pad",
-      "instructions": "Drone off the ground is not needed: set it down on each surface when asked.",
+      "id": "capture-range-front",
+      "title": "Front range sensor at measured distances",
+      "instructions": "No flight. Hold the drone by hand (or on a box) level, with the front sensor at the asked distance from the target, measured with the tape from the sensor face. Keep fingers off the sensor window and out of the beam.",
       "flight": false,
       "segments": [
-        {
-          "id": "pad_red",
-          "kind": "capture",
-          "capture": "color",
-          "label": "pad_red",
-          "prompt": "Set the drone on the red ring of the landing pad",
-          "duration_s": 10,
-          "params": { "surface": "red" }
-        }
+        {"id": "front_wall_20cm", "kind": "capture", "capture": "range", "label": "front_wall_20cm", "prompt": "Hold the drone level with its front sensor 20 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "wall", "distance_cm": 20}},
+        {"id": "front_wall_50cm", "kind": "capture", "capture": "range", "label": "front_wall_50cm", "prompt": "Hold the drone level with its front sensor 50 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "wall", "distance_cm": 50}},
+        {"id": "front_wall_100cm", "kind": "capture", "capture": "range", "label": "front_wall_100cm", "prompt": "Hold the drone level with its front sensor 100 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "wall", "distance_cm": 100}},
+        {"id": "front_wall_150cm", "kind": "capture", "capture": "range", "label": "front_wall_150cm", "prompt": "Hold the drone level with its front sensor 150 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "wall", "distance_cm": 150}},
+        {"id": "front_wall_200cm", "kind": "capture", "capture": "range", "label": "front_wall_200cm", "prompt": "Hold the drone level with its front sensor 200 cm from a flat wall, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "wall", "distance_cm": 200}},
+        {"id": "front_gate_post_20cm", "kind": "capture", "capture": "range", "label": "front_gate_post_20cm", "prompt": "Hold the drone level with its front sensor 20 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "gate_post", "distance_cm": 20}},
+        {"id": "front_gate_post_50cm", "kind": "capture", "capture": "range", "label": "front_gate_post_50cm", "prompt": "Hold the drone level with its front sensor 50 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "gate_post", "distance_cm": 50}},
+        {"id": "front_gate_post_100cm", "kind": "capture", "capture": "range", "label": "front_gate_post_100cm", "prompt": "Hold the drone level with its front sensor 100 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "gate_post", "distance_cm": 100}},
+        {"id": "front_gate_post_150cm", "kind": "capture", "capture": "range", "label": "front_gate_post_150cm", "prompt": "Hold the drone level with its front sensor 150 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "gate_post", "distance_cm": 150}},
+        {"id": "front_gate_post_200cm", "kind": "capture", "capture": "range", "label": "front_gate_post_200cm", "prompt": "Hold the drone level with its front sensor 200 cm from a gate post (the upright of an arch gate), measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "gate_post", "distance_cm": 200}},
+        {"id": "front_net_20cm", "kind": "capture", "capture": "range", "label": "front_net_20cm", "prompt": "Hold the drone level with its front sensor 20 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "net", "distance_cm": 20}},
+        {"id": "front_net_50cm", "kind": "capture", "capture": "range", "label": "front_net_50cm", "prompt": "Hold the drone level with its front sensor 50 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "net", "distance_cm": 50}},
+        {"id": "front_net_100cm", "kind": "capture", "capture": "range", "label": "front_net_100cm", "prompt": "Hold the drone level with its front sensor 100 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "net", "distance_cm": 100}},
+        {"id": "front_net_150cm", "kind": "capture", "capture": "range", "label": "front_net_150cm", "prompt": "Hold the drone level with its front sensor 150 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "net", "distance_cm": 150}},
+        {"id": "front_net_200cm", "kind": "capture", "capture": "range", "label": "front_net_200cm", "prompt": "Hold the drone level with its front sensor 200 cm from the field netting, measured with the tape, facing it squarely, at least 30 cm above the floor.", "duration_s": 5.0, "params": {"sensor": "front", "target": "net", "distance_cm": 200}}
+      ]
+    },
+    {
+      "id": "capture-range-bottom",
+      "title": "Bottom range sensor at measured heights",
+      "instructions": "No flight. Hold the drone level above the venue floor with the bottom sensor at the asked height, measured with the tape from the sensor face to the floor.",
+      "flight": false,
+      "segments": [
+        {"id": "bottom_floor_20cm", "kind": "capture", "capture": "range", "label": "bottom_floor_20cm", "prompt": "Hold the drone level with its bottom sensor 20 cm above the floor, measured with the tape.", "duration_s": 5.0, "params": {"sensor": "bottom", "target": "floor", "distance_cm": 20}},
+        {"id": "bottom_floor_50cm", "kind": "capture", "capture": "range", "label": "bottom_floor_50cm", "prompt": "Hold the drone level with its bottom sensor 50 cm above the floor, measured with the tape.", "duration_s": 5.0, "params": {"sensor": "bottom", "target": "floor", "distance_cm": 50}},
+        {"id": "bottom_floor_100cm", "kind": "capture", "capture": "range", "label": "bottom_floor_100cm", "prompt": "Hold the drone level with its bottom sensor 100 cm above the floor, measured with the tape.", "duration_s": 5.0, "params": {"sensor": "bottom", "target": "floor", "distance_cm": 100}},
+        {"id": "bottom_floor_150cm", "kind": "capture", "capture": "range", "label": "bottom_floor_150cm", "prompt": "Hold the drone level with its bottom sensor 150 cm above the floor, measured with the tape.", "duration_s": 5.0, "params": {"sensor": "bottom", "target": "floor", "distance_cm": 150}},
+        {"id": "bottom_floor_200cm", "kind": "capture", "capture": "range", "label": "bottom_floor_200cm", "prompt": "Hold the drone level with its bottom sensor 200 cm above the floor, measured with the tape.", "duration_s": 5.0, "params": {"sensor": "bottom", "target": "floor", "distance_cm": 200}}
+      ]
+    },
+    {
+      "id": "capture-controller",
+      "title": "Controller sticks and buttons",
+      "instructions": "No flight. The drone is switched off: the controller must not be paired with a drone that could take off. Do not hold L1 for 3 s (that is takeoff on a paired drone). The recorder puts the controller in link mode so it sends sticks and buttons to the PC.",
+      "flight": false,
+      "segments": [
+        {"id": "sticks_centre", "kind": "capture", "capture": "controller", "label": "sticks_centre", "prompt": "Leave both sticks centred and do not touch them.", "duration_s": 5.0, "params": {"step": "centre"}},
+        {"id": "left_x_full", "kind": "capture", "capture": "controller", "label": "left_x_full", "prompt": "Move the left stick fully left, then fully right, three times, slowly.", "duration_s": 8.0, "params": {"step": "travel", "axis": "left_x"}},
+        {"id": "left_y_full", "kind": "capture", "capture": "controller", "label": "left_y_full", "prompt": "Move the left stick fully down, then fully up, three times, slowly.", "duration_s": 8.0, "params": {"step": "travel", "axis": "left_y"}},
+        {"id": "right_x_full", "kind": "capture", "capture": "controller", "label": "right_x_full", "prompt": "Move the right stick fully left, then fully right, three times, slowly.", "duration_s": 8.0, "params": {"step": "travel", "axis": "right_x"}},
+        {"id": "right_y_full", "kind": "capture", "capture": "controller", "label": "right_y_full", "prompt": "Move the right stick fully down, then fully up, three times, slowly.", "duration_s": 8.0, "params": {"step": "travel", "axis": "right_y"}},
+        {"id": "button_l1", "kind": "capture", "capture": "controller", "label": "button_l1", "prompt": "Tap the L1 button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "L1"}},
+        {"id": "button_l2", "kind": "capture", "capture": "controller", "label": "button_l2", "prompt": "Tap the L2 button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "L2"}},
+        {"id": "button_r1", "kind": "capture", "capture": "controller", "label": "button_r1", "prompt": "Tap the R1 button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "R1"}},
+        {"id": "button_r2", "kind": "capture", "capture": "controller", "label": "button_r2", "prompt": "Tap the R2 button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "R2"}},
+        {"id": "button_h", "kind": "capture", "capture": "controller", "label": "button_h", "prompt": "Tap the H button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "H"}},
+        {"id": "button_up", "kind": "capture", "capture": "controller", "label": "button_up", "prompt": "Tap the Up button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "Up"}},
+        {"id": "button_left", "kind": "capture", "capture": "controller", "label": "button_left", "prompt": "Tap the Left button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "Left"}},
+        {"id": "button_right", "kind": "capture", "capture": "controller", "label": "button_right", "prompt": "Tap the Right button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "Right"}},
+        {"id": "button_down", "kind": "capture", "capture": "controller", "label": "button_down", "prompt": "Tap the Down button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "Down"}},
+        {"id": "button_s", "kind": "capture", "capture": "controller", "label": "button_s", "prompt": "Tap the S button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "S"}},
+        {"id": "button_p", "kind": "capture", "capture": "controller", "label": "button_p", "prompt": "Tap the P button three times, about one second apart.", "duration_s": 5.0, "params": {"step": "buttons", "button": "P"}}
+      ]
+    },
+    {
+      "id": "hover",
+      "title": "Hover 20 s",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. It takes off, hovers in place for 20 s and lands. Watch the height and the drift.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "hold", "kind": "hover", "duration_s": 20.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "takeoff-land-1",
+      "title": "Takeoff and landing 1 of 3",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Takeoff, 3 s of hover, landing. Three separate flights, so each is its own go.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "hold", "kind": "hover", "duration_s": 3.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "takeoff-land-2",
+      "title": "Takeoff and landing 2 of 3",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Takeoff, 3 s of hover, landing. Three separate flights, so each is its own go.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "hold", "kind": "hover", "duration_s": 3.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "takeoff-land-3",
+      "title": "Takeoff and landing 3 of 3",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Takeoff, 3 s of hover, landing. Three separate flights, so each is its own go.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "hold", "kind": "hover", "duration_s": 3.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s1-pitch",
+      "title": "Step inputs, pitch, speed level 1",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on pitch at speed level 1 (forward and backward), each followed by a 2.5 s rest with the sticks centred. The drone moves up to about 1 m from the mark and comes back; keep the 3 x 3 m area clear. Every pulse of the routine is flown at S1. Signs alternate but the order is not simply + then -: the 1.5 m pulse (100 % for 1.5 s) only stays inside the 1.0 m limit when it starts 0.75 m behind the takeoff point, so the block opens with -50 % for 1.5 s.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 1},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "pitch-50-1500ms", "kind": "step", "axis": "pitch", "amount": -50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "pitch+100-1500ms", "kind": "step", "axis": "pitch", "amount": 100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "pitch-100-1500ms", "kind": "step", "axis": "pitch", "amount": -100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "pitch+50-1500ms", "kind": "step", "axis": "pitch", "amount": 50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "pitch-100-500ms", "kind": "step", "axis": "pitch", "amount": -100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "pitch+100-500ms", "kind": "step", "axis": "pitch", "amount": 100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "pitch-50-500ms", "kind": "step", "axis": "pitch", "amount": -50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "pitch+25-1500ms", "kind": "step", "axis": "pitch", "amount": 25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "pitch-25-1500ms", "kind": "step", "axis": "pitch", "amount": -25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "pitch+50-500ms", "kind": "step", "axis": "pitch", "amount": 50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "pitch-25-500ms", "kind": "step", "axis": "pitch", "amount": -25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "pitch+25-500ms", "kind": "step", "axis": "pitch", "amount": 25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s1-roll",
+      "title": "Step inputs, roll, speed level 1",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on roll at speed level 1 (right and left), each followed by a 2.5 s rest with the sticks centred. The drone moves up to about 1 m from the mark and comes back; keep the 3 x 3 m area clear. Every pulse of the routine is flown at S1. Signs alternate but the order is not simply + then -: the 1.5 m pulse (100 % for 1.5 s) only stays inside the 1.0 m limit when it starts 0.75 m behind the takeoff point, so the block opens with -50 % for 1.5 s.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 1},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "roll-50-1500ms", "kind": "step", "axis": "roll", "amount": -50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "roll+100-1500ms", "kind": "step", "axis": "roll", "amount": 100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "roll-100-1500ms", "kind": "step", "axis": "roll", "amount": -100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "roll+50-1500ms", "kind": "step", "axis": "roll", "amount": 50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "roll-100-500ms", "kind": "step", "axis": "roll", "amount": -100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "roll+100-500ms", "kind": "step", "axis": "roll", "amount": 100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "roll-50-500ms", "kind": "step", "axis": "roll", "amount": -50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "roll+25-1500ms", "kind": "step", "axis": "roll", "amount": 25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "roll-25-1500ms", "kind": "step", "axis": "roll", "amount": -25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "roll+50-500ms", "kind": "step", "axis": "roll", "amount": 50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "roll-25-500ms", "kind": "step", "axis": "roll", "amount": -25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "roll+25-500ms", "kind": "step", "axis": "roll", "amount": 25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s1-yaw",
+      "title": "Step inputs, yaw, speed level 1",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on yaw at speed level 1 (turning left and right in place), each followed by a 2.5 s rest with the sticks centred.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 1},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "yaw+25-500ms", "kind": "step", "axis": "yaw", "amount": 25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-25-500ms", "kind": "step", "axis": "yaw", "amount": -25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+25-1500ms", "kind": "step", "axis": "yaw", "amount": 25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-25-1500ms", "kind": "step", "axis": "yaw", "amount": -25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw+50-500ms", "kind": "step", "axis": "yaw", "amount": 50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-50-500ms", "kind": "step", "axis": "yaw", "amount": -50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+50-1500ms", "kind": "step", "axis": "yaw", "amount": 50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-50-1500ms", "kind": "step", "axis": "yaw", "amount": -50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw+100-500ms", "kind": "step", "axis": "yaw", "amount": 100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-100-500ms", "kind": "step", "axis": "yaw", "amount": -100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+100-1500ms", "kind": "step", "axis": "yaw", "amount": 100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-100-1500ms", "kind": "step", "axis": "yaw", "amount": -100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s1-throttle",
+      "title": "Step inputs, throttle, speed level 1",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on throttle at speed level 1 (up and down), each followed by a 2.5 s rest with the sticks centred. It climbs up to about 2 m and comes back down; check the ceiling. The first pulse is a small climb (+25 % for 0.5 s). If the drone goes down instead, press Ctrl+C to land and report it: the throttle stick sign has never been checked on the real drone, and with it reversed the bigger pulses would head for the floor.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 1},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "throttle+25-500ms", "kind": "step", "axis": "throttle", "amount": 25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-25-500ms", "kind": "step", "axis": "throttle", "amount": -25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+25-1500ms", "kind": "step", "axis": "throttle", "amount": 25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle-25-1500ms", "kind": "step", "axis": "throttle", "amount": -25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle+50-500ms", "kind": "step", "axis": "throttle", "amount": 50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-50-500ms", "kind": "step", "axis": "throttle", "amount": -50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+50-1500ms", "kind": "step", "axis": "throttle", "amount": 50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle-50-1500ms", "kind": "step", "axis": "throttle", "amount": -50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle+100-500ms", "kind": "step", "axis": "throttle", "amount": 100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-100-500ms", "kind": "step", "axis": "throttle", "amount": -100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+100-1500ms", "kind": "step", "axis": "throttle", "amount": 100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle-100-1500ms", "kind": "step", "axis": "throttle", "amount": -100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s2-pitch",
+      "title": "Step inputs, pitch, speed level 2",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on pitch at speed level 2 (forward and backward), each followed by a 3 s rest with the sticks centred. The drone moves up to about 1 m from the mark and comes back; keep the 3 x 3 m area clear. S2: 100 % for 1.5 s is dropped (predicted 3.5 m, more than the 2 m between the -1 m and +1 m limits). 50 % for 1.5 s and 100 % for 0.5 s (1.75 m each) are flown from 0.875 m behind the takeoff point. Rest 3.0 s after each pulse for the longer coast.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "pitch-50-500ms", "kind": "step", "axis": "pitch", "amount": -50, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "pitch+100-500ms", "kind": "step", "axis": "pitch", "amount": 100, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "pitch-50-1500ms", "kind": "step", "axis": "pitch", "amount": -50, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "pitch+50-1500ms", "kind": "step", "axis": "pitch", "amount": 50, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "pitch-100-500ms", "kind": "step", "axis": "pitch", "amount": -100, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "pitch+50-500ms", "kind": "step", "axis": "pitch", "amount": 50, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "pitch-25-500ms", "kind": "step", "axis": "pitch", "amount": -25, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "pitch+25-1500ms", "kind": "step", "axis": "pitch", "amount": 25, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "pitch-25-1500ms", "kind": "step", "axis": "pitch", "amount": -25, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "pitch+25-500ms", "kind": "step", "axis": "pitch", "amount": 25, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s2-roll",
+      "title": "Step inputs, roll, speed level 2",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on roll at speed level 2 (right and left), each followed by a 3 s rest with the sticks centred. The drone moves up to about 1 m from the mark and comes back; keep the 3 x 3 m area clear. S2: 100 % for 1.5 s is dropped (predicted 3.5 m, more than the 2 m between the -1 m and +1 m limits). 50 % for 1.5 s and 100 % for 0.5 s (1.75 m each) are flown from 0.875 m behind the takeoff point. Rest 3.0 s after each pulse for the longer coast.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "roll-50-500ms", "kind": "step", "axis": "roll", "amount": -50, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "roll+100-500ms", "kind": "step", "axis": "roll", "amount": 100, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "roll-50-1500ms", "kind": "step", "axis": "roll", "amount": -50, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "roll+50-1500ms", "kind": "step", "axis": "roll", "amount": 50, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "roll-100-500ms", "kind": "step", "axis": "roll", "amount": -100, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "roll+50-500ms", "kind": "step", "axis": "roll", "amount": 50, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "roll-25-500ms", "kind": "step", "axis": "roll", "amount": -25, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "roll+25-1500ms", "kind": "step", "axis": "roll", "amount": 25, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "roll-25-1500ms", "kind": "step", "axis": "roll", "amount": -25, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "roll+25-500ms", "kind": "step", "axis": "roll", "amount": 25, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s2-yaw",
+      "title": "Step inputs, yaw, speed level 2",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on yaw at speed level 2 (turning left and right in place), each followed by a 2.5 s rest with the sticks centred.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "yaw+25-500ms", "kind": "step", "axis": "yaw", "amount": 25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-25-500ms", "kind": "step", "axis": "yaw", "amount": -25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+25-1500ms", "kind": "step", "axis": "yaw", "amount": 25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-25-1500ms", "kind": "step", "axis": "yaw", "amount": -25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw+50-500ms", "kind": "step", "axis": "yaw", "amount": 50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-50-500ms", "kind": "step", "axis": "yaw", "amount": -50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+50-1500ms", "kind": "step", "axis": "yaw", "amount": 50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-50-1500ms", "kind": "step", "axis": "yaw", "amount": -50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw+100-500ms", "kind": "step", "axis": "yaw", "amount": 100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-100-500ms", "kind": "step", "axis": "yaw", "amount": -100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+100-1500ms", "kind": "step", "axis": "yaw", "amount": 100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-100-1500ms", "kind": "step", "axis": "yaw", "amount": -100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s2-throttle",
+      "title": "Step inputs, throttle, speed level 2",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on throttle at speed level 2 (up and down), each followed by a 2.5 s rest with the sticks centred. It climbs up to about 2 m and comes back down; check the ceiling. The first pulse is a small climb (+25 % for 0.5 s). If the drone goes down instead, press Ctrl+C to land and report it: the throttle stick sign has never been checked on the real drone, and with it reversed the bigger pulses would head for the floor. S2: 100 % for 1.5 s is shortened to 1.2 s so the predicted climb (0.7 m/s for 1.7 s with the coast) stays under the 2.0 m ceiling.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "throttle+25-500ms", "kind": "step", "axis": "throttle", "amount": 25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-25-500ms", "kind": "step", "axis": "throttle", "amount": -25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+25-1500ms", "kind": "step", "axis": "throttle", "amount": 25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle-25-1500ms", "kind": "step", "axis": "throttle", "amount": -25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle+50-500ms", "kind": "step", "axis": "throttle", "amount": 50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-50-500ms", "kind": "step", "axis": "throttle", "amount": -50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+50-1500ms", "kind": "step", "axis": "throttle", "amount": 50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle-50-1500ms", "kind": "step", "axis": "throttle", "amount": -50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle+100-500ms", "kind": "step", "axis": "throttle", "amount": 100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-100-500ms", "kind": "step", "axis": "throttle", "amount": -100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+100-1200ms", "kind": "step", "axis": "throttle", "amount": 100, "duration_s": 1.2, "rest_s": 2.5},
+        {"id": "throttle-100-1200ms", "kind": "step", "axis": "throttle", "amount": -100, "duration_s": 1.2, "rest_s": 2.5},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s3-pitch",
+      "title": "Step inputs, pitch, speed level 3",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on pitch at speed level 3 (forward and backward), each followed by a 3 s rest with the sticks centred. The drone moves up to about 1 m from the mark and comes back; keep the 3 x 3 m area clear. S3: 100 % pulses are dropped (predicted 2.5 m even at 0.5 s, 5 m at 1.5 s). 50 % for 1.5 s is shortened to 0.7 s (predicted 1.5 m, flown from 0.625 m behind the takeoff point); 25 % for 1.5 s and 50 % for 0.5 s (1.25 m) start 0.625 m out. Rest 3.0 s after each pulse.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 3},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "pitch+25-500ms", "kind": "step", "axis": "pitch", "amount": 25, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "pitch-25-1500ms", "kind": "step", "axis": "pitch", "amount": -25, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "pitch+50-700ms", "kind": "step", "axis": "pitch", "amount": 50, "duration_s": 0.7, "rest_s": 3.0},
+        {"id": "pitch-50-700ms", "kind": "step", "axis": "pitch", "amount": -50, "duration_s": 0.7, "rest_s": 3.0},
+        {"id": "pitch+50-500ms", "kind": "step", "axis": "pitch", "amount": 50, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "pitch-50-500ms", "kind": "step", "axis": "pitch", "amount": -50, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "pitch+25-1500ms", "kind": "step", "axis": "pitch", "amount": 25, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "pitch-25-500ms", "kind": "step", "axis": "pitch", "amount": -25, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s3-roll",
+      "title": "Step inputs, roll, speed level 3",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on roll at speed level 3 (right and left), each followed by a 3 s rest with the sticks centred. The drone moves up to about 1 m from the mark and comes back; keep the 3 x 3 m area clear. S3: 100 % pulses are dropped (predicted 2.5 m even at 0.5 s, 5 m at 1.5 s). 50 % for 1.5 s is shortened to 0.7 s (predicted 1.5 m, flown from 0.625 m behind the takeoff point); 25 % for 1.5 s and 50 % for 0.5 s (1.25 m) start 0.625 m out. Rest 3.0 s after each pulse.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 3},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "roll+25-500ms", "kind": "step", "axis": "roll", "amount": 25, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "roll-25-1500ms", "kind": "step", "axis": "roll", "amount": -25, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "roll+50-700ms", "kind": "step", "axis": "roll", "amount": 50, "duration_s": 0.7, "rest_s": 3.0},
+        {"id": "roll-50-700ms", "kind": "step", "axis": "roll", "amount": -50, "duration_s": 0.7, "rest_s": 3.0},
+        {"id": "roll+50-500ms", "kind": "step", "axis": "roll", "amount": 50, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "roll-50-500ms", "kind": "step", "axis": "roll", "amount": -50, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "roll+25-1500ms", "kind": "step", "axis": "roll", "amount": 25, "duration_s": 1.5, "rest_s": 3.0},
+        {"id": "roll-25-500ms", "kind": "step", "axis": "roll", "amount": -25, "duration_s": 0.5, "rest_s": 3.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s3-yaw",
+      "title": "Step inputs, yaw, speed level 3",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on yaw at speed level 3 (turning left and right in place), each followed by a 2.5 s rest with the sticks centred.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 3},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "yaw+25-500ms", "kind": "step", "axis": "yaw", "amount": 25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-25-500ms", "kind": "step", "axis": "yaw", "amount": -25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+25-1500ms", "kind": "step", "axis": "yaw", "amount": 25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-25-1500ms", "kind": "step", "axis": "yaw", "amount": -25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw+50-500ms", "kind": "step", "axis": "yaw", "amount": 50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-50-500ms", "kind": "step", "axis": "yaw", "amount": -50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+50-1500ms", "kind": "step", "axis": "yaw", "amount": 50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-50-1500ms", "kind": "step", "axis": "yaw", "amount": -50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw+100-500ms", "kind": "step", "axis": "yaw", "amount": 100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw-100-500ms", "kind": "step", "axis": "yaw", "amount": -100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "yaw+100-1500ms", "kind": "step", "axis": "yaw", "amount": 100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "yaw-100-1500ms", "kind": "step", "axis": "yaw", "amount": -100, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "steps-s3-throttle",
+      "title": "Step inputs, throttle, speed level 3",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Stick pulses on throttle at speed level 3 (up and down), each followed by a 2.5 s rest with the sticks centred. It climbs up to about 2 m and comes back down; check the ceiling. The first pulse is a small climb (+25 % for 0.5 s). If the drone goes down instead, press Ctrl+C to land and report it: the throttle stick sign has never been checked on the real drone, and with it reversed the bigger pulses would head for the floor. S3: 100 % for 1.5 s is shortened to 0.7 s so the predicted climb (1.0 m/s for 1.2 s with the coast) stays under the 2.0 m ceiling.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 3},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "throttle+25-500ms", "kind": "step", "axis": "throttle", "amount": 25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-25-500ms", "kind": "step", "axis": "throttle", "amount": -25, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+25-1500ms", "kind": "step", "axis": "throttle", "amount": 25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle-25-1500ms", "kind": "step", "axis": "throttle", "amount": -25, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle+50-500ms", "kind": "step", "axis": "throttle", "amount": 50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-50-500ms", "kind": "step", "axis": "throttle", "amount": -50, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+50-1500ms", "kind": "step", "axis": "throttle", "amount": 50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle-50-1500ms", "kind": "step", "axis": "throttle", "amount": -50, "duration_s": 1.5, "rest_s": 2.5},
+        {"id": "throttle+100-500ms", "kind": "step", "axis": "throttle", "amount": 100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle-100-500ms", "kind": "step", "axis": "throttle", "amount": -100, "duration_s": 0.5, "rest_s": 2.5},
+        {"id": "throttle+100-700ms", "kind": "step", "axis": "throttle", "amount": 100, "duration_s": 0.7, "rest_s": 2.5},
+        {"id": "throttle-100-700ms", "kind": "step", "axis": "throttle", "amount": -100, "duration_s": 0.7, "rest_s": 2.5},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "move-forward-50",
+      "title": "Move forward 50 cm",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves forward 50 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "forward", "distance_cm": 50.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-forward-100-1",
+      "title": "Move forward 100 cm (1 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves forward 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "forward", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-forward-100-2",
+      "title": "Move forward 100 cm (2 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves forward 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "forward", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-forward-100-3",
+      "title": "Move forward 100 cm (3 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves forward 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "forward", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-forward-200",
+      "title": "Move forward 200 cm",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves backward 100 cm first, then forward 200 cm, so it never goes more than 1 m from the mark, then lands about 100 cm forward of the mark. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "pre", "kind": "move", "direction": "backward", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "forward", "distance_cm": 200.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-backward-50",
+      "title": "Move backward 50 cm",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves backward 50 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "backward", "distance_cm": 50.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-backward-100-1",
+      "title": "Move backward 100 cm (1 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves backward 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "backward", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-backward-100-2",
+      "title": "Move backward 100 cm (2 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves backward 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "backward", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-backward-100-3",
+      "title": "Move backward 100 cm (3 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves backward 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "backward", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-backward-200",
+      "title": "Move backward 200 cm",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves forward 100 cm first, then backward 200 cm, so it never goes more than 1 m from the mark, then lands about 100 cm backward of the mark. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "pre", "kind": "move", "direction": "forward", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "backward", "distance_cm": 200.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-left-50",
+      "title": "Move left 50 cm",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves left 50 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "left", "distance_cm": 50.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-left-100-1",
+      "title": "Move left 100 cm (1 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves left 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "left", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-left-100-2",
+      "title": "Move left 100 cm (2 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves left 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "left", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-left-100-3",
+      "title": "Move left 100 cm (3 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves left 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "left", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-left-200",
+      "title": "Move left 200 cm",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves right 100 cm first, then left 200 cm, so it never goes more than 1 m from the mark, then lands about 100 cm left of the mark. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "pre", "kind": "move", "direction": "right", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "left", "distance_cm": 200.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-right-50",
+      "title": "Move right 50 cm",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves right 50 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "right", "distance_cm": 50.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-right-100-1",
+      "title": "Move right 100 cm (1 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves right 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "right", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-right-100-2",
+      "title": "Move right 100 cm (2 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves right 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "right", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-right-100-3",
+      "title": "Move right 100 cm (3 of 3)",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves right 100 cm at 0.5 m/s and lands. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "right", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "move-right-200",
+      "title": "Move right 200 cm",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Moves left 100 cm first, then right 200 cm, so it never goes more than 1 m from the mark, then lands about 100 cm right of the mark. After it lands, measure the landing point from the takeoff mark (x forward, y left, cm, to the centre of the drone) and type it in.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "pre", "kind": "move", "direction": "left", "distance_cm": 100.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "move", "kind": "move", "direction": "right", "distance_cm": 200.0, "speed_m_s": 0.5, "rest_s": 2.0},
+        {"id": "land", "kind": "land"},
+        {"id": "truth", "kind": "truth", "move_segment": "move"}
+      ]
+    },
+    {
+      "id": "turns",
+      "title": "Turns of 90, 180 and 360 degrees",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Turns left then right by 90, 180 and 360 degrees in place, 3 s of hover after each, then lands.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "settle", "kind": "hover", "duration_s": 2.0},
+        {"id": "left-90", "kind": "turn", "degrees": 90.0, "rest_s": 3.0},
+        {"id": "right-90", "kind": "turn", "degrees": -90.0, "rest_s": 3.0},
+        {"id": "left-180", "kind": "turn", "degrees": 180.0, "rest_s": 3.0},
+        {"id": "right-180", "kind": "turn", "degrees": -180.0, "rest_s": 3.0},
+        {"id": "left-360", "kind": "turn", "degrees": 360.0, "rest_s": 3.0},
+        {"id": "right-360", "kind": "turn", "degrees": -360.0, "rest_s": 3.0},
+        {"id": "land", "kind": "land"}
+      ]
+    },
+    {
+      "id": "battery",
+      "title": "Hover until the battery reaches 35 %",
+      "instructions": "Put the drone on the takeoff mark at the centre of the taped area, nose along the grid's +x axis. Best started on a freshly charged battery. Hovers in place until State.battery reads 35 % (at most 8 minutes), then lands. Stay next to it the whole time; it drifts slowly. Can be repeated in later sessions to cover more of the discharge.",
+      "flight": true,
+      "min_battery": 40,
+      "segments": [
+        {"id": "takeoff", "kind": "takeoff"},
+        {"id": "speed", "kind": "speed", "level": 2},
+        {"id": "hold", "kind": "hover", "duration_s": 480.0, "until_battery": 35.0},
+        {"id": "land", "kind": "land"}
       ]
     }
   ]

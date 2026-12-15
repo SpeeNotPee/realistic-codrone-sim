@@ -25,7 +25,11 @@ Settings live in `~/.local/share/codrone-sim/settings.toml`
 (`%APPDATA%\CoDroneSim\settings.toml`). Every section and field has a default,
 so a missing or partial file is fine, and a broken one is reported and
 ignored. Sections: `camera`, `video`, `keys`, `input`, `sim` (owned by the
-core) and `audio`, `ui` (owned by the UI, see `docs/app-ui.md`).
+core), `audio`, `ui` (owned by the UI, see `docs/app-ui.md`), `editor` (the
+course editor) and `calibration` (the calibration screen's added session
+folders, base profile, groups and seed). `sim.profile` is the drone profile
+file the simulator flies, chosen on the calibration screen's Drone profile
+page; empty means the bundled default.
 
 ## Command line
 
@@ -53,7 +57,15 @@ core) and `audio`, `ui` (owned by the UI, see `docs/app-ui.md`).
 At start the app runs the same `device_emulator::Emulator` as
 `codrone-sim-headless`: one drone, the profile found the same way
 (`profiles/cde-default.toml` above the executable or in the working directory,
-else the bundled copy), realism and seed from the settings or the command line.
+else the bundled copy) unless `sim.profile` names another one, realism and
+seed from the settings or the command line. A `sim.profile` that doesn't load
+(moved, deleted or broken) falls back to the default profile with a warning
+banner, so a bad choice never keeps the simulator from starting. Choosing a
+profile on the calibration screen restarts the emulator in place
+(`SimLink::rebuild`): the environment, the course and the time scale carry
+over, the drone starts landed on its start spot, and a connected script has
+to start again; the controller and gamepads stay connected (the input hub's
+sink follows the new emulator).
 It writes the same discovery file (`~/.local/share/codrone-sim/running.json`,
 `%APPDATA%\CoDroneSim\running.json`) with the same ready json, and removes it
 on exit if it still names this process. So with the app running:
@@ -136,6 +148,8 @@ Banners (top of the screen, every view):
   retries, or at once when its push stream stops); the chosen kind of device
   isn't connected.
 - **Danger**: the emulator couldn't start (ports, profile).
+- **Warning**: the drone profile chosen on the calibration screen didn't load;
+  the default profile is flown.
 - **Info**: a script switched the emulated controller to LINK mode, so the
   script flies and the pilot device doesn't.
 
@@ -467,6 +481,7 @@ LD_LIBRARY_PATH=$HOME/.local/lib/xvfb-extra/usr/lib/x86_64-linux-gnu \
 | `hud.rs` | training view, banners (the match timer and score are in `course/ui.rs`) |
 | `perf.rs` | quality presets, resolution scale, frame cap, overlay, benchmark |
 | `automation.rs` | start options, fly demo, screenshots |
+| `calib/` | the calibration screen and the drone profile picker (`docs/app-ui.md`, "Calibration") |
 | `ui/`, `sound.rs` | menus, panels and audio (`docs/app-ui.md`) |
 
 
