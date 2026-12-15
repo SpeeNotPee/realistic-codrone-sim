@@ -209,19 +209,31 @@ impl CourseHub {
         self.sender.send_physics(msg);
     }
 
+    /// wait until the physics thread handled and published everything sent
+    /// so far. bounded, so a stalled or gone thread can't hang the caller
+    fn sync(&self) {
+        let (tx, rx) = mpsc::channel();
+        self.send(PhysicsMsg::Sync(tx));
+        let _ = rx.recv_timeout(REPLY_TIMEOUT);
+    }
+
     /// the course's world plus the room for every drone, its game pieces,
-    /// the drones on their starts and a new match in setup. kept over resets
+    /// the drones on their starts and a new match in setup. kept over resets.
+    /// returns once the physics thread has it (match_state is Some right away)
     pub fn set_course(&self, course: LoadedCourse, room: World) {
         let setup = course_setup(&course, &room, &self.profile, self.drones);
         *lock(&self.physics.world) = setup.world.clone();
         *lock(&self.course) = Some(course);
         self.send(PhysicsMsg::SetCourse(Some(Box::new(setup))));
+        self.sync();
     }
 
-    /// no course: no match and no pieces (the world stays until set_world)
+    /// no course: no match and no pieces (the world stays until set_world).
+    /// returns once the physics thread dropped it
     pub fn clear_course(&self) {
         *lock(&self.course) = None;
         self.send(PhysicsMsg::SetCourse(None));
+        self.sync();
     }
 
     pub fn course(&self) -> Option<LoadedCourse> {
@@ -236,8 +248,8 @@ impl CourseHub {
         self.send(PhysicsMsg::MatchStop);
     }
 
-    /// the match with its live clock; None without a course (or before the
-    /// physics thread took it, within a tick)
+    /// the match with its live clock; None without a course (set_course and
+    /// clear_course wait for the physics thread, so this follows them at once)
     pub fn try_match_state(&self) -> Option<MatchState> {
         self.physics.match_state()
     }

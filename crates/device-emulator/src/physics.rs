@@ -81,6 +81,9 @@ pub enum PhysicsMsg {
     /// first, the drones on their starts and a new match in setup. None =
     /// no course (the world stays)
     SetCourse(Option<Box<CourseSetup>>),
+    /// replies once everything sent before it is handled and published, so
+    /// a reader sees it right away (set_course, clear_course)
+    Sync(Sender<()>),
     /// drones to their starts (unless told not to), then the countdown
     MatchStart(MatchOptions),
     /// a running match ends now (landing judged), a countdown goes back
@@ -416,6 +419,10 @@ impl Physics {
                 }
             }
             PhysicsMsg::SetCourse(setup) => self.set_course(setup),
+            // drain() publishes before it answers; this is only a fallback
+            PhysicsMsg::Sync(reply) => {
+                let _ = reply.send(());
+            }
             PhysicsMsg::MatchStart(options) => self.match_start(&options),
             PhysicsMsg::MatchStop => {
                 let snaps = self.snapshots();
@@ -470,10 +477,16 @@ impl Physics {
     }
 
     /// handle every queued message. false = the senders are gone
-    fn drain(&mut self, rx: &Receiver<PhysicsMsg>) -> Option<usize> {
+    fn drain(&mut self, rx: &Receiver<PhysicsMsg>, shared: &PhysicsShared) -> Option<usize> {
         let mut n = 0;
         loop {
             match rx.try_recv() {
+                Ok(PhysicsMsg::Sync(reply)) => {
+                    // whoever waits reads shared state next, so put it there first
+                    self.publish(shared);
+                    let _ = reply.send(());
+                    n += 1;
+                }
                 Ok(msg) => {
                     self.handle(msg);
                     n += 1;
@@ -540,7 +553,7 @@ impl Physics {
                 done = 0;
             }
             if scale <= 0.0 {
-                match self.drain(rx) {
+                match self.drain(rx, shared) {
                     None => return,
                     Some(0) => {}
                     Some(_) => self.publish(shared),
@@ -557,7 +570,7 @@ impl Physics {
                 std::thread::sleep(due - now);
                 continue;
             }
-            if self.drain(rx).is_none() {
+            if self.drain(rx, shared).is_none() {
                 return;
             }
             let started = Instant::now();

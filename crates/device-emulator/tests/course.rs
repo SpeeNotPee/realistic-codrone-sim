@@ -64,6 +64,30 @@ fn no_course_no_match() {
 }
 
 #[test]
+fn set_course_and_clear_course_take_effect_before_they_return() {
+    // a control client asks for match_state right after course_load (or a
+    // headless --course start): the physics thread must have the course by then
+    let emu = start();
+    for paused in [false, true] {
+        // paused, the physics thread doesn't step but still takes messages
+        emu.set_time_scale(if paused { 0.0 } else { 1.0 });
+        for _ in 0..10 {
+            emu.set_course(drill("low-battery-run"), World::default());
+            let st = emu
+                .try_match_state()
+                .expect("match state right after set_course");
+            assert_eq!(st.mission, "drill_low_battery_run");
+            assert_eq!(st.phase, MatchPhase::Setup);
+            emu.clear_course();
+            assert!(
+                emu.try_match_state().is_none(),
+                "a match left after clear_course"
+            );
+        }
+    }
+}
+
+#[test]
 fn set_course_places_the_drone_and_a_match_runs_on_the_physics_thread() {
     let emu = start();
     let course = drill("low-battery-run");
