@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "CoDrone EDU calibration routine (groundwork placeholder, M6 agent L writes the full routine)",
+  "area_m": [3.0, 3.0],
+  "checklist": [
+    "Open floor of at least 3 x 3 m on the team's usual floor, taped grid with a takeoff mark",
+    "Propellers and guards intact, battery charged",
+    "A person stands next to the flying area, ready to catch or switch off the drone"
+  ],
+  "phases": [
+    {
+      "id": "hover",
+      "title": "Hover 20 s",
+      "instructions": "Put the drone on the takeoff mark, nose along the grid's x axis.",
+      "flight": true,
+      "min_battery": 50,
+      "segments": [
+        { "id": "takeoff", "kind": "takeoff" },
+        { "id": "hold", "kind": "hover", "duration_s": 20 },
+        { "id": "land", "kind": "land" }
+      ]
+    },
+    {
+      "id": "color-pads",
+      "title": "Colour sensors on the landing pad",
+      "instructions": "Drone off the ground is not needed: set it down on each surface when asked.",
+      "flight": false,
+      "segments": [
+        {
+          "id": "pad_red",
+          "kind": "capture",
+          "capture": "color",
+          "label": "pad_red",
+          "prompt": "Set the drone on the red ring of the landing pad",
+          "duration_s": 10,
+          "params": { "surface": "red" }
+        }
+      ]
+    }
+  ]
+}

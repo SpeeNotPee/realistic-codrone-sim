@@ -800,14 +800,7 @@ impl Device {
                 });
                 Ok(out)
             }
-            Packet::ControlPosition(c) => fw(Command::PositionMove(PositionMove {
-                x: f64::from(c.position_x),
-                y: f64::from(c.position_y),
-                z: f64::from(c.position_z),
-                speed: f64::from(c.velocity),
-                heading_deg: f64::from(c.heading),
-                rotation_speed_deg: f64::from(c.rotational_velocity),
-            })),
+            Packet::ControlPosition(c) => fw(Command::PositionMove(position_move(&c))),
             Packet::Command(c) => {
                 self.command_ack(now, frame);
                 fw(drone_command(&c)?)
@@ -827,12 +820,7 @@ impl Device {
                 self.command_ack(now, frame);
                 fw(drone_command(&c.command)?)
             }
-            Packet::Trim(t) => fw(Command::SetTrim(Trim {
-                roll: t.roll,
-                pitch: t.pitch,
-                yaw: t.yaw,
-                throttle: t.throttle,
-            })),
+            Packet::Trim(t) => fw(Command::SetTrim(trim_of(&t))),
             Packet::Buzzer(b) => {
                 self.record_buzzer(now, "drone", &b);
                 Ok(Vec::new())
@@ -1024,6 +1012,53 @@ fn sticks(roll: i8, pitch: i8, yaw: i8, throttle: i8) -> Sticks {
         yaw: f64::from(yaw),
         throttle: f64::from(throttle),
     }
+}
+
+fn position_move(c: &pkt::ControlPosition) -> PositionMove {
+    PositionMove {
+        x: f64::from(c.position_x),
+        y: f64::from(c.position_y),
+        z: f64::from(c.position_z),
+        speed: f64::from(c.velocity),
+        heading_deg: f64::from(c.heading),
+        rotation_speed_deg: f64::from(c.rotational_velocity),
+    }
+}
+
+fn trim_of(t: &pkt::Trim) -> Trim {
+    Trim {
+        roll: t.roll,
+        pitch: t.pitch,
+        yaw: t.yaw,
+        throttle: t.throttle,
+    }
+}
+
+/// the firmware command a drone-addressed packet carries, the same mapping
+/// the live radio path uses. for replaying a recorded session through
+/// sim-core (calibration, M6). None = the packet doesn't command the flight
+/// (requests, lights, buzzer, ...); Err = a command packet the firmware
+/// model doesn't emulate
+pub fn flight_command(packet: &Packet) -> Option<Result<Command, String>> {
+    let cmd = match packet {
+        Packet::ControlQuad8(c) => Command::Control(sticks(c.roll, c.pitch, c.yaw, c.throttle)),
+        Packet::ControlQuad8AndRequestData(c) => {
+            Command::Control(sticks(c.roll, c.pitch, c.yaw, c.throttle))
+        }
+        Packet::ControlPosition(c) => Command::PositionMove(position_move(c)),
+        Packet::Command(c) => return Some(drone_command(c)),
+        Packet::CommandLightEvent(c) => return Some(drone_command(&c.command)),
+        Packet::CommandLightEventColor(c) => return Some(drone_command(&c.command)),
+        Packet::CommandLightEventColors(c) => return Some(drone_command(&c.command)),
+        Packet::Trim(t) => Command::SetTrim(trim_of(t)),
+        Packet::Motor(m) => Command::SetMotors(m.motor.map(|b| b.value)),
+        Packet::MotorSingle(m) => Command::SetMotorSingle {
+            motor: m.target,
+            value: m.value,
+        },
+        _ => return None,
+    };
+    Some(Ok(cmd))
 }
 
 /// a Command packet for the drone as a firmware command

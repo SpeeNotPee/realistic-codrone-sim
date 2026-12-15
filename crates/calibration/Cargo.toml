@@ -7,7 +7,11 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
-# crate links get added when the code actually uses them (cargo warns otherwise)
+sim-core.workspace = true
+cde-protocol.workspace = true
+serde.workspace = true
+# float_roundtrip: session times and values reload bit for bit
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [lints]
 workspace = true

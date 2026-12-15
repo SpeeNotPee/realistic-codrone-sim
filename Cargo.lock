@@ -2121,6 +2121,12 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 [[package]]
 name = "calibration"
 version = "0.1.0"
+dependencies = [
+ "cde-protocol",
+ "serde",
+ "serde_json",
+ "sim-core",
+]
 
 [[package]]
 name = "calloop"
