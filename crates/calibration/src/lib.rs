@@ -23,6 +23,7 @@ pub mod cost;
 pub mod env;
 pub mod fit;
 pub mod groups;
+pub mod hand;
 pub mod holdout;
 pub mod metrics;
 pub mod optim;

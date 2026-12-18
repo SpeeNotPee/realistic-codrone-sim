@@ -1,9 +1,12 @@
 //! the calibration screen (M6): session list, fit setup, the fit on a
 //! worker thread with progress and cancel, results with metrics, parameters
-//! and overlays, saving the profile and the report; and the drone profile
-//! picker the sim flies with. see docs/app-ui.md, "Calibration"
+//! and overlays, saving the profile and the report; calibrating by hand
+//! (values the team measured, typed in); and the drone profile picker the
+//! sim flies with, with profile import and export. see docs/app-ui.md,
+//! "Calibration"
 //!
 //! - `sessions`, `profiles`: what's on disk (pure, tested)
+//! - `hand_form`: the "Set by hand" page's state (pure, tested)
 //! - `worker`: the fit and the captures on their own thread
 //! - `results`, `save`: what the results page shows and what saving writes
 //! - `hooks`: CODRONE_SIM_CALIBRATION, for screenshots and tests
@@ -13,6 +16,7 @@
 //! and competition pages): the sim keeps running behind it and a fit keeps
 //! running when the screen is closed
 
+pub mod hand_form;
 pub mod hooks;
 pub mod profiles;
 pub mod results;
@@ -54,6 +58,7 @@ pub enum Tab {
     #[default]
     Sessions,
     Results,
+    Hand,
     Profiles,
 }
 
@@ -208,6 +213,13 @@ pub struct Calib {
     /// Fly was pressed: `fly_requested` rebuilds the sim (it needs SimLink
     /// mutably, the screen doesn't)
     pub fly_request: bool,
+    /// the "Set by hand" page
+    pub hand: hand_form::HandForm,
+    /// the profile page's import and export boxes
+    pub import_box: String,
+    pub export_box: String,
+    pub files_overwrite: bool,
+    pub files_message: Message,
     /// hooks that wait for the fit
     pending: hooks::Hooks,
 }
@@ -246,6 +258,11 @@ impl Calib {
             average_name: "team-average".into(),
             profiles_message: None,
             fly_request: false,
+            hand: hand_form::HandForm::default_profile(),
+            import_box: String::new(),
+            export_box: String::new(),
+            files_overwrite: false,
+            files_message: None,
             pending: hooks::Hooks::default(),
         }
     }
@@ -268,14 +285,107 @@ impl Calib {
         roots
     }
 
-    /// opens the screen with fresh lists; the picker starts on the profile
-    /// the sim flies
+    /// opens the screen with fresh lists; the picker and the "Set by hand"
+    /// page start on the profile the sim flies
     pub fn open_screen(&mut self, settings: &Settings, link: &SimLink) {
         self.open = true;
         self.refresh(settings);
         if self.picked.is_none() {
             self.picked = self.flown_entry(link).map(|e| e.path.clone());
+            let flown = self.picked.clone();
+            if self.hand.changed_count() == 0 && flown != self.hand.base {
+                self.start_hand(flown);
+            }
         }
+    }
+
+    /// the "Set by hand" page starts over from this profile file (None =
+    /// the bundled default)
+    pub fn start_hand(&mut self, path: Option<PathBuf>) {
+        let loaded = match &path {
+            Some(p) => profiles::load(p)
+                .and_then(|(_, text)| hand_form::HandForm::new(Some(p.clone()), text)),
+            None => {
+                let text = self
+                    .default_entry()
+                    .and_then(|e| std::fs::read_to_string(&e.path).ok())
+                    .unwrap_or_else(|| sim_core::profile::DEFAULT_PROFILE_TOML.to_string());
+                hand_form::HandForm::new(None, text)
+            }
+        };
+        match loaded {
+            Ok(f) => self.hand = f,
+            Err(e) => {
+                self.hand.message = Some((true, format!("can't start from that profile: {e}")))
+            }
+        }
+    }
+
+    /// writes the "Set by hand" values as a profile in `<data>/profiles`
+    /// and selects it in the picker
+    pub fn save_hand(&mut self) -> Option<PathBuf> {
+        let result = self.hand.write(&results::today()).and_then(|text| {
+            let dir = user_profiles_dir().ok_or("no user data folder")?;
+            profiles::write_new(&dir, self.hand.name.trim(), &text, self.hand.overwrite)
+        });
+        match result {
+            Ok(p) => {
+                info!("[calibration] hand-set profile saved to {}", p.display());
+                self.hand.message = Some((false, format!("saved {}", p.display())));
+                self.refresh_profiles();
+                self.picked = Some(p.clone());
+                Some(p)
+            }
+            Err(e) => {
+                warn!("[calibration] hand-set profile not saved: {e}");
+                self.hand.message = Some((true, e));
+                None
+            }
+        }
+    }
+
+    /// copies the import box's file into `<data>/profiles` and selects it
+    pub fn import_profile(&mut self) {
+        let text = self.import_box.trim().to_string();
+        if text.is_empty() {
+            self.files_message = Some((true, "type the path of a profile file to import".into()));
+            return;
+        }
+        let result = user_profiles_dir()
+            .ok_or_else(|| "no user data folder".to_string())
+            .and_then(|dir| profiles::import(Path::new(&text), &dir, self.files_overwrite));
+        self.files_message = Some(match result {
+            Ok(p) => {
+                info!("[calibration] profile imported to {}", p.display());
+                self.refresh_profiles();
+                self.picked = Some(p.clone());
+                self.import_box.clear();
+                (false, format!("imported as {}", p.display()))
+            }
+            Err(e) => (true, e),
+        });
+    }
+
+    /// writes the picked profile to the export box's folder or file
+    pub fn export_profile(&mut self) {
+        let text = self.export_box.trim().to_string();
+        let Some(src) = self.picked.clone() else {
+            self.files_message = Some((true, "select a profile to export".into()));
+            return;
+        };
+        if text.is_empty() {
+            self.files_message = Some((true, "type a folder or a file path to export to".into()));
+            return;
+        }
+        self.files_message = Some(
+            match profiles::export(&src, Path::new(&text), self.files_overwrite) {
+                Ok(p) => {
+                    info!("[calibration] profile exported to {}", p.display());
+                    (false, format!("wrote {}", p.display()))
+                }
+                Err(e) => (true, e),
+            },
+        );
     }
 
     /// scans the session folders and the profiles again
@@ -688,6 +798,36 @@ fn startup_hooks(mut calib: ResMut<Calib>, mut settings: ResMut<Settings>, link:
     if let Some(name) = &h.average {
         c.average_name = name.clone();
         c.write_average();
+    }
+    if let Some(name) = &h.start {
+        match c.profile_by_name(name) {
+            Some(p) => c.start_hand(Some(p)),
+            None => warn!("[calibration] CODRONE_SIM_CALIBRATION: no profile {name:?}"),
+        }
+    }
+    if let Some(search) = &h.advanced {
+        c.hand.show_advanced = true;
+        c.hand.filter = search.clone();
+    }
+    for (key, value) in &h.sets {
+        if let Err(e) = c.hand.set(key, value) {
+            warn!("[calibration] CODRONE_SIM_CALIBRATION set: {e}");
+        }
+    }
+    if let Some(name) = &h.hand_save {
+        c.hand.name = name.clone();
+        c.hand.overwrite = true;
+        c.save_hand();
+    }
+    if let Some(path) = &h.import {
+        c.import_box = path.clone();
+        c.files_overwrite = true;
+        c.import_profile();
+    }
+    if let Some(path) = &h.export {
+        c.export_box = path.clone();
+        c.files_overwrite = true;
+        c.export_profile();
     }
     c.fly_request = h.fly;
     if h.fit

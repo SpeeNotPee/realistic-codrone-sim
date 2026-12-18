@@ -11,6 +11,14 @@
 //! - `pick:<profile name>` selects a profile in the picker, `fly` flies it
 //!   (rebuilds the simulator), `tick:<name>` ticks one for the team
 //!   average (repeatable), `average:<name>` writes the average
+//! - `start:<profile name or path>` starts the "Set by hand" page from that
+//!   profile, `set:<id>=<value>` sets a measured value (screen units, ids
+//!   as in calibration::hand) or any profile value by key (profile units,
+//!   list items joined by '+'), `handsave:<name>` saves it under that name
+//!   (overwriting), `advanced` or `advanced:<search>` opens the list of
+//!   every other value (with that search text)
+//! - `import:<file>` copies a profile file into the user's profiles,
+//!   `export:<path>` writes the picked profile there (overwriting)
 
 use super::Tab;
 use calibration::groups::GroupId;
@@ -31,6 +39,14 @@ pub struct Hooks {
     pub fly: bool,
     pub ticks: Vec<String>,
     pub average: Option<String>,
+    pub start: Option<String>,
+    /// (id or key, value text)
+    pub sets: Vec<(String, String)>,
+    pub hand_save: Option<String>,
+    /// Some(search text) opens the advanced list
+    pub advanced: Option<String>,
+    pub import: Option<String>,
+    pub export: Option<String>,
     pub unknown: Vec<String>,
 }
 
@@ -48,6 +64,7 @@ pub fn parse(text: &str) -> Hooks {
                 "sessions" | "fit" => h.tab = Some(Tab::Sessions),
                 "results" => h.tab = Some(Tab::Results),
                 "profiles" | "profile" => h.tab = Some(Tab::Profiles),
+                "hand" => h.tab = Some(Tab::Hand),
                 _ => ok = false,
             },
             "base" if !arg.is_empty() => h.base = Some(arg.to_string()),
@@ -75,6 +92,17 @@ pub fn parse(text: &str) -> Hooks {
             "fly" => h.fly = true,
             "tick" if !arg.is_empty() => h.ticks.push(arg.to_string()),
             "average" if !arg.is_empty() => h.average = Some(arg.to_string()),
+            "start" if !arg.is_empty() => h.start = Some(arg.to_string()),
+            "set" => match arg.split_once('=') {
+                Some((k, v)) if !k.trim().is_empty() && !v.trim().is_empty() => {
+                    h.sets.push((k.trim().to_string(), v.trim().to_string()));
+                }
+                _ => ok = false,
+            },
+            "handsave" if !arg.is_empty() => h.hand_save = Some(arg.to_string()),
+            "advanced" => h.advanced = Some(arg.to_string()),
+            "import" if !arg.is_empty() => h.import = Some(arg.to_string()),
+            "export" if !arg.is_empty() => h.export = Some(arg.to_string()),
             _ => ok = false,
         }
         if !ok {
@@ -109,6 +137,27 @@ mod tests {
         assert!(p.fly && p.open && !p.fit);
         assert_eq!(p.ticks, ["a", "b"]);
         assert_eq!(p.average.as_deref(), Some("team-avg"));
+        let m = parse(
+            "tab:hand,start:team-drone-a,set:hover_height=80,set:firmware.speed_levels=0.4+0.7+1,\
+             handsave:team-drone-b,import:/tmp/x.toml,export:/media/usb",
+        );
+        assert_eq!(m.tab, Some(Tab::Hand));
+        assert_eq!(m.start.as_deref(), Some("team-drone-a"));
+        assert_eq!(
+            m.sets,
+            [
+                ("hover_height".to_string(), "80".to_string()),
+                ("firmware.speed_levels".to_string(), "0.4+0.7+1".to_string())
+            ]
+        );
+        assert_eq!(m.hand_save.as_deref(), Some("team-drone-b"));
+        assert_eq!(m.import.as_deref(), Some("/tmp/x.toml"));
+        assert_eq!(m.export.as_deref(), Some("/media/usb"));
+        assert_eq!(parse("advanced").advanced.as_deref(), Some(""));
+        assert_eq!(parse("advanced:brake").advanced.as_deref(), Some("brake"));
+        assert!(m.unknown.is_empty(), "{:?}", m.unknown);
+        let bad = parse("set:hover_height,set:=3,set:x=");
+        assert_eq!(bad.unknown.len(), 3, "{:?}", bad.unknown);
     }
 
     #[test]

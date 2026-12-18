@@ -155,6 +155,20 @@ Treat these as `measured, single drone, single floor` until the M0 to M6 checks 
 - **Difference found: auto landing near the floor.** The real drone lands by itself when a throttle descent brings it to about 20-30 cm. The simulator kept hovering there. Fixed: `firmware.auto_land_height` = 0.25 m (measured, by eye) and `firmware.auto_land_descent_speed` = 0.05 m/s (assumed). It applies to throttle descents (controller sticks or script Control packets) in Flight; position moves are left alone.
 - **Open:** the exact height; whether a level hover at that height, or a script position move down to it, also lands.
 
+## 2026-12-18: partial calibration session (hw-check-6, at home)
+
+The owner flew part of `docs/hw-check-6.md` with `codrone-sim record` on bebian, then stopped calibration (DECISIONS, 2026-12-18). Nothing was fitted and the default profile is unchanged; these are the readings for a later calibration. The session folder stays on bebian: `~/.local/share/codrone-sim/sessions/2026-12-18_105327_team-drone-a`.
+
+- **Setup:** a carpeted room of 269 x 371 cm (106 x 146 in), ceiling about 3.0 m, the grid taped at 45° to the walls with the mark in the middle; elevation about 22 m; drone and controller firmware 25.2.1. Batteries B1 to B4. Flown: the colour capture (red pads and the carpet), hover, the three takeoff-and-landing flights and all twelve step phases. Not flown: range and controller captures, moves, turns, battery, pilot pass-through.
+- **Recorder:** the Space and Ctrl+C rehearsal on the headless simulator worked over SSH. All flights ended "done" except steps-s1-roll, which the owner e-stopped after 41 s when the drone hit the spotter (the spotter stood about 1 m from the mark). The front-range stop never fired: the drone came at the spotter sideways and the front sensor read 33 cm or more. **For a future session: the spotter stands off every taped axis, more than 1.5 m from the mark.**
+- **Hover height:** 78.5 to 80 cm by the bottom range sensor in every flight (owner: about 31 in, ±0.5 in). The profile has 75 cm from the earlier floor. The climb overshoots to about 85 cm at 4.2 s after the takeoff command, as measured before.
+- **Takeoff timing:** TakeOff state lasts about 2.0 s and is spin-up only (no height change), Flight starts at about 2.07 s, the climb starts at about 2.4 s. The simulator climbs during TakeOff, so a replay reports Flight about 0.7 s later than the drone did.
+- **Drift at takeoff:** in all four hover and takeoff flights the drone's own position swung 2.4 to 3.2 in forward-left (+x +y) during the climb and was pulled back, and every real landing was 2.25 to 5 in back-right (−x −y) of the mark by the owner's tape, while the drone's estimate put it within 1 to 2 in in no fixed direction. Whether the drone really lurches and overcorrects, or the estimate errs on the climb over carpet, is open.
+- **Battery sag:** the State % reads 20 to 30 points lower in flight than at rest (98 % at rest, 91 % after the 2 s spin-up, 69 % after a 24 s hover, back to 73 % three seconds after landing). A one-minute step phase cost 20 to 26 points in flight, and the reading recovers 8 to 14 points within a minute or two. Nothing reached the 35 % landing floor.
+- **Stick signs:** throttle up climbs (first pulse up in all three throttle phases, the first check of this sign); pitch + goes forward, roll − goes left, yaw + turns the heading positive.
+- **Rates at full stick:** turn rate about 65, 120 and 180 deg/s at speed levels 1, 2 and 3; forward and sideways at level 1 for 1.5 s about 0.75 m/s (the published level 1 top speed); climb 0.62, 0.79 and 1.09 m/s and descent 0.63, 0.91 and 0.88 m/s at levels 1, 2 and 3 (pulses of 1.5, 1.2 and 0.7 s, so not all at full speed). A trial fit of the speed groups put the level 1, 2 and 3 top speeds at about 0.62, 1.06 and 1.45 m/s; it isn't in any profile.
+- **Other readings:** front range on the ground reads 10 to 20 cm, as noted under Sensors above; the bottom range reads 9999 for about 0.1 s right after the takeoff command; the highest point was 172 cm (s2-throttle).
+
 ## Checks proposed during M1
 
 These would replace `assumed` parameters in `profiles/cde-default.toml`.
@@ -222,4 +236,4 @@ Status of the checks listed in `docs/SPEC.md`. Paste the raw output under each c
 | 8 | Height hold above 1.5 m and over obstacles | pending |
 | 9 | Floors and light | pending |
 | 10 | Lost signal and low battery | pending |
-| 11 | Calibration sessions | pending |
+| 11 | Calibration sessions | partly flown 2026-12-18 (hover, takeoff and landing, steps; not fitted, see above) |

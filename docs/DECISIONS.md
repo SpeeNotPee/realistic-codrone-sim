@@ -96,6 +96,14 @@ The library's receive thread dies on enum values it doesn't know, a reply with a
 - **Old Windows Pythons:** before Python 3.11, `time.sleep(0.001)` on Windows takes about 15 ms, so library calls built from short sleeps (`controller_draw_image`, `circle_turn`) are genuinely slower there, with real hardware too. The tests measure the sleep cost in the script and allow for it, plus 2 ms for sleeps that end early.
 - **CI runs the conformance suite** on Ubuntu and Windows, Python 3.9 to 3.13, `codrone-edu` 2.10 and 2.11, with `CODRONE_SIM_REQUIRE=1` so a missing binary fails instead of skipping. `pytest-xdist` is in the `test` extras.
 
+## 2026-12-18: plan change: calibration stops at part 1, M7 skipped, calibration by hand
+
+- **The owner's call:** the real calibration session (M6 part 2) stops after the hover, takeoff and landing and step phases. Moves, turns, the battery hover and the pilot pass-through weren't flown, and nothing is fitted. M7 (alliance, replays, batch testing) is skipped. M8 starts when the owner says so.
+- **The calibration stays as it is:** `profiles/cde-default.toml` is unchanged. The partial session (2026-12-18, a carpeted room at home, firmware 25.2.1) is kept as raw data on bebian in `~/.local/share/codrone-sim/sessions/2026-12-18_105327_team-drone-a`. What it showed is in `docs/hardware-notes.md`, so a later calibration can start from it.
+- **Calibration by hand instead:** teams type in what they measured on their own drone. Eight values are listed in the units people measure in (`calibration::hand::HAND_PARAMS`), each with a range and a how-to-measure hint; every other profile value can be set by its key. Ranges are wide on purpose (they catch typos, not unusual drones); the profile loader checks the rest.
+- **Hand values are marked `calibrated`, not `measured`.** In this project `calibrated` means "tuned to one team's drone", which is what a hand value is, while `measured` values describe the reference drone the default profile was built from. It also keeps the team average and the profile picker working the same way for fitted and hand-set profiles. The note says `set by hand <date>: <how>; was <old value> (<old source>)`, and `[meta] fit_quality` says `N values set by hand, not fitted to flight logs`, so a reader can always tell them from fitted values.
+- **Import and export** of profile files go through path boxes on the Drone profile page, like the course editor (no native file dialog). An import must load as a drone profile and is copied into `<data>/profiles` under its name made file-safe; nothing is overwritten without the Overwrite tick.
+
 ## 2026-12-15: M6 calibration decisions (part 1)
 
 - **Split:** M6 is built and proven on sim-made sessions first (part 1); the owner's real session (`docs/hw-check-6.md`) follows. The acceptance needs the real logs.

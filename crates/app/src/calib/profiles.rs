@@ -196,6 +196,97 @@ pub fn load(path: &Path) -> Result<(Profile, String), String> {
     Ok((profile, text))
 }
 
+/// a name `file_name_for` takes, made from any text: lowercase, other
+/// characters become '-', at most MAX_NAME_LEN long
+pub fn safe_name(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.trim().chars().flat_map(char::to_lowercase) {
+        let c = if c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' {
+            c
+        } else {
+            '-'
+        };
+        if !(c == '-' && (out.is_empty() || out.ends_with('-'))) {
+            out.push(c);
+        }
+    }
+    let mut out: String = out
+        .trim_end_matches('-')
+        .chars()
+        .take(MAX_NAME_LEN)
+        .collect();
+    while out.ends_with('-') {
+        out.pop();
+    }
+    if out.is_empty() {
+        "imported".into()
+    } else {
+        out
+    }
+}
+
+/// copies a drone profile file from anywhere into `dir` (the user's
+/// profiles) under its [meta] name (or file name) made safe. the file must
+/// load as a drone profile; an existing one is only replaced with
+/// `overwrite`
+pub fn import(src: &Path, dir: &Path, overwrite: bool) -> Result<PathBuf, String> {
+    let text = std::fs::read_to_string(src).map_err(|e| format!("{}: {e}", src.display()))?;
+    let profile = Profile::from_toml_str(&text)
+        .map_err(|e| format!("{} is not a drone profile: {e}", src.display()))?;
+    let stem = src
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let name = safe_name(if profile.meta.name.trim().is_empty() {
+        &stem
+    } else {
+        &profile.meta.name
+    });
+    let dest = dir.join(file_name_for(&name)?);
+    if same_file(src, &dest) {
+        return Err(format!("{} is already in your profiles", src.display()));
+    }
+    write_new(dir, &name, &text, overwrite)
+}
+
+/// copies a profile file to `dest`: a folder (the file keeps its name) or
+/// a file path (".toml" added when it has no extension). an existing file
+/// is only replaced with `overwrite`
+pub fn export(src: &Path, dest: &Path, overwrite: bool) -> Result<PathBuf, String> {
+    let text = std::fs::read_to_string(src).map_err(|e| format!("{}: {e}", src.display()))?;
+    let target = if dest.is_dir() {
+        let name = src
+            .file_name()
+            .ok_or_else(|| format!("{}: no file name", src.display()))?;
+        dest.join(name)
+    } else if dest.extension().is_none() {
+        dest.with_extension("toml")
+    } else {
+        dest.to_path_buf()
+    };
+    if same_file(src, &target) {
+        return Err(format!("{} is the profile itself", target.display()));
+    }
+    if target.exists() && !overwrite {
+        return Err(format!(
+            "{} already exists; tick Overwrite to replace it",
+            target.display()
+        ));
+    }
+    if let Some(parent) = target.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    std::fs::write(&target, text).map_err(|e| format!("{}: {e}", target.display()))?;
+    Ok(target)
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -314,5 +405,88 @@ mod tests {
         assert!(e.contains("doesn't load"), "{e}");
         let e = average_with(&[&a, &b], "team-avg", |_, _| Err("no".into())).unwrap_err();
         assert!(e.contains("no"), "{e}");
+    }
+
+    #[test]
+    fn any_text_becomes_a_safe_profile_name() {
+        assert_eq!(safe_name("Team Drone B"), "team-drone-b");
+        assert_eq!(safe_name("  drone #2 (gym)  "), "drone-2-gym");
+        assert_eq!(safe_name("my_drone"), "my_drone");
+        assert_eq!(safe_name("../../x"), "x");
+        assert_eq!(safe_name("!!!"), "imported");
+        assert_eq!(safe_name(""), "imported");
+        let long = safe_name(&"ab-".repeat(40));
+        assert!(long.len() <= 64 && !long.ends_with('-'), "{long}");
+        for s in ["Team Drone B", "é", "a/b", &"x".repeat(100)] {
+            assert!(file_name_for(&safe_name(s)).is_ok(), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn importing_copies_a_drone_profile_under_its_name() {
+        let root = scratch("import");
+        let dir = root.join("profiles");
+        let src = root.join("From A Friend.toml");
+        std::fs::write(&src, renamed("Team Drone C", "")).unwrap();
+        let p = import(&src, &dir, false).unwrap();
+        assert_eq!(p, dir.join("team-drone-c.toml"));
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            std::fs::read_to_string(&src).unwrap(),
+            "copied as it is"
+        );
+        let e = import(&src, &dir, false).unwrap_err();
+        assert!(e.contains("Overwrite"), "{e}");
+        import(&src, &dir, true).unwrap();
+        // importing the file that is already there
+        let e = import(&p, &dir, true).unwrap_err();
+        assert!(e.contains("already in your profiles"), "{e}");
+        // not a drone profile: nothing written
+        let bad = root.join("floors.toml");
+        std::fs::write(&bad, "[gym_hardwood]\nx = 1\n").unwrap();
+        let e = import(&bad, &dir, true).unwrap_err();
+        assert!(e.contains("not a drone profile"), "{e}");
+        assert!(!dir.join("floors.toml").exists());
+        assert!(import(&root.join("missing.toml"), &dir, true).is_err());
+        // no [meta] name: the file name
+        let nameless = root.join("Spare Drone.toml");
+        std::fs::write(
+            &nameless,
+            default_text().replacen("name = \"cde-default\"", "name = \"\"", 1),
+        )
+        .unwrap();
+        assert_eq!(
+            import(&nameless, &dir, false).unwrap(),
+            dir.join("spare-drone.toml")
+        );
+    }
+
+    #[test]
+    fn exporting_copies_to_a_folder_or_a_file() {
+        let root = scratch("export");
+        let src = root.join("team-drone-a.toml");
+        std::fs::write(&src, renamed("team-drone-a", "")).unwrap();
+        let out = root.join("usb");
+        std::fs::create_dir_all(&out).unwrap();
+        let p = export(&src, &out, false).unwrap();
+        assert_eq!(p, out.join("team-drone-a.toml"));
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            std::fs::read_to_string(&src).unwrap()
+        );
+        let e = export(&src, &out, false).unwrap_err();
+        assert!(e.contains("Overwrite"), "{e}");
+        assert!(export(&src, &out, true).is_ok());
+        // a file path, with or without .toml, in a folder that doesn't exist yet
+        assert_eq!(
+            export(&src, &root.join("share/for-bob"), false).unwrap(),
+            root.join("share/for-bob.toml")
+        );
+        assert_eq!(
+            export(&src, &root.join("x.toml"), false).unwrap(),
+            root.join("x.toml")
+        );
+        let e = export(&src, &src, true).unwrap_err();
+        assert!(e.contains("itself"), "{e}");
     }
 }

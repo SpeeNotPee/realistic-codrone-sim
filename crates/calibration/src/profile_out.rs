@@ -44,6 +44,8 @@ pub const MIXED_FIRMWARE: &str = "mixed";
 /// the first line of a header this module wrote contains this, so writing
 /// over a written profile replaces the header instead of stacking another
 const HEADER_TAG: &str = "written by the calibration fit";
+/// the same for a profile calibrated by hand
+const HAND_TAG: &str = "written by the hand calibration";
 /// values outside this range are written with an exponent, like the
 /// hand-written profile does for small values (7.3e-5); inside, plain decimals
 const PLAIN_DECIMAL_RANGE: std::ops::Range<f64> = 1e-4..1e15;
@@ -116,6 +118,123 @@ pub fn write_profile(
         ),
         format!(
             "# the comments below are {}'s; values with source = \"calibrated\" were fitted.",
+            meta.base
+        ),
+    ];
+    finish(doc, &header)
+}
+
+/// what goes into a profile calibrated by hand: its [meta] and the words
+/// each value's note gets
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HandMeta {
+    /// profile name, e.g. "team-drone-b"
+    pub name: String,
+    /// human description of the drone; empty keeps the base profile's
+    pub drone: String,
+    /// the drone's firmware ("25.2.1"); empty keeps the base profile's
+    pub firmware: String,
+    /// how the values were measured, written into each value's note
+    pub how: String,
+    /// rfc 3339 date (or just the day)
+    pub date: String,
+    /// the base profile's name
+    pub base: String,
+}
+
+/// the base profile text with values the team measured by hand written in
+/// (keys and values in profile units, e.g. from `hand::edits`). each value
+/// that differs from the base is marked `calibrated` with a note saying it
+/// was set by hand, when, how and what it was. values equal to the base's
+/// are left alone; Err when nothing differs, for an unknown key or a list
+/// of the wrong length, or when the result doesn't load
+pub fn write_by_hand(
+    base_text: &str,
+    values: &[(String, Vec<f64>)],
+    meta: &HandMeta,
+) -> Result<String, String> {
+    let base = Profile::from_toml_str(base_text).map_err(|e| format!("base profile: {e}"))?;
+    let mut doc = parse(base_text, "base profile")?;
+    let date = meta.date.get(..10).unwrap_or(&meta.date);
+    let how = one_line(&meta.how);
+    let mut changed = 0usize;
+    for (key, v) in values {
+        let old = read_param(&doc, key)?;
+        let same = base.params.get(key).is_some_and(|p| {
+            p.value.len() == v.len()
+                && p.value
+                    .iter()
+                    .zip(v)
+                    .all(|(a, b)| a.to_bits() == b.to_bits())
+        });
+        if same {
+            continue;
+        }
+        let unit = if old.unit.is_empty() || old.unit == DIMENSIONLESS {
+            String::new()
+        } else {
+            format!(" {}", old.unit)
+        };
+        let what = if how.is_empty() {
+            String::new()
+        } else {
+            format!(": {how}")
+        };
+        let note = format!(
+            "set by hand {date}{what}; was {}{unit} ({})",
+            old.shown, old.source
+        );
+        set_param(&mut doc, key, v, Some(&note))?;
+        changed += 1;
+    }
+    if changed == 0 {
+        return Err("nothing to write: every value is the same as in the base profile".into());
+    }
+
+    let firmware = one_line(&meta.firmware);
+    let firmware = if firmware.is_empty() {
+        base.meta.firmware.clone()
+    } else if firmware == UNKNOWN_FIRMWARE || parse_firmware(&firmware).is_some() {
+        firmware
+    } else {
+        return Err(format!(
+            "firmware {firmware:?}: write it like 25.2.1 (the drone's firmware, shown by codrone-sim record check), or leave it empty"
+        ));
+    };
+    let drone = match one_line(&meta.drone) {
+        d if d.is_empty() => base.meta.drone.clone(),
+        d => d,
+    };
+    let values_word = if changed == 1 { "value" } else { "values" };
+    let fit_quality = match &base.meta.fit_quality {
+        Some(q) if !q.is_empty() => {
+            format!(
+                "{changed} {values_word} set by hand on top of {}: {q}",
+                meta.base
+            )
+        }
+        _ => format!("{changed} {values_word} set by hand, not fitted to flight logs"),
+    };
+    let description = format!(
+        "calibrated by hand on {date}, starting from {base}: the values with source = \"calibrated\" and a \"set by hand\" note were measured by the team; everything else is {base}'s",
+        base = meta.base
+    );
+    let m = meta_table(&mut doc)?;
+    set_meta(m, "name", Value::from(meta.name.as_str()));
+    set_meta(m, "drone", Value::from(drone));
+    set_meta(m, "firmware", Value::from(firmware));
+    set_meta(m, "description", Value::from(description));
+    set_meta(m, "calibrated", Value::from(meta.date.as_str()));
+    set_meta(m, "base", Value::from(meta.base.as_str()));
+    set_meta(m, "fit_quality", Value::from(fit_quality));
+
+    let header = [
+        format!(
+            "# {}: profile calibrated by hand, {HAND_TAG} on {date} from {}.",
+            meta.name, meta.base
+        ),
+        format!(
+            "# the comments below are {}'s; values with source = \"calibrated\" were set by hand or fitted (their notes say which).",
             meta.base
         ),
     ];
@@ -462,7 +581,10 @@ fn string_array(items: &[String]) -> Value {
 fn finish(doc: DocumentMut, header: &[String]) -> Result<String, String> {
     let body = doc.to_string();
     let body = match body.lines().next() {
-        Some(first) if first.starts_with('#') && first.contains(HEADER_TAG) => {
+        Some(first)
+            if first.starts_with('#')
+                && (first.contains(HEADER_TAG) || first.contains(HAND_TAG)) =>
+        {
             // drop our old header up to and including its blank line
             match body.find("\n\n") {
                 Some(i) => body[i + 2..].to_string(),

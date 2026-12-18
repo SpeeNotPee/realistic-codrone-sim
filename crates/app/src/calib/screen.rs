@@ -1,10 +1,12 @@
-//! the calibration screen's egui: three pages in one window over the main
+//! the calibration screen's egui: four pages in one window over the main
 //! menu. "Sessions and fit": the session list, a session's details, the
 //! base profile, groups and seed, Fit with a progress bar and Cancel.
 //! "Results": metrics with pass or fail, group costs, the parameter table,
 //! captures, warnings, the overlay plot with a segment picker (holdout
-//! segments marked) and saving. "Drone profile": the picker the sim flies
-//! with, the team average and the firmware checks
+//! segments marked) and saving. "Set by hand": values the team measured
+//! typed in over a base profile, any other value by key, saving. "Drone
+//! profile": the picker the sim flies with, import and export, the team
+//! average and the firmware checks
 
 use super::results::{self, OverlayFilter, Verdict};
 use super::{Calib, Message, ResultsView, Tab, sessions, worker};
@@ -15,7 +17,9 @@ use crate::ui::{Palette, palette_of};
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
 use calibration::groups::GroupId;
+use calibration::hand::HAND_PARAMS;
 use calibration::profile_out::firmware_mismatch;
+use sim_core::profile::Source;
 
 /// space kept free around the window, points
 const MARGIN: f32 = 24.0;
@@ -33,6 +37,13 @@ const SIM_BEFORE: egui::Color32 = egui::Color32::from_gray(165);
 /// the profile list's drone description column, points (longer text is
 /// cut, the whole text shows on hover)
 const DRONE_COLUMN: f32 = 360.0;
+/// the advanced value list's height on the "Set by hand" page, points
+const ADVANCED_HEIGHT: f32 = 240.0;
+/// the advanced list's value boxes, points (wide enough for the 21-number
+/// voltage curve to show most of it; the box scrolls for the rest)
+const VALUE_BOX_WIDTH: f32 = 360.0;
+/// drag steps per full range of a measured value
+const DRAG_STEPS: f64 = 400.0;
 
 pub fn draw(
     mut contexts: EguiContexts,
@@ -62,6 +73,7 @@ pub fn draw(
                 for (tab, label) in [
                     (Tab::Sessions, "Sessions and fit"),
                     (Tab::Results, "Results"),
+                    (Tab::Hand, "Set by hand"),
                     (Tab::Profiles, "Drone profile"),
                 ] {
                     ui.selectable_value(&mut c.tab, tab, egui::RichText::new(label).size(TAB_TEXT));
@@ -77,6 +89,7 @@ pub fn draw(
             match c.tab {
                 Tab::Sessions => sessions_page(ui, c, &mut settings, &link, &pal),
                 Tab::Results => results_page(ui, c, &pal),
+                Tab::Hand => hand_page(ui, c, &pal),
                 Tab::Profiles => profiles_page(ui, c, &settings, &link, &pal),
             }
         });
@@ -883,6 +896,15 @@ fn profiles_page(
         {
             c.fly_request = true;
         }
+        if ui
+            .add_enabled(c.picked.is_some(), egui::Button::new("Edit by hand"))
+            .on_hover_text("open the selected profile on the \"Set by hand\" page")
+            .clicked()
+        {
+            let picked = c.picked.clone();
+            c.start_hand(picked);
+            c.tab = Tab::Hand;
+        }
         if ui.button("Rescan").clicked() {
             c.refresh(settings);
         }
@@ -900,6 +922,41 @@ fn profiles_page(
         .small(),
     );
     message(ui, &c.profiles_message, pal);
+
+    heading(ui, "Import or export a profile file");
+    ui.horizontal(|ui| {
+        ui.label("Import:");
+        ui.add(
+            egui::TextEdit::singleline(&mut c.import_box)
+                .desired_width(PATH_BOX_WIDTH)
+                .hint_text("path of a drone profile (.toml), e.g. a teammate's"),
+        );
+        if ui.button("Import").clicked() {
+            c.import_profile();
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label("Export the selected profile to:");
+        ui.add(
+            egui::TextEdit::singleline(&mut c.export_box)
+                .desired_width(PATH_BOX_WIDTH)
+                .hint_text("a folder or a file path"),
+        );
+        if ui
+            .add_enabled(c.picked.is_some(), egui::Button::new("Export"))
+            .clicked()
+        {
+            c.export_profile();
+        }
+        ui.checkbox(&mut c.files_overwrite, "Overwrite");
+    });
+    ui.label(
+        egui::RichText::new(
+            "An imported profile is copied into your profiles folder under its name and listed above.",
+        )
+        .small(),
+    );
+    message(ui, &c.files_message, pal);
 
     heading(ui, "Team average");
     ui.horizontal(|ui| {
@@ -956,4 +1013,281 @@ fn profiles_page(
             );
         }
     }
+}
+
+// ---------------------------------------------------------------- set by hand
+
+fn source_word(s: Source) -> &'static str {
+    match s {
+        Source::Published => "published",
+        Source::Measured => "measured",
+        Source::Estimated => "estimated",
+        Source::Assumed => "assumed",
+        Source::Calibrated => "calibrated",
+    }
+}
+
+fn hand_page(ui: &mut egui::Ui, c: &mut Calib, pal: &Palette) {
+    egui::ScrollArea::vertical()
+        .id_salt("calib-hand")
+        .auto_shrink([false, false])
+        .show(ui, |ui| hand_page_inner(ui, c, pal));
+}
+
+fn hand_page_inner(ui: &mut egui::Ui, c: &mut Calib, pal: &Palette) {
+    ui.add(
+        egui::Label::new(
+            "Type in what you measured on your own drone. Values you leave alone stay as the \
+             profile you start from has them. Saving writes a new drone profile, which the Drone \
+             profile page can fly. Hover a value's name for how to measure it.",
+        )
+        .wrap(),
+    );
+    let mut start: Option<Option<std::path::PathBuf>> = None;
+    ui.horizontal(|ui| {
+        ui.label("Start from:");
+        let default_path = c
+            .profiles
+            .iter()
+            .find(|p| {
+                p.origin == super::profiles::ProfileOrigin::Bundled
+                    && p.path
+                        .file_name()
+                        .is_some_and(|n| n == super::profiles::DEFAULT_FILE)
+            })
+            .map(|p| p.path.clone());
+        let current = c.hand.base.clone().or(default_path);
+        egui::ComboBox::from_id_salt("calib-hand-base")
+            .selected_text(c.hand.base_name.clone())
+            .width(NAME_BOX_WIDTH)
+            .show_ui(ui, |ui| {
+                for p in c.profiles.iter().filter(|p| p.error.is_none()) {
+                    let on = current.as_ref() == Some(&p.path);
+                    if ui
+                        .selectable_label(on, format!("{} ({})", p.name, p.origin.label()))
+                        .clicked()
+                        && !on
+                    {
+                        start = Some(Some(p.path.clone()));
+                    }
+                }
+            });
+        if ui
+            .add_enabled(
+                c.hand.changed_count() > 0,
+                egui::Button::new("Reset to its values"),
+            )
+            .clicked()
+        {
+            c.hand.reset();
+        }
+        ui.label(
+            egui::RichText::new("(picking another profile starts over from its values)").small(),
+        );
+    });
+    if let Some(s) = start {
+        c.start_hand(s);
+    }
+
+    heading(ui, "Measured values");
+    let f = &mut c.hand;
+    egui::Grid::new("calib-hand-grid")
+        .striped(true)
+        .num_columns(4)
+        .show(ui, |ui| {
+            for h in ["Value", "Yours", "Start profile", "Its source"] {
+                ui.label(egui::RichText::new(h).strong());
+            }
+            ui.end_row();
+            for (i, p) in HAND_PARAMS.iter().enumerate() {
+                let changed = f.is_changed(i);
+                let label = if changed {
+                    egui::RichText::new(format!("{} *", p.label)).strong()
+                } else {
+                    egui::RichText::new(p.label)
+                };
+                ui.label(label).on_hover_text(p.help);
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut f.values[i])
+                            .range(p.min..=p.max)
+                            .fixed_decimals(p.decimals)
+                            .speed((p.max - p.min) / DRAG_STEPS),
+                    )
+                    .on_hover_text(p.help);
+                    ui.label(p.unit);
+                });
+                match f.base_value(i) {
+                    Some(b) => ui.label(format!(
+                        "{} {}",
+                        calibration::hand::shown(b, p.decimals),
+                        p.unit
+                    )),
+                    None => ui.label("-"),
+                };
+                let source = f
+                    .base_profile
+                    .params
+                    .get(p.key)
+                    .map_or("-", |x| source_word(x.source));
+                ui.label(source);
+                ui.end_row();
+            }
+        });
+
+    egui::CollapsingHeader::new("Every other value (advanced)")
+        .id_salt("calib-hand-advanced")
+        .default_open(f.show_advanced)
+        .show(ui, |ui| {
+            ui.add(
+                egui::Label::new(
+                    "Any value of the profile by its key, in the profile's units. A list takes its \
+                     numbers separated by commas. The loader checks them when you save.",
+                )
+                .wrap(),
+            );
+            ui.horizontal(|ui| {
+                ui.label("Search:");
+                ui.add(
+                    egui::TextEdit::singleline(&mut f.filter)
+                        .desired_width(NAME_BOX_WIDTH)
+                        .hint_text("e.g. brake or battery"),
+                );
+                if !f.advanced.is_empty() {
+                    ui.label(format!("{} changed", f.advanced.len()));
+                }
+            });
+            let filter = f.filter.trim().to_ascii_lowercase();
+            let keys: Vec<String> = f
+                .base_profile
+                .params
+                .keys()
+                .filter(|k| filter.is_empty() || k.to_ascii_lowercase().contains(&filter))
+                .cloned()
+                .collect();
+            let errors: std::collections::BTreeMap<String, String> =
+                f.advanced_errors().into_iter().collect();
+            egui::ScrollArea::vertical()
+                .id_salt("calib-hand-advanced-list")
+                .max_height(ADVANCED_HEIGHT)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    egui::Grid::new("calib-hand-advanced-grid")
+                        .striped(true)
+                        .num_columns(4)
+                        .show(ui, |ui| {
+                            for key in &keys {
+                                let changed = f.advanced.contains_key(key);
+                                let name = if changed {
+                                    egui::RichText::new(format!("{key} *")).strong()
+                                } else {
+                                    egui::RichText::new(key)
+                                };
+                                let note = f
+                                    .base_profile
+                                    .params
+                                    .get(key)
+                                    .map(|p| p.note.clone())
+                                    .unwrap_or_default();
+                                ui.label(name).on_hover_text(note);
+                                let mut text = f.advanced_text(key);
+                                let mut edit = egui::TextEdit::singleline(&mut text);
+                                if errors.contains_key(key) {
+                                    edit = edit.text_color(pal.bad);
+                                }
+                                // add_sized: inside the grid a desired width is cut to the
+                                // column's width of the frame before
+                                let r = ui.add_sized(
+                                    egui::vec2(VALUE_BOX_WIDTH, ui.spacing().interact_size.y),
+                                    edit,
+                                );
+                                if let Some(e) = errors.get(key) {
+                                    r.clone().on_hover_text(e);
+                                }
+                                if r.changed() {
+                                    f.set_advanced(key, text);
+                                }
+                                let (unit, source) =
+                                    f.base_profile.params.get(key).map_or(("", "-"), |p| {
+                                        (p.unit.as_str(), source_word(p.source))
+                                    });
+                                ui.label(unit);
+                                ui.label(source);
+                                ui.end_row();
+                            }
+                        });
+                });
+        });
+
+    heading(ui, "Save");
+    egui::Grid::new("calib-hand-save")
+        .num_columns(2)
+        .show(ui, |ui| {
+            ui.label("Profile name:");
+            ui.add(
+                egui::TextEdit::singleline(&mut f.name)
+                    .desired_width(NAME_BOX_WIDTH)
+                    .hint_text("e.g. team-drone-b"),
+            );
+            ui.end_row();
+            ui.label("Drone:");
+            ui.add(
+                egui::TextEdit::singleline(&mut f.drone)
+                    .desired_width(PATH_BOX_WIDTH)
+                    .hint_text("e.g. CoDrone EDU, team drone B"),
+            );
+            ui.end_row();
+            ui.label("Drone firmware:");
+            ui.add(
+                egui::TextEdit::singleline(&mut f.firmware)
+                    .desired_width(NAME_BOX_WIDTH)
+                    .hint_text("e.g. 25.2.1"),
+            );
+            ui.end_row();
+            ui.label("How you measured:");
+            ui.add(
+                egui::TextEdit::singleline(&mut f.how)
+                    .desired_width(PATH_BOX_WIDTH)
+                    .hint_text("e.g. tape measure and stopwatch, gym floor"),
+            );
+            ui.end_row();
+        });
+    let n = f.changed_count();
+    let mut save = false;
+    let mut save_and_fly = false;
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut f.overwrite, "Overwrite");
+        save = ui
+            .add_enabled(
+                n > 0,
+                egui::Button::new(egui::RichText::new("Save profile").strong()),
+            )
+            .clicked();
+        save_and_fly = ui
+            .add_enabled(n > 0, egui::Button::new("Save and fly it"))
+            .clicked();
+        let what = match n {
+            0 => format!("nothing changed from {} yet", f.base_name),
+            1 => format!("1 value changed from {}", f.base_name),
+            n => format!("{n} values changed from {}", f.base_name),
+        };
+        ui.label(what);
+    });
+    ui.label(
+        egui::RichText::new(
+            "Saved values are marked calibrated, with a note that says they were set by hand, \
+             when and how. The profile goes to your profiles folder.",
+        )
+        .small(),
+    );
+    if (save || save_and_fly)
+        && let Some(p) = c.save_hand()
+        && save_and_fly
+    {
+        // the profile page says whether the simulator took it
+        c.picked = Some(p);
+        c.fly_request = true;
+        c.tab = Tab::Profiles;
+    }
+    message(ui, &c.hand.message, pal);
 }

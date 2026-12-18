@@ -10,8 +10,8 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 - [x] M3: Playable app with the real controller (done 2026-12-10)
 - [x] M4: Sensor and environment realism (done 2026-12-10)
 - [x] M5: Courses and scoring (done 2026-12-14)
-- [ ] M6: Calibration
-- [ ] M7: Alliance, replays and batch testing
+- [ ] M6: Calibration (part 1 done 2026-12-15; part 2 stopped by the owner on 2026-12-18, calibration by hand added instead; see the M6 checklist)
+- [ ] M7: Alliance, replays and batch testing (skipped by the owner on 2026-12-18)
 - [ ] M8: Packaging and handoff
 
 ## M0 checklist
@@ -189,12 +189,18 @@ M6 is split in two. Part 1 is the software, proven on sim-made sessions. Part 2 
 - **Speed:** sim-core alone runs 1460–2470x real time in release (SPEC: at least 100x).
 - Rust: 1196 passed, 5 ignored; clippy and fmt clean. Python unit 580 passed; conformance 53 passed (including three recorder flights on the headless simulator).
 
-**Part 2 (owner, open):**
+**Part 2 (owner): stopped on 2026-12-18.** The owner flew part of the ladder at home, then stopped calibration and asked to leave the calibration as it is (DECISIONS, 2026-12-18). The default profile is unchanged.
 
-- [ ] `docs/hw-check-6.md` on the real drone: check, captures, hover, takeoff and landing, steps, moves with measured landing points, turns, battery, pilot pass-through, plus the open hw-check-5 rows
-- [ ] Fit the real sessions, read the report, write `profiles/team-drone-a.toml`
+- [ ] `docs/hw-check-6.md` on the real drone: check, captures, hover, takeoff and landing and the steps were flown (one session, kept as raw data on bebian; what it showed is in `docs/hardware-notes.md`, 2026-12-18). Not flown: moves with measured landing points, turns, battery, pilot pass-through, the open hw-check-5 rows
+- [ ] Fit the real sessions, read the report, write `profiles/team-drone-a.toml` (not done: the owner chose to leave the calibration as it is)
 - [ ] Replace the synthetic fidelity case with a held-back real phase
 - [ ] Load measured colour tables in the emulator (captures write one; nothing reads it yet)
+
+**Calibration by hand (added 2026-12-18, at the owner's request):**
+
+- [x] `calibration::hand`: the eight values a team can measure with a tape, a stopwatch and the controller (hover height, top speed at level 3, speed levels 1 and 2, turn rate, climb rate, auto-land height, battery capacity), in the units people measure in, with ranges and the checks that tie them together; `profile_out::write_by_hand` writes them over any base profile, marked `calibrated` with a "set by hand" note
+- [x] App: a "Set by hand" page on the calibration screen (the measured values, every other profile value by key, save, save and fly), "Edit by hand" for the selected profile, and profile import and export on the Drone profile page; automation hooks for all of it
+- [x] Docs: `docs/calibration.md` section 9, `docs/app-ui.md`
 
 ## Session log
 

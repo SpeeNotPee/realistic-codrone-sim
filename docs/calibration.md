@@ -2,6 +2,8 @@
 
 This guide takes the team from a recorded session with the real drone to a calibrated drone profile that pilots can pick in the simulator. It covers recording (briefly; `docs/recording.md` has the details), fitting in the app or on the command line, reading the report, the profile file that comes out, re-calibrating after firmware updates, the team average, and the fidelity check that keeps the simulator honest in CI.
 
+No recorded session? Section 9 covers the quick way: measure a few values on your drone with a tape and a stopwatch and type them into the app's "Set by hand" page.
+
 The background is in `docs/SPEC.md`, "Calibration against the real drone" and "Testing and validation", layer 4. The other M6 documents go deeper into each step:
 
 | Document | What it covers |
@@ -151,7 +153,7 @@ A fit writes the base profile's TOML text with the fitted values swapped in. Eve
 
 Before the writer returns, it loads the text again with the simulator's own profile loader. A fitted value the loader rejects (a negative time constant, a falling voltage curve) is an error, not a broken file.
 
-**Where to keep it.** The app and the CLI save to `<data>/profiles/<name>.toml`, which the profile picker lists. To share a drone's profile with the team, copy it into the repository's `profiles/` folder and commit it. Profiles are small text files and diff cleanly.
+**Where to keep it.** The app and the CLI save to `<data>/profiles/<name>.toml`, which the profile picker lists. To share a drone's profile with the team, copy it into the repository's `profiles/` folder and commit it, or use **Export** and **Import** on the app's Drone profile page (a USB stick or a chat attachment works). Profiles are small text files and diff cleanly.
 
 **Picking it.** In the app, the profile picker lists the bundled profiles and those in `<data>/profiles/`. Pilots pick, for example, "team-drone-a" or the team average, and the simulator flies with it.
 
@@ -214,3 +216,27 @@ A third test proves the check has teeth: the synthetic case replayed with a prof
 ## 8. Sim sessions
 
 `codrone-sim-calibrate synth` flies the routine in the simulator and writes a session folder exactly like the recorder's, with `source = "sim"` and the true pose in `truth.csv`. It is meant for demos, tests and trying the pipeline without a drone. A sim session flown with a deliberately different "secret" profile and fitted back from `cde-default` is how the fitting engine is tested (`docs/fitting.md`). Never use a sim session to calibrate a profile for the real drone.
+
+## 9. Calibrating by hand
+
+A recorded session and a fit give the closest match, but they take an open room, a spotter and an hour or two. A team can get most of the way with a tape measure, a stopwatch and the controller, and type the numbers into the app: Calibration screen, **Set by hand** page (`docs/app-ui.md`).
+
+**What to measure.** Fly with the controller as usual. Hover a value's name in the app for the same hints.
+
+| Value | How to measure it | Profile key |
+| --- | --- | --- |
+| Hover height after takeoff (cm) | take off, wait a few seconds for the drone to settle, measure floor to the bottom of the drone (it overshoots first; use where it settles) | `firmware.takeoff_height` |
+| Top speed at speed level 3 (m/s) | full stick forward at level 3 over a measured stretch of 3 m or more, timed after it has sped up: distance / time | `firmware.top_speed` |
+| Speed level 1 and 2 (% of level 3) | time the same stretch at each level: level-3 time / level-n time x 100. The firmware scales speed, tilt, climb rate and turn rate by this share | `firmware.speed_levels` |
+| Turn rate at full stick, level 3 (deg/s) | hover, full left stick to one side, time several full turns: 360 x turns / seconds | `firmware.top_yaw_rate` |
+| Climb rate at full throttle, level 3 (m/s) | from a low hover, full throttle up, time the climb past a 1 m mark on a wall | `firmware.top_climb_speed` |
+| Auto-land height (cm) | pull the left stick down slowly from a hover; the height where the drone stops following the stick and lands by itself | `firmware.auto_land_height` |
+| Battery capacity (mAh) | printed on the battery (530 mAh stock); lower it for an old battery that ends flights early | `battery.capacity` |
+
+Time each value two or three times and type in the average. The page refuses values outside a wide sane range (for example a hover height outside 30 to 150 cm, usually a typo in units), speed levels that don't rise from 1 to 3, and an auto-land height at or above the hover height.
+
+**Every other value.** The page's advanced list has every profile value by its key, in the profile's own units (the list of numbers for a key like `firmware.speed_levels` separated by commas). Change these only when you know what they do; `docs/fitting.md` and the notes in `profiles/cde-default.toml` explain them. The profile loader checks them when you save.
+
+**What gets written.** Saving starts from the profile you picked (the default, or a team profile to edit it) and writes `<data>/profiles/<name>.toml` the same way a fit does (section 4): comments and order kept, only the changed values touched. Each changed value gets `source = "calibrated"` and a note like `set by hand 2026-12-18: tape and stopwatch, gym floor; was 0.75 m (measured)`. `[meta]` gets the name, the drone, the firmware (the start profile's unless you type your drone's), `calibrated` (the date), `base` and `fit_quality` = `3 values set by hand, not fitted to flight logs`. Editing a hand-set profile again adds to it; the old values become the notes' "was" values.
+
+Hand-set profiles work everywhere fitted ones do: the picker lists and flies them, the team average averages their calibrated values, and a later fit can start from one as its base.
