@@ -34,6 +34,18 @@ fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
 
+/// the user data folder `run` gives the binary (device_emulator::args::data_dir
+/// with XDG_DATA_HOME, APPDATA and HOME all set to `data`)
+fn data_folder(data: &Path) -> PathBuf {
+    if cfg!(windows) {
+        data.join("CoDroneSim")
+    } else if cfg!(target_os = "macos") {
+        data.join("Library/Application Support/codrone-sim")
+    } else {
+        data.join("codrone-sim")
+    }
+}
+
 fn stderr(o: &Output) -> String {
     String::from_utf8_lossy(&o.stderr).into_owned()
 }
@@ -306,7 +318,7 @@ fn synth_fit_report_and_check_end_to_end() {
         "{code:?}: {}",
         stderr(&o)
     );
-    let data = d.join("codrone-sim");
+    let data = data_folder(&d);
     let profile = data.join("profiles/pipeline-drone.toml");
     let p = Profile::load(&profile).unwrap();
     assert_eq!(p.meta.name, "pipeline-drone");
