@@ -150,7 +150,8 @@ impl SetupWorker {
     }
 }
 
-#[cfg(test)]
+// the one test drives a shell script as a fake python
+#[cfg(all(test, unix))]
 mod tests {
     use super::super::Platform;
     use super::super::plan::WheelSource;
@@ -158,7 +159,6 @@ mod tests {
     use super::*;
     use std::time::{Duration, Instant};
 
-    #[cfg(unix)]
     #[test]
     fn an_install_runs_on_the_thread_and_cancel_stops_it() {
         // a "python" that is a shell script sleeping: the probe times out

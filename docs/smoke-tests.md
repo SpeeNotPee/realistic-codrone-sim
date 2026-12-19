@@ -243,3 +243,22 @@ build host, not the release workflow's Ubuntu 22.04):
 The Windows smoke and the workflow have only been checked statically so far
 (PowerShell's parser and PSScriptAnalyzer, actionlint with shellcheck); the first CI run
 of `release.yml` is their first real run.
+
+### First release workflow run (2026-12-18, run 50417131367, manual)
+
+- Packages built on GitHub: Linux on ubuntu-22.04 in 14 min, the Windows installer in
+  32 min.
+- All eight Linux smokes passed: `.deb` and AppImage on the ubuntu-22.04 and ubuntu-24.04
+  runners and in bare `ubuntu:22.04`/`ubuntu:24.04` containers. Built on 22.04, the AppImage
+  now runs on 22.04 too.
+- Windows smoke: the per-user install, uninstall entry, Start menu shortcut and resources
+  passed; `--setup-python` installed codrone-sim and codrone-edu 2.11 (it picked the newest
+  Python on the runner, 3.15, not the 3.12 the job set up, because the `py` launcher lists
+  it first); `hello.py` against `codrone-sim-headless` passed. The GUI flight check on the
+  runner's software adapter (Microsoft Basic Render Driver) wrote no screenshot in 8 min,
+  a warning while `windows-gui` is `optional`. The run failed on the uninstall: empty
+  folders were left (`assets`, `assets\courses`, `docs`, `docs\images`), because
+  cargo-packager's uninstaller lists only folders that hold files directly and removes
+  parents before children. Fixed with a copy of its template
+  (`packaging/windows/installer.nsi`) that removes the resource folders recursively;
+  the next run checks it.

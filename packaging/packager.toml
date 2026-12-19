@@ -79,5 +79,7 @@ depends = [
 # per-user install in %LOCALAPPDATA%\Realistic CoDrone Sim, no administrator needed
 installMode = "currentUser"
 installerIcon = "icons/icon.ico"
+# cargo-packager's template with a fix for nested folders left by the uninstaller
+template = "windows/installer.nsi"
 # the uninstaller offers (unticked) to remove the user's data folder too
 appdataPaths = ['$APPDATA\CoDroneSim']

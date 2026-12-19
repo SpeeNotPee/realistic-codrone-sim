@@ -77,7 +77,9 @@ fn source_tree() -> Option<PathBuf> {
 }
 
 fn find_in(roots: &[PathBuf], rel: &str) -> Option<PathBuf> {
-    roots.iter().map(|r| r.join(rel)).find(|p| p.exists())
+    // joined part by part so windows paths come out with '\' only
+    let rel: PathBuf = rel.split('/').filter(|p| !p.is_empty()).collect();
+    roots.iter().map(|r| r.join(&rel)).find(|p| p.exists())
 }
 
 /// resource_roots with the environment passed in, so the order is testable
@@ -230,6 +232,8 @@ mod tests {
         );
     }
 
+    // appimages are linux only, and the test's LD_LIBRARY_PATH uses ':'
+    #[cfg(unix)]
     #[test]
     fn inside_an_appimage_children_lose_apprun_python_and_its_libraries() {
         let env = |k: &str| -> Option<OsString> {

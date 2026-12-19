@@ -216,8 +216,9 @@ Started 2026-12-18.
 - [x] Release workflow `.github/workflows/release.yml` (wheel, Linux on ubuntu-22.04, Windows, smoke, draft release on tags); actionlint clean
 - [x] `docs/user-guide.md` (quick start, pilots, coders, files, troubleshooting, uninstalling, help) with five screenshots; README refreshed
 - [x] AppImage smoke on `ubuntu:24.04`: passes since `install::clean_child_env` (it failed before because AppRun's `PYTHONHOME` reached the setup's Python)
-- [ ] AppImage smoke on 22.04: the local build bundles Debian 13's libudev and libcap (needs glibc 2.36+); needs the ubuntu-22.04 CI build
-- [ ] First run of the release workflow on GitHub: Windows build and NSIS installer, ubuntu-22.04 packages, the smoke jobs (Windows smoke never run; GUI check on WARP optional)
+- [x] AppImage smoke on 22.04: passes when built on ubuntu-22.04 (release workflow, 2026-12-18); a Debian 13 build bundles a libudev and libcap that are too new for it
+- [x] First run of the release workflow on GitHub (2026-12-18): Linux packages on ubuntu-22.04, the Windows installer, all eight Linux smokes passed
+- [ ] Windows smoke on CI: install, Python setup and `hello.py` on `codrone-sim-headless` passed; the uninstaller left empty folders (fixed in `packaging/windows/installer.nsi`, re-run pending); the GUI check on the runner's software adapter wrote no screenshot (optional)
 - [ ] Windows PC check by the owner (`docs/smoke-tests.md`, manual checklist) and the five Windows TODOs in the user guide
 - [ ] A new teammate installs and flies within 15 minutes using only the guide (needs a person)
 

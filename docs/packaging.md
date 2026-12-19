@@ -73,6 +73,7 @@ and is for checking only; delete it.
 | `linux/main.desktop.hbs` | desktop entry template for the `.deb` and the AppImage |
 | `linux/99-codrone-edu.rules` | udev rule for the controller (access without the `dialout` group, ModemManager keeps off) |
 | `linux/postinst`, `linux/postrm` | `.deb` maintainer scripts: reload udev rules so an already plugged-in controller gets the rule |
+| `windows/installer.nsi` | cargo-packager 0.11.8's NSIS template with one fix: its uninstaller left nested resource folders behind (it lists only folders that hold files directly and removes parents before children), so ours also removes `assets`, `profiles`, `wheel` and `docs` recursively. Refresh it from the new template when cargo-packager is upgraded |
 
 cargo-packager has no field for `Recommends:` and no maintainer scripts, so `build.sh`
 unpacks the finished `.deb` with `dpkg-deb -R`, adds both and packs it again
