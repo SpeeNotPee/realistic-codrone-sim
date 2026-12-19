@@ -8,9 +8,13 @@
 #
 # note: 0483:5740 is ST's generic id, so other STM32 serial gadgets match too.
 #
-# install (from the repo root), then unplug and replug the controller:
+# the .deb installs this file to /usr/lib/udev/rules.d (nothing else to do). by hand
+# (repo checkout, AppImage), then unplug and replug the controller:
 #   sudo cp packaging/linux/99-codrone-edu.rules /etc/udev/rules.d/
 #   sudo udevadm control --reload-rules && sudo udevadm trigger
+# the AppImage carries a copy; this writes it to
+# squashfs-root/usr/lib/realistic-codrone-sim/packaging/linux/99-codrone-edu.rules:
+#   ./realistic-codrone-sim_*.AppImage --appimage-extract usr/lib/realistic-codrone-sim/packaging/linux/99-codrone-edu.rules
 
 SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", MODE="0660", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
 

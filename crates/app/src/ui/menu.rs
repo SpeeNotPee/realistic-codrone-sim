@@ -3,12 +3,14 @@
 //! free flight loads assets/courses/free-flight.json, Practice and
 //! Competition open the course module's lists and match setup
 //! (course::ui), Course editor enters AppState::Editor, Calibration opens
-//! the calibration screen (calib, M6)
+//! the calibration screen (calib, M6), Python setup the setup wizard
+//! (setup, M8)
 
 use super::{MenuState, palette_of};
 use crate::calib::Calib;
 use crate::course::{ActiveCourse, Catalog, Mode, Page, PlayMenu, Session, load_course};
 use crate::settings::Settings;
+use crate::setup::SetupWizard;
 use crate::shared::{AppState, OpenPanels};
 use crate::sim_link::SimLink;
 use bevy::prelude::*;
@@ -58,8 +60,13 @@ pub fn draw(
     mut active: ResMut<ActiveCourse>,
     mut session: ResMut<Session>,
     mut calib: ResMut<Calib>,
+    mut wizard: ResMut<SetupWizard>,
 ) -> Result {
-    if *state.get() != AppState::Menu || menu.settings_open || play.page != Page::Main || calib.open
+    if *state.get() != AppState::Menu
+        || menu.settings_open
+        || play.page != Page::Main
+        || calib.open
+        || wizard.open
     {
         return Ok(());
     }
@@ -137,6 +144,15 @@ pub fn draw(
                     .clicked()
                 {
                     menu.settings_open = true;
+                }
+                if ui
+                    .add_sized(size, egui::Button::new(big("Python setup")))
+                    .on_hover_text(
+                        "install codrone-sim into a Python, so codrone_edu scripts fly the simulator",
+                    )
+                    .clicked()
+                {
+                    wizard.open_wizard();
                 }
                 if ui.add_sized(size, egui::Button::new(big("Quit"))).clicked() {
                     exit.write(AppExit::Success);

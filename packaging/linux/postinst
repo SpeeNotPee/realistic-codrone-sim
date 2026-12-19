@@ -1,0 +1,10 @@
+#!/bin/sh
+# .deb postinst: make udev re-read the rules so the controller's rule
+# (/usr/lib/udev/rules.d/99-codrone-edu.rules) also applies to a controller that
+# is already plugged in. never fails the install (containers have no udev)
+set -e
+if [ "$1" = configure ] && command -v udevadm > /dev/null 2>&1; then
+    udevadm control --reload-rules > /dev/null 2>&1 || true
+    udevadm trigger --subsystem-match=tty --action=add > /dev/null 2>&1 || true
+fi
+exit 0

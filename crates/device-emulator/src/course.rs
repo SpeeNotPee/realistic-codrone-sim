@@ -307,9 +307,9 @@ pub fn element_library(course: Option<&std::path::Path>) -> ElementLibrary {
             tries.push(dir.join("assets/courses/elements.json"));
         }
     }
-    tries.push(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/courses/elements.json"),
-    );
+    tries.extend(crate::install::find_resource(
+        "assets/courses/elements.json",
+    ));
     tries
         .iter()
         .filter(|p| p.is_file())

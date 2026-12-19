@@ -78,6 +78,55 @@ pub fn find_codrone_sim(path_var: Option<&OsStr>, roots: &[PathBuf]) -> Option<P
         .find(|p| p.is_file())
 }
 
+/// how to start codrone-sim: its console script, or `python -m codrone_sim`
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Launcher {
+    pub program: PathBuf,
+    /// arguments before `run ...` (`-m codrone_sim` for a python)
+    pub prefix: Vec<OsString>,
+}
+
+impl Launcher {
+    fn script(program: PathBuf) -> Launcher {
+        Launcher {
+            program,
+            prefix: Vec::new(),
+        }
+    }
+
+    /// `program prefix...` for showing to the user
+    pub fn describe(&self) -> String {
+        let mut s = self.program.display().to_string();
+        for a in &self.prefix {
+            s.push(' ');
+            s.push_str(&a.to_string_lossy());
+        }
+        s
+    }
+}
+
+/// the python the setup installed into (settings `setup.python`) first: the
+/// codrone-sim next to it (a venv) or `python -m codrone_sim` (a --user
+/// install, whose Scripts folder often isn't on PATH); then find_codrone_sim
+pub fn find_launcher(
+    setup_python: &str,
+    path_var: Option<&OsStr>,
+    roots: &[PathBuf],
+) -> Option<Launcher> {
+    let python = Path::new(setup_python.trim());
+    if !python.as_os_str().is_empty() && python.is_file() {
+        let beside = python.with_file_name(exe_name());
+        if beside.is_file() {
+            return Some(Launcher::script(beside));
+        }
+        return Some(Launcher {
+            program: python.to_path_buf(),
+            prefix: vec!["-m".into(), "codrone_sim".into()],
+        });
+    }
+    find_codrone_sim(path_var, roots).map(Launcher::script)
+}
+
 /// where to look for the repo's .venv: the executable's folder and the
 /// working directory
 pub fn default_roots() -> Vec<PathBuf> {
@@ -188,6 +237,8 @@ impl ScriptRunner {
         if let Some(dir) = cwd {
             cmd.current_dir(dir);
         }
+        // inside the appimage: the user's python, not AppRun's
+        device_emulator::install::clean_child_env(&mut cmd);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -439,6 +490,35 @@ mod tests {
         std::fs::write(&on_path, "").unwrap();
         let path = std::env::join_paths([bin.clone()]).unwrap();
         assert_eq!(find_codrone_sim(Some(&path), &roots), Some(on_path));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn the_setups_python_comes_first() {
+        let base = std::env::temp_dir().join(format!("b2-launch-{}", std::process::id()));
+        let bin = base
+            .join("venv")
+            .join(if cfg!(windows) { "Scripts" } else { "bin" });
+        std::fs::create_dir_all(&bin).unwrap();
+        let python = bin.join(if cfg!(windows) {
+            "python.exe"
+        } else {
+            "python"
+        });
+        std::fs::write(&python, "").unwrap();
+        let py = python.to_str().unwrap();
+        // a --user style install: python -m codrone_sim
+        let l = find_launcher(py, None, &[]).unwrap();
+        assert_eq!(l.program, python);
+        assert_eq!(l.prefix, ["-m", "codrone_sim"]);
+        assert!(l.describe().ends_with(" -m codrone_sim"));
+        // a venv: its codrone-sim
+        let script = bin.join(exe_name());
+        std::fs::write(&script, "").unwrap();
+        assert_eq!(find_launcher(py, None, &[]), Some(Launcher::script(script)));
+        // nothing saved, or a python that's gone: the old search
+        assert_eq!(find_launcher("", None, &[]), None);
+        assert_eq!(find_launcher("/no/such/python", None, &[]), None);
         std::fs::remove_dir_all(&base).unwrap();
     }
 

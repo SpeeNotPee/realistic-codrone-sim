@@ -1,0 +1,141 @@
+# clean-machine smoke tests of the release packages (docs/smoke-tests.md, spec: packaging
+# and platforms, M8). release.yml calls this with `uses:` after it uploads the artifacts
+# linux-packages (.deb, .AppImage) and windows-installer (NSIS setup.exe) in the same run.
+# each job installs a package, flies the keyboard demo on a course under a virtual display
+# (software rendering), runs --setup-python and the example script, then uninstalls.
+name: smoke
+
+on:
+  workflow_call:
+    inputs:
+      windows-gui:
+        description: >-
+          require: the windows flight check must pass; optional: a runner that can't
+          render only warns and the example script runs against codrone-sim-headless
+        type: string
+        default: optional
+
+permissions:
+  contents: read
+
+jobs:
+  # github's ubuntu images: a full system with sudo, a non-root user
+  linux:
+    name: linux (${{ matrix.os }}, ${{ matrix.package }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+        package: [deb, AppImage]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/smoke
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: packages
+      - name: smoke ${{ matrix.package }}
+        env:
+          # xvfb and mesa's software vulkan for the flight check (the runner has no gpu)
+          SMOKE_INSTALL_DISPLAY: "1"
+          SMOKE_OUT: smoke-out
+          PACKAGE_EXT: ${{ matrix.package }}
+        run: |
+          pkg=$(find packages -name "*.$PACKAGE_EXT" | sort | tail -n 1)
+          if [ -z "$pkg" ]; then echo "::error::no *.$PACKAGE_EXT in the linux-packages artifact"; exit 1; fi
+          bash tools/smoke/smoke_linux.sh "$pkg"
+      - name: summary
+        if: always()
+        run: |
+          { echo "### ${{ matrix.os }} ${{ matrix.package }}"; echo '```'; cat smoke-out/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-${{ matrix.os }}-${{ matrix.package }}
+          path: smoke-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # bare ubuntu containers: nothing preinstalled, so apt has to resolve every Depends;
+  # the script runs as root and flies as a fresh desktop user
+  linux-clean:
+    name: clean ${{ matrix.image }} (${{ matrix.package }})
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04"]
+        package: [deb, AppImage]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # no git in the image: checkout downloads the tree through the api
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: packages
+      - name: smoke ${{ matrix.package }}
+        env:
+          SMOKE_INSTALL_DISPLAY: "1"
+          SMOKE_OUT: smoke-out
+          PACKAGE_EXT: ${{ matrix.package }}
+        run: |
+          pkg=$(find packages -name "*.$PACKAGE_EXT" | sort | tail -n 1)
+          if [ -z "$pkg" ]; then echo "::error::no *.$PACKAGE_EXT in the linux-packages artifact"; exit 1; fi
+          bash tools/smoke/smoke_linux.sh "$pkg"
+      - name: summary
+        if: always()
+        env:
+          IMAGE: ${{ matrix.image }}
+          PACKAGE_EXT: ${{ matrix.package }}
+        run: |
+          { echo "### clean $IMAGE $PACKAGE_EXT"; echo '```'; cat smoke-out/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-clean-${{ strategy.job-index }}-${{ matrix.package }}
+          path: smoke-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows:
+    name: windows (installer)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/smoke
+      # the python a user installs from python.org before the setup (user guide)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-installer
+          path: installer
+      - name: smoke installer
+        shell: pwsh
+        env:
+          # no gpu on the runner: dx12 on WARP (Microsoft Basic Render Driver), the
+          # software adapter every windows has
+          WGPU_BACKEND: dx12
+          SMOKE_GUI: ${{ inputs.windows-gui }}
+        run: |
+          $setup = Get-ChildItem installer -Recurse -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { Write-Host '::error::no *-setup.exe in the windows-installer artifact'; exit 1 }
+          ./tools/smoke/smoke_windows.ps1 -Installer $setup.FullName -Out smoke-out -Gui $env:SMOKE_GUI
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-windows
+          path: smoke-out
+          if-no-files-found: ignore
+          retention-days: 14

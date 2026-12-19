@@ -1,0 +1,15 @@
+# desktop entry template (handlebars) for the .deb and the AppImage, see packaging/packager.toml
+[Desktop Entry]
+Type=Application
+Name={{name}}
+GenericName=CoDrone EDU simulator
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec={{exec}}
+Icon={{icon}}
+Terminal=false
+Categories=Education;Robotics;
+Keywords=drone;CoDrone;Robolink;Python;simulator;
+StartupWMClass={{exec}}
+StartupNotify=true

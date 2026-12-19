@@ -57,31 +57,21 @@ impl<T> Param<T> {
     }
 }
 
-/// the repo's (or install's) assets folder. CODRONE_SIM_ASSETS wins, then an
-/// `assets` folder next to the executable or in one of its parents (covers
-/// target/debug inside the repo), then the working directory, then the
-/// source tree this was built from
+/// the repo's (or install's) assets folder. CODRONE_SIM_ASSETS wins, then the
+/// `assets` folder of the first resource root that has one
+/// (device_emulator::install: an install's resource folder, the executable's
+/// parents which covers target/debug inside the repo, the working directory,
+/// the source tree this was built from)
 pub fn assets_dir() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("CODRONE_SIM_ASSETS") {
         return Some(PathBuf::from(dir));
     }
-    let mut starts: Vec<PathBuf> = Vec::new();
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
+    if let Some(found) = device_emulator::install::resource_roots()
+        .into_iter()
+        .map(|d| d.join("assets"))
+        .find(|d| d.join("ui").is_dir() || d.join("presets").is_dir())
     {
-        starts.push(dir.to_path_buf());
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        starts.push(cwd);
-    }
-    for start in starts {
-        if let Some(found) = start
-            .ancestors()
-            .map(|d| d.join("assets"))
-            .find(|d| d.join("ui").is_dir() || d.join("presets").is_dir())
-        {
-            return Some(found);
-        }
+        return Some(found);
     }
     let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
     built.is_dir().then_some(built)

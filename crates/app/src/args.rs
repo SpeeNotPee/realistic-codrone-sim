@@ -27,6 +27,13 @@ usage: realistic-codrone-sim [options]
   --seconds N              benchmark length in seconds (default 40)
   --window WxH             window size in physical pixels, e.g. 1920x1080 (default 1280x720)
   --fullscreen             borderless fullscreen on the current monitor
+  --setup-python           install codrone-sim for codrone_edu scripts (no window), then exit:
+    --python PATH          the python to use (default: the first python3 >= 3.9 found)
+    --venv DIR             install into a virtual environment there, made or reused
+                           (default: <data>/venv on linux, none on windows)
+    --no-venv              install into the python itself (windows default)
+    --no-codrone-edu       don't install codrone-edu from PyPI
+    --enable               also run codrone-sim enable for that python
   --help";
 
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
@@ -55,6 +62,10 @@ pub struct AppArgs {
     pub window: Option<(u32, u32)>,
     pub fullscreen: bool,
     pub help: bool,
+    /// run the python setup instead of the app
+    pub setup_python: bool,
+    /// --setup-python's options
+    pub setup: crate::setup::SetupArgs,
 }
 
 const DEFAULT_FRAMES: u32 = 30;
@@ -149,8 +160,23 @@ impl AppArgs {
                 "--window" => a.window = Some(window_size(&value()?)?),
                 "--fullscreen" => a.fullscreen = true,
                 "--help" | "-h" => a.help = true,
+                "--setup-python" => a.setup_python = true,
+                "--python" => a.setup.python = Some(value()?),
+                "--venv" => a.setup.venv = Some(value()?),
+                "--no-venv" => a.setup.no_venv = true,
+                "--no-codrone-edu" => a.setup.no_codrone_edu = true,
+                "--enable" => a.setup.enable = true,
                 other => return Err(format!("unknown option {other}\n{USAGE}")),
             }
+        }
+        if !a.setup_python && a.setup != crate::setup::SetupArgs::default() {
+            return Err(
+                "--python, --venv, --no-venv, --no-codrone-edu and --enable go with --setup-python"
+                    .into(),
+            );
+        }
+        if a.setup.venv.is_some() && a.setup.no_venv {
+            return Err("--venv and --no-venv don't go together".into());
         }
         Ok(a)
     }
@@ -236,6 +262,34 @@ mod tests {
         assert!(parse("--view training").unwrap().fly);
         assert!(parse("--fly-demo").unwrap().fly);
         assert!(parse("--benchmark x.csv").unwrap().fly);
+    }
+
+    #[test]
+    fn setup_python_and_its_options_parse() {
+        let a = parse("--setup-python").unwrap();
+        assert!(a.setup_python && !a.fly);
+        assert_eq!(a.setup, crate::setup::SetupArgs::default());
+        let a = parse(
+            "--setup-python --python /usr/bin/python3.12 --venv /tmp/v --no-codrone-edu --enable",
+        )
+        .unwrap();
+        assert_eq!(a.setup.python.as_deref(), Some("/usr/bin/python3.12"));
+        assert_eq!(a.setup.venv.as_deref(), Some("/tmp/v"));
+        assert!(a.setup.no_codrone_edu && a.setup.enable && !a.setup.no_venv);
+        // the options may come first
+        let b = parse("--no-venv --setup-python").unwrap();
+        assert!(b.setup_python && b.setup.no_venv);
+        for bad in [
+            "--python /usr/bin/python3",
+            "--enable",
+            "--no-venv",
+            "--setup-python --venv /a --no-venv",
+            "--setup-python --python",
+            "--setup-python --venv",
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+        assert!(USAGE.contains("--setup-python") && USAGE.contains("--no-codrone-edu"));
     }
 
     #[test]

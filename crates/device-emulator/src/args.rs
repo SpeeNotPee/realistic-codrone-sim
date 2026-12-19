@@ -152,25 +152,14 @@ fn load_profile(path: &Path) -> Result<Profile, String> {
     Profile::load(path).map_err(|e| format!("profile {}: {e}", path.display()))
 }
 
-/// profiles/cde-default.toml above the executable (a repo checkout), then in
-/// the working directory, then the copy built into the binary
+/// profiles/cde-default.toml in the resource roots (repo checkout above the
+/// executable, an install, the working directory), then the copy built into
+/// the binary
 fn find_default_profile() -> Result<(Profile, String), String> {
-    let exe_dirs = std::env::current_exe()
-        .ok()
-        .map(|exe| {
-            exe.ancestors()
-                .skip(1)
-                .map(Path::to_path_buf)
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    let cwd = std::env::current_dir().ok().into_iter();
-    for dir in exe_dirs.into_iter().chain(cwd) {
-        let candidate = dir.join(PROFILE_RELATIVE);
-        if candidate.is_file() {
-            let p = load_profile(&candidate)?;
-            return Ok((p, candidate.display().to_string()));
-        }
+    if let Some(candidate) = crate::install::find_resource(PROFILE_RELATIVE).filter(|p| p.is_file())
+    {
+        let p = load_profile(&candidate)?;
+        return Ok((p, candidate.display().to_string()));
     }
     Ok((Profile::cde_default(), "bundled".into()))
 }

@@ -132,21 +132,11 @@ pub fn reports_dir() -> Option<PathBuf> {
     data_dir().map(|d| d.join("reports"))
 }
 
-/// a path of the repo checkout: above the executable, in the working
-/// directory, else the source tree this was built from
+/// a path of the repo checkout or the install's resource folder
+/// (device_emulator::install::find_resource: above the executable, the
+/// working directory, else the source tree this was built from)
 fn repo_path(relative: &str) -> Option<PathBuf> {
-    let mut starts: Vec<PathBuf> = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        starts.extend(exe.ancestors().skip(1).map(Path::to_path_buf));
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        starts.push(cwd);
-    }
-    starts.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
-    starts
-        .into_iter()
-        .map(|d| d.join(relative))
-        .find(|p| p.exists())
+    device_emulator::install::find_resource(relative)
 }
 
 /// the repo's profiles/ folder

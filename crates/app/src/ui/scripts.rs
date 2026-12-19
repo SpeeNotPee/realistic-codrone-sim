@@ -16,8 +16,10 @@ pub struct ScriptsUi {
     pub path: String,
     /// 1-based
     pub drone: usize,
-    exe: Option<PathBuf>,
+    exe: Option<runner::Launcher>,
     exe_checked: bool,
+    /// the setup python `exe` was found for
+    checked_for: String,
     error: Option<String>,
 }
 
@@ -29,17 +31,23 @@ impl ScriptsUi {
             drone: 1,
             exe: None,
             exe_checked: false,
+            checked_for: String::new(),
             error: None,
         }
     }
 
-    fn find_exe(&mut self) -> Option<PathBuf> {
-        if !self.exe_checked || self.exe.as_ref().is_some_and(|p| !p.is_file()) {
-            self.exe = runner::find_codrone_sim(
+    /// `setup_python`: settings `setup.python`, the python the setup installed into
+    fn find_exe(&mut self, setup_python: &str) -> Option<runner::Launcher> {
+        // again after the python setup ran while the app was open
+        let changed = self.checked_for != setup_python;
+        if !self.exe_checked || changed || self.exe.as_ref().is_some_and(|l| !l.program.is_file()) {
+            self.exe = runner::find_launcher(
+                setup_python,
                 std::env::var_os("PATH").as_deref(),
                 &runner::default_roots(),
             );
             self.exe_checked = true;
+            self.checked_for = setup_python.to_string();
         }
         self.exe.clone()
     }
@@ -129,7 +137,7 @@ pub fn draw(
             ui.separator();
 
             // ------------------------------------------------ run / stop
-            let exe = st.find_exe();
+            let exe = st.find_exe(&settings.setup.python);
             ui.horizontal(|ui| {
                 ui.label("Script");
                 let edit = ui.add(
@@ -162,8 +170,9 @@ pub fn draw(
                         // absolute, because the child runs in the script's folder
                         let script = std::path::absolute(&script).unwrap_or(script);
                         let args = runner::run_args(&script, st.drone, link.discovery_path.as_deref());
+                        let args = [exe.prefix.clone(), args].concat();
                         let cwd = script.parent().filter(|p| !p.as_os_str().is_empty()).map(Path::to_path_buf);
-                        if let Err(e) = st.runner.start(exe, &args, cwd.as_deref()) {
+                        if let Err(e) = st.runner.start(&exe.program, &args, cwd.as_deref()) {
                             st.error = Some(e);
                         }
                         settings.ui.last_script = st.path.clone();
@@ -178,12 +187,12 @@ pub fn draw(
                 }
             });
             match &exe {
-                Some(p) => ui.label(egui::RichText::new(format!("runs {}", p.display())).small()),
+                Some(l) => ui.label(egui::RichText::new(format!("runs {}", l.describe())).small()),
                 None => ui.colored_label(
                     pal.bad,
                     format!(
-                        "{} not found on PATH or in a .venv next to the app. Install the codrone-sim Python \
-                         package (pip install codrone-sim, or pip install -e python in the repo) and restart.",
+                        "{} not found: not set up by the Python setup (main menu), not on PATH, not in a .venv \
+                         next to the app. Run the Python setup from the main menu.",
                         runner::exe_name()
                     ),
                 ),

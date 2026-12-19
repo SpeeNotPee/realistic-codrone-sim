@@ -11,6 +11,7 @@ This document describes the desktop app's main menu, panels, settings page, the 
 | Match timer, score, countdown, course panel, end of match summary | `course/ui.rs` | in flight on a course |
 | Settings page | `ui/settings_page.rs` | opened from the menu |
 | Calibration screen and drone profile picker | `calib/` | opened from the menu |
+| Python setup wizard | `setup/` | first launch, or opened from the menu |
 | Physics panel | `ui/physics.rs` | in flight, `OpenPanels.physics` (F1) |
 | Controller panel | `ui/controller.rs` | in flight, `OpenPanels.controller` (F2) |
 | Scripts panel | `ui/scripts.rs` | in flight, `OpenPanels.scripts` (F3) |
@@ -29,7 +30,7 @@ The UI scale (Settings > Interface) sets egui's zoom factor, which scales all te
 
 ## Main menu
 
-The menu lists the spec's entries in order: Free flight, Practice drills, Competition, Scripts, Calibration, Course editor, Settings and Quit.
+The menu lists the spec's entries in order: Free flight, Practice drills, Competition, Scripts, Calibration, Course editor, Settings, Python setup and Quit.
 
 - **Free flight** loads `assets/courses/free-flight.json` (the competition field enclosure and pilot station in the gym) and switches to `AppState::Flying`. Without that file the scene file's field is flown.
 - **Practice drills** and **Competition** open the course lists and the match setup (below).
@@ -37,6 +38,7 @@ The menu lists the spec's entries in order: Free flight, Practice drills, Compet
 - **Calibration** opens the calibration screen (below): fitting a drone profile to recorded sessions, and choosing the profile the simulator flies.
 - **Course editor** switches to `AppState::Editor` (`docs/editor.md`).
 - **Settings** opens the settings page.
+- **Python setup** opens the Python setup wizard (below).
 - **Quit** exits the app.
 
 Below the buttons, a status line says whether the simulator runs and whether a script is connected, the next line names the drone profile the simulator flies, and a warning shows if the element library or the chosen drone profile didn't load. The simulator keeps running while the menu is shown.
@@ -81,6 +83,19 @@ The pilot chooses the drone profile the simulator flies, for example a team dron
 - **Fly the selected profile** stores the choice in the settings file (`sim.profile`, empty for the bundled default) and restarts the emulator with it (`SimLink::rebuild`). The environment, the course (or the world) and the time scale carry over; the drone starts landed on its start spot with a full battery, and a connected script loses its connection and has to start again (the new discovery file lets it find the simulator). A profile that doesn't load leaves the running simulator alone. If the stored profile is missing or broken at the next start, the simulator flies the default profile and a warning banner says so.
 - **Team average**: tick two or more profiles, give a name and write the average through `profile_out::team_average` to `<data>/profiles/<name>.toml` (calibrated values averaged, the rest from the first profile). The result is checked to load and selected in the list.
 - **Firmware check**: the selected profile's firmware against every listed session (`profile_out::firmware_mismatch`), to show when a drone needs a new calibration after a firmware update.
+
+## Python setup
+
+The Python setup wizard (`crates/app/src/setup/`) gets the `codrone-sim` package into a Python on this computer, so a codrone_edu script started with `codrone-sim run` flies the simulator (`docs/scripts.md`). It opens by itself on the first launch (settings `[setup] done = false`), never with `--screenshot` or `--benchmark`, and the main menu's **Python setup** button opens it again. It is a window over the main menu, like the calibration screen; the simulator keeps running behind it. It runs exactly the same setup as the `--setup-python` command (`docs/app.md`, "Python setup command"): the steps, the checks and the messages are shared, and all the work (finding interpreters, pip) runs on a worker thread, so the window never stops responding.
+
+It has four pages:
+
+- **Python.** The interpreters found on this computer, each with its version, its path, where it was found (PATH, the py launcher, an install folder) and whether it can be used. A Python that can't is marked with the reason in a word ("too old", "no venv module", "managed by the system", "no pip", "doesn't run") and the whole reason on hover and under the list when it is selected; on Debian and Ubuntu, a Python without the `venv` module names the apt package that adds it (`sudo apt install python3.12-venv`). The Microsoft Store's `python.exe` stubs, which only open the Store, are never run. **Look again** searches again, and **Another Python** probes a path typed in and adds it to the list. Below, where to install: on Linux the simulator's own virtual environment `<data>/venv` (recommended, made or reused), a virtual environment folder typed in, or the chosen Python itself (only for one that is a virtual environment already); on Windows the chosen Python for this user (recommended) or a virtual environment folder. The Python used last time is selected when it is found, else the first one that can be used.
+- **Options.** Install `codrone-edu` from PyPI (on by default; it needs internet and is never bundled, since the library has no license) and run `codrone-sim enable` (off by default; then plain runs of that Python fly the simulator while it runs). The page lists the exact commands the setup will run.
+- **Install.** The current step ("Step 2 of 4: Installing codrone-sim") with a progress bar, and the live output of each command. **Cancel** stops the running command.
+- **Done.** The Python codrone-sim went into and the command that runs the example script `assets/examples/hello.py`, in a box with **Copy**; any step that failed without stopping the setup (codrone-edu without internet, enable) in orange with what to do; the log, folded. When the setup failed: the reason, the log, **Back** and **Try again**.
+
+**Skip for now** (on the first pages), **Close** (Done) and Esc (except while installing) close the wizard and set `setup.done`, so it only opens again from the menu. A successful setup also saves the Python in `setup.python`.
 
 ## Game modes and matches
 
@@ -199,7 +214,7 @@ Validation on load (`Preset::validate`): known source (`published`, `measured`, 
 
 - **Hook status.** Whether the simulator runs, the discovery file path (and whether it exists), the drone TCP port(s), the control port, and whether a script is connected.
 - **From a terminal.** `codrone-sim run my_script.py`, in the Python environment where `codrone-sim` is installed.
-- **Run and Stop.** A path field, the target drone, Run and Stop. Run starts `codrone-sim run --drone N [--discovery-file PATH] <script>` as a child process in the script's folder. The executable is looked up on `PATH`, then in a `.venv` next to the app or in one of its parent folders (`.venv/bin/codrone-sim`, or `.venv\Scripts\codrone-sim.exe` on Windows); if it can't be found the panel says how to install it. Stop sends an emergency stop if the drone is in the air (the spec's Run script button) and kills the process.
+- **Run and Stop.** A path field, the target drone, Run and Stop. Run starts `codrone-sim run --drone N [--discovery-file PATH] <script>` as a child process in the script's folder. The executable is, in order: the Python the Python setup installed into (settings `setup.python`; the `codrone-sim` beside it, as in a venv, or else `<python> -m codrone_sim`), `codrone-sim` on `PATH`, then a `.venv` next to the app or in one of its parent folders (`.venv/bin/codrone-sim`, or `.venv\Scripts\codrone-sim.exe` on Windows); it is looked up again when the setup's Python changes. The line under Run shows the command; if nothing is found the panel points to the Python setup. Inside an AppImage the child gets the user's environment, not AppRun's (`install::clean_child_env`). Stop sends an emergency stop if the drone is in the air (the spec's Run script button) and kills the process.
 - **Console.** Standard output and standard error, line by line, captured by two reader threads so the UI never blocks; `PYTHONUNBUFFERED=1` makes lines appear as they are printed. The exit code is shown after the last line. The console keeps the newest lines (`ui.toml`).
 
 `codrone-sim run` never falls back to the real controller (see `docs/DECISIONS.md`), so nothing started from this panel can fly a real drone.
@@ -259,6 +274,13 @@ The course hooks load a course and drive the match flow for screenshots and test
 XDG_DATA_HOME=/tmp/xdg CODRONE_SIM_CALIBRATION=open:/tmp/xdg/codrone-sim/sessions/2026-12-15_101500_team-drone-a,fit,results,overlay:HOLDOUT \
   target/debug/realistic-codrone-sim --no-devices --screenshot /tmp/results.png --frames 30
 CODRONE_SIM_CALIBRATION=tab:profiles,pick:team-drone-a target/debug/realistic-codrone-sim --screenshot /tmp/profiles.png --frames 40
+```
+
+`CODRONE_SIM_SETUP` controls the Python setup wizard: `skip` never opens it by itself (a first launch included); `open` opens it, also with `--screenshot` (any other entry opens it too). For screenshots and tests it also takes, in a comma-separated list: `select:<n>` (the n-th Python found, from 1), `python:<path>` (probes that Python, adds it to the list and selects it), `venv:<dir>` (a virtual environment folder), `no-venv` (Linux: into the chosen Python itself), `no-codrone-edu`, `enable`, `page:python|options`, and `install` (starts the setup as soon as the search ends). `--screenshot` doesn't wait for the setup, so give it enough frames for the search and pip to finish (how many depends on the frame rate: on a GPU the menu runs at well over 60 frames a second, under llvmpipe at about 13).
+
+```bash
+XDG_DATA_HOME=/tmp/xdg CODRONE_SIM_SETUP=open target/debug/realistic-codrone-sim --no-devices --screenshot /tmp/setup.png --frames 60
+XDG_DATA_HOME=/tmp/xdg CODRONE_SIM_SETUP=open,select:1,no-codrone-edu,install target/debug/realistic-codrone-sim --no-devices --screenshot /tmp/setup-done.png --frames 900
 ```
 
 ```bash

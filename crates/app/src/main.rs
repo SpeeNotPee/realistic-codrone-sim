@@ -19,6 +19,7 @@ mod pilot_input;
 mod scene;
 mod sensor_view;
 mod settings;
+mod setup;
 mod shared;
 mod sim_link;
 mod sound;
@@ -39,6 +40,10 @@ fn main() -> AppExit {
     if args.help {
         println!("{}", args::USAGE);
         return AppExit::Success;
+    }
+    if args.setup_python {
+        // the python setup runs without a window, before bevy starts
+        return AppExit::from_code(setup::cli::run(&args.setup));
     }
     let settings = settings::Settings::load_or_default();
     let mut app = App::new();
@@ -90,6 +95,8 @@ fn main() -> AppExit {
         course::CoursePlugin,
         editor::EditorPlugin,
         calib::CalibPlugin,
-    ));
+    ))
+    // the tuple above is at bevy's limit of 15
+    .add_plugins(setup::SetupPlugin);
     app.run()
 }

@@ -25,6 +25,7 @@ pub mod device;
 pub mod discovery;
 pub mod emulator;
 pub mod inputs;
+pub mod install;
 pub mod link;
 pub mod physics;
 pub mod pilot;

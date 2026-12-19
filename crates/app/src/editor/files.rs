@@ -13,18 +13,9 @@ pub const FREE_FLIGHT_FILE: &str = "assets/courses/free-flight.json";
 /// the folder of a repo data path, found like the other data files (next
 /// to the executable's ancestors or in the working directory)
 pub fn find_dir(relative: &str) -> Option<PathBuf> {
-    let exe_dirs = std::env::current_exe()
-        .ok()
-        .map(|exe| {
-            exe.ancestors()
-                .skip(1)
-                .map(Path::to_path_buf)
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    exe_dirs
+    // the install's resource folder too (/usr/lib/realistic-codrone-sim in a .deb)
+    device_emulator::install::resource_roots()
         .into_iter()
-        .chain(std::env::current_dir().ok())
         .map(|d| d.join(relative))
         .find(|p| p.is_dir())
 }

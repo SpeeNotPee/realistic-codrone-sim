@@ -27,7 +27,9 @@ so a missing or partial file is fine, and a broken one is reported and
 ignored. Sections: `camera`, `video`, `keys`, `input`, `sim` (owned by the
 core), `audio`, `ui` (owned by the UI, see `docs/app-ui.md`), `editor` (the
 course editor) and `calibration` (the calibration screen's added session
-folders, base profile, groups and seed). `sim.profile` is the drone profile
+folders, base profile, groups and seed) and `setup` (`done`: the Python
+setup wizard ran or was skipped, so it doesn't open by itself again;
+`python`: the interpreter codrone-sim was installed into). `sim.profile` is the drone profile
 file the simulator flies, chosen on the calibration screen's Drone profile
 page; empty means the bundled default.
 
@@ -50,7 +52,50 @@ page; empty means the bundled default.
 | `--focus-drone` | Free orbit camera close up on the drone, following it (implies `--fly`); for screenshots of the model. |
 | `--screenshot PATH [--frames N]` | Save the window after N frames (default 30) and exit. With `--fly-demo` it also waits for the hover (at most 60 s). |
 | `--benchmark OUT.csv [--seconds N]` | Fly the fixed benchmark flight, write per-frame times and a summary, exit (default 40 s). |
+| `--setup-python` | Install `codrone-sim` for codrone_edu scripts without opening a window, then exit: 0 when done, 1 when it failed or a step had a problem, 2 on bad usage. The same setup as the first-run wizard (`docs/app-ui.md`, "Python setup"). |
+| `--python PATH` | With `--setup-python`: the interpreter to use (default: the first `python3`, `python` or `python3.N` on PATH, 3.9 or newer, that can do the job; on Windows the `py` launcher's list, `where python` and the usual install folders). |
+| `--venv DIR` | With `--setup-python`: install into a virtual environment in DIR, made there or reused if DIR is one already. The default on Linux is `<data>/venv` (`~/.local/share/codrone-sim/venv`); Windows has no venv by default. |
+| `--no-venv` | With `--setup-python`: install into the interpreter itself (`pip install --user` unless it is a virtual environment's Python). The Windows default; on Linux only for a Python that the system doesn't manage. |
+| `--no-codrone-edu` | With `--setup-python`: don't install `codrone-edu` from PyPI (it is never bundled; installing it needs internet). |
+| `--enable` | With `--setup-python`: also run `codrone-sim enable --python <that python>`. |
 | `--help` | Usage. |
+
+### Python setup command
+
+`--setup-python` gets the `codrone-sim` package (and, unless told otherwise,
+`codrone-edu` from PyPI) into a Python on this computer, so scripts can fly
+the simulator:
+
+```bash
+realistic-codrone-sim --setup-python                      # linux: venv at ~/.local/share/codrone-sim/venv
+realistic-codrone-sim --setup-python --python /usr/bin/python3.12 --enable
+realistic-codrone-sim --setup-python --venv ~/school/venv --no-codrone-edu
+```
+
+On Linux it makes (or reuses) a virtual environment, because recent Ubuntu
+and Debian releases refuse pip installs into the system Python (PEP 668). A
+Python without the `venv` and `ensurepip` modules is reported with the
+package that adds them (`sudo apt install python3.12-venv`); the setup never
+runs apt itself. On Windows it installs into the chosen interpreter for the
+user. Then `pip install` of the bundled wheel (`<R>/wheel/codrone_sim-*.whl`,
+with `--find-links` on that folder, so other wheels bundled there install
+offline; in a development checkout without a wheel folder, the `python/`
+source folder), `pip install codrone-edu`, `codrone-sim enable` with
+`--enable`, and `codrone-sim doctor`. A folder that exists and isn't a
+virtual environment is never touched; a virtual environment whose Python no
+longer runs is made again (`--clear`). The settings file records the
+interpreter and marks the setup done. The last lines name the Python and the
+command that runs a script, for example:
+
+```text
+python: /home/ann/.local/share/codrone-sim/venv/bin/python (3.13.5)
+run scripts with: /home/ann/.local/share/codrone-sim/venv/bin/codrone-sim run /usr/lib/realistic-codrone-sim/assets/examples/hello.py
+```
+
+`assets/examples/hello.py` pairs, takes off, hovers three seconds and lands.
+Without a virtual environment the command is `<python> -m codrone_sim run`,
+because a per-user install's `Scripts` folder is often not on PATH. The code
+is in `crates/app/src/setup/` (`docs/app-ui.md`, "Python setup").
 
 ## How scripts connect
 
@@ -482,6 +527,7 @@ LD_LIBRARY_PATH=$HOME/.local/lib/xvfb-extra/usr/lib/x86_64-linux-gnu \
 | `perf.rs` | quality presets, resolution scale, frame cap, overlay, benchmark |
 | `automation.rs` | start options, fly demo, screenshots |
 | `calib/` | the calibration screen and the drone profile picker (`docs/app-ui.md`, "Calibration") |
+| `setup/` | the Python setup: `--setup-python` and the first-run wizard (`docs/app-ui.md`, "Python setup") |
 | `ui/`, `sound.rs` | menus, panels and audio (`docs/app-ui.md`) |
 
 

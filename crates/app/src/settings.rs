@@ -25,6 +25,9 @@ pub struct Settings {
     pub editor: crate::editor::EditorSettings,
     /// calibration screen: added session folders, base profile, groups, seed
     pub calibration: crate::calib::CalibrationSettings,
+    /// python setup: the first-run wizard ran (or was skipped), the python
+    /// codrone-sim went into (owner W, M8)
+    pub setup: crate::setup::SetupSettings,
 }
 
 /// the same folder the emulator writes its discovery file to
@@ -102,6 +105,9 @@ mod tests {
         s.keys.set(Action::Reset, "KeyN");
         s.camera.fov_deg = 72.0;
         s.sim.seed = 9;
+        s.setup.done = true;
+        s.setup.python =
+            "C:\\Users\\ann\\AppData\\Local\\Programs\\Python\\Python312\\python.exe".into();
         let text = s.to_toml().unwrap();
         let back = Settings::from_toml(&text).unwrap();
         assert_eq!(back, s);

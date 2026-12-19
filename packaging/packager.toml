@@ -1,0 +1,83 @@
+# cargo-packager config: the linux .deb and AppImage, the windows NSIS installer.
+# run packaging/build.sh, not cargo packager directly: it builds the release binaries,
+# strips them and stages the resources (wheel, user guide) under target/packaging first.
+# paths here are relative to this folder (cargo-packager changes into it). docs/packaging.md
+
+# set, or cargo-packager tries to read a Cargo.toml next to this file and fails
+name = "realistic-codrone-sim"
+productName = "Realistic CoDrone Sim"
+# the workspace version; build.sh refuses to run when they differ
+version = "0.1.0"
+identifier = "io.github.speenotpee.realistic-codrone-sim"
+description = "Realistic CoDrone EDU simulator for Python scripts and pilots"
+longDescription = """
+A desktop simulator of the Robolink CoDrone EDU: fly with the real controller, a
+gamepad or the keyboard on the official competition fields, and run unmodified
+codrone_edu Python scripts against the simulated drone. Includes the codrone-sim
+Python package (install it with: realistic-codrone-sim --setup-python), the
+headless simulator and the calibration tool.
+"""
+homepage = "https://github.com/SpeeNotPee/realistic-codrone-sim"
+authors = ["SpeeNotPee <SpeeNotPee@users.noreply.github.com>"]
+publisher = "SpeeNotPee"
+category = "Education"
+icons = ["icons/*.png", "icons/icon.ico"]
+outDir = "../target/packaging"
+# stripped copies of target/release/*, made by build.sh
+binariesDir = "../target/packaging/bin"
+binaries = [
+    { path = "realistic-codrone-sim", main = true },
+    { path = "codrone-sim-headless" },
+    { path = "codrone-sim-calibrate" },
+]
+# the resource folder R (device_emulator::install): next to the exe on windows,
+# usr/lib/realistic-codrone-sim in the .deb and the AppImage. staged by build.sh
+resources = [
+    { src = "../target/packaging/stage/assets", target = "assets" },
+    { src = "../target/packaging/stage/profiles", target = "profiles" },
+    { src = "../target/packaging/stage/wheel", target = "wheel" },
+    { src = "../target/packaging/stage/docs", target = "docs" },
+]
+
+[linux]
+generateDesktopEntry = true
+
+[deb]
+# the default would be the product name in kebab case, "realistic-co-drone-sim"
+packageName = "realistic-codrone-sim"
+section = "education"
+desktopTemplate = "linux/main.desktop.hbs"
+# the shared libraries the binaries link (libc, libgcc, alsa, udev) plus the ones bevy and
+# winit open at run time (vulkan, x11, wayland, xkbcommon; seen with LD_DEBUG=files). alsa
+# was renamed to libasound2t64 in ubuntu 24.04 (it provides libasound2 there), 22.04 only
+# has libasound2. build.sh adds "Recommends: mesa-vulkan-drivers, python3-venv"
+# (cargo-packager can't)
+depends = [
+    "libc6 (>= 2.35)",
+    "libgcc-s1",
+    "libasound2t64 | libasound2",
+    "libudev1",
+    "libvulkan1",
+    "libx11-6",
+    "libx11-xcb1",
+    "libxcursor1",
+    "libxi6",
+    "libxkbcommon0",
+    "libxkbcommon-x11-0",
+    "libwayland-client0",
+]
+# the udev rule twice: installed for udev, and inside R for the docs and the AppImage users.
+# two keys because this is a map from source to target
+[deb.files]
+"linux/99-codrone-edu.rules" = "usr/lib/udev/rules.d/99-codrone-edu.rules"
+"./linux/99-codrone-edu.rules" = "usr/lib/realistic-codrone-sim/packaging/linux/99-codrone-edu.rules"
+
+[appimage.files]
+"linux/99-codrone-edu.rules" = "usr/lib/realistic-codrone-sim/packaging/linux/99-codrone-edu.rules"
+
+[nsis]
+# per-user install in %LOCALAPPDATA%\Realistic CoDrone Sim, no administrator needed
+installMode = "currentUser"
+installerIcon = "icons/icon.ico"
+# the uninstaller offers (unticked) to remove the user's data folder too
+appdataPaths = ['$APPDATA\CoDroneSim']

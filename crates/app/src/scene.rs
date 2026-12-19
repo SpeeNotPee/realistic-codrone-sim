@@ -18,7 +18,7 @@ use crate::frames;
 use bevy::light::{CascadeShadowConfigBuilder, NotShadowCaster};
 use bevy::math::Affine2;
 use bevy::prelude::*;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub struct ScenePlugin;
 
@@ -92,18 +92,9 @@ const SCENE_FILE: &str = "assets/scenes/free-flight.toml";
 /// a data file next to the repo (above the executable) or in the working
 /// directory, like the drone profile
 pub fn find_asset(relative: &str) -> Option<PathBuf> {
-    let exe_dirs = std::env::current_exe()
-        .ok()
-        .map(|exe| {
-            exe.ancestors()
-                .skip(1)
-                .map(Path::to_path_buf)
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    exe_dirs
+    // the install's resource folder too (/usr/lib/realistic-codrone-sim in a .deb)
+    device_emulator::install::resource_roots()
         .into_iter()
-        .chain(std::env::current_dir().ok())
         .map(|d| d.join(relative))
         .find(|p| p.is_file())
 }

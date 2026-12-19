@@ -12,7 +12,7 @@ Read `docs/SPEC.md` at the start of every session, then this file. Update this f
 - [x] M5: Courses and scoring (done 2026-12-14)
 - [ ] M6: Calibration (part 1 done 2026-12-15; part 2 stopped by the owner on 2026-12-18, calibration by hand added instead; see the M6 checklist)
 - [ ] M7: Alliance, replays and batch testing (skipped by the owner on 2026-12-18)
-- [ ] M8: Packaging and handoff
+- [ ] M8: Packaging and handoff (started 2026-12-18; see the M8 checklist)
 
 ## M0 checklist
 
@@ -201,6 +201,25 @@ M6 is split in two. Part 1 is the software, proven on sim-made sessions. Part 2 
 - [x] `calibration::hand`: the eight values a team can measure with a tape, a stopwatch and the controller (hover height, top speed at level 3, speed levels 1 and 2, turn rate, climb rate, auto-land height, battery capacity), in the units people measure in, with ranges and the checks that tie them together; `profile_out::write_by_hand` writes them over any base profile, marked `calibrated` with a "set by hand" note
 - [x] App: a "Set by hand" page on the calibration screen (the measured values, every other profile value by key, save, save and fly), "Edit by hand" for the selected profile, and profile import and export on the Drone profile page; automation hooks for all of it
 - [x] Docs: `docs/calibration.md` section 9, `docs/app-ui.md`
+
+## M8 checklist
+
+Acceptance: installers build in CI; smoke tests pass on a clean Ubuntu machine and on a Windows virtual machine or CI runner; a new teammate installs and flies within 15 minutes using only the guide.
+
+Started 2026-12-18.
+
+- [x] Resource lookup for installed layouts (`device_emulator::install`), used by every data lookup; `CODRONE_SIM_RESOURCES` override
+- [x] Packages with cargo-packager (`packaging/`, `docs/packaging.md`): `.deb` (25 MB) and AppImage (38 MB) built and checked locally (contents, desktop entry, the packaged app loads a course from its own resource folder with the repo hidden); Windows NSIS per-user installer configured (only a compile check with Linux binaries so far)
+- [x] Python setup: `realistic-codrone-sim --setup-python` and the first-run wizard ("Python setup" in the main menu), sharing one implementation; real runs on Linux made a venv, installed the wheel and codrone-edu 2.11, and `hello.py` flew the simulator from it. The Scripts panel uses the setup's Python.
+- [x] `assets/examples/hello.py`
+- [x] Smoke tests (`tools/smoke/`, `.github/workflows/smoke.yml`, `docs/smoke-tests.md`): the `.deb` passes the full smoke (install with apt, udev rule, course, about 10 s of keyboard flight, `--setup-python`, `hello.py` against the app and against `codrone-sim-headless`, remove) in clean `ubuntu:22.04` and `ubuntu:24.04` containers
+- [x] Release workflow `.github/workflows/release.yml` (wheel, Linux on ubuntu-22.04, Windows, smoke, draft release on tags); actionlint clean
+- [x] `docs/user-guide.md` (quick start, pilots, coders, files, troubleshooting, uninstalling, help) with five screenshots; README refreshed
+- [x] AppImage smoke on `ubuntu:24.04`: passes since `install::clean_child_env` (it failed before because AppRun's `PYTHONHOME` reached the setup's Python)
+- [ ] AppImage smoke on 22.04: the local build bundles Debian 13's libudev and libcap (needs glibc 2.36+); needs the ubuntu-22.04 CI build
+- [ ] First run of the release workflow on GitHub: Windows build and NSIS installer, ubuntu-22.04 packages, the smoke jobs (Windows smoke never run; GUI check on WARP optional)
+- [ ] Windows PC check by the owner (`docs/smoke-tests.md`, manual checklist) and the five Windows TODOs in the user guide
+- [ ] A new teammate installs and flies within 15 minutes using only the guide (needs a person)
 
 ## Session log
 
