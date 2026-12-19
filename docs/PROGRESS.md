@@ -219,6 +219,7 @@ Started 2026-12-18.
 - [x] AppImage smoke on 22.04: passes when built on ubuntu-22.04 (release workflow, 2026-12-18); a Debian 13 build bundles a libudev and libcap that are too new for it
 - [x] First run of the release workflow on GitHub (2026-12-18): Linux packages on ubuntu-22.04, the Windows installer, all eight Linux smokes passed
 - [x] Windows smoke on CI (release run 50437384506, 2026-12-18): per-user install, Start menu shortcut, Python setup, `hello.py` on `codrone-sim-headless`, clean uninstall all pass. The GUI check on the runner's software adapter (Microsoft Basic Render Driver) writes no screenshot, so the app window on Windows is only checked on a real PC
+- [x] v0.1.0 released (2026-12-19): tag on 613d1e9, release run 50452341703 all green (every smoke passed), the draft's checksums verified, published as the latest release: https://github.com/SpeeNotPee/realistic-codrone-sim/releases/tag/v0.1.0
 - [ ] Windows PC check by the owner (`docs/smoke-tests.md`, manual checklist) and the five Windows TODOs in the user guide
 - [ ] A new teammate installs and flies within 15 minutes using only the guide (needs a person)
 
