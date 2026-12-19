@@ -538,6 +538,8 @@ mod tests {
         assert_eq!(pick(&found, Need::Direct, Platform::Unix), None);
     }
 
+    // a ':' separated PATH, split by the host's rules
+    #[cfg(unix)]
     #[test]
     fn unix_candidates_follow_path_order_and_names() {
         let path = OsString::from("/home/u/.local/bin:/usr/bin:/bin");

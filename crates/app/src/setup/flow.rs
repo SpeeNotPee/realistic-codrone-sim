@@ -434,10 +434,14 @@ mod tests {
         }
     }
 
+    // only the linux-path tests use it
+    #[cfg(unix)]
     fn collect(events: &mut Vec<Event>) -> impl FnMut(Event) + '_ {
         move |e| events.push(e)
     }
 
+    // linux paths throughout: on windows Path::join writes '\'
+    #[cfg(unix)]
     #[test]
     fn a_fresh_linux_setup_makes_the_venv_and_runs_every_step() {
         let data = scratch("fresh");
@@ -511,6 +515,8 @@ mod tests {
         assert!(err.contains("sudo apt install python3.12-venv"), "{err}");
     }
 
+    // linux paths and a linux PATH search
+    #[cfg(unix)]
     #[test]
     fn a_working_venv_is_reused_without_looking_for_python() {
         let data = scratch("reuse");

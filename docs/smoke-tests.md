@@ -262,3 +262,10 @@ of `release.yml` is their first real run.
   parents before children. Fixed with a copy of its template
   (`packaging/windows/installer.nsi`) that removes the resource folders recursively;
   the next run checks it.
+
+### Second release workflow run (2026-12-18, run 50437384506, manual)
+
+Every job passed: wheel, Linux and Windows packages, the eight Linux smokes and the
+Windows smoke, whose uninstall now leaves nothing in the install folder. The Windows GUI
+check still wrote no screenshot on the runner's software adapter (a warning), so the app
+window on Windows is checked only on a real PC (the manual checklist above).

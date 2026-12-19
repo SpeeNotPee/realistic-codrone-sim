@@ -679,7 +679,9 @@ mod tests {
         };
         let r = a.request();
         assert_eq!(r.python, Some(PathBuf::from("python3.12")));
-        assert_eq!(r.env, EnvChoice::Venv("/opt/v".into()));
+        // made absolute: "/opt/v" is D:\opt\v on windows
+        let opt_v = std::path::absolute("/opt/v").unwrap();
+        assert_eq!(r.env, EnvChoice::Venv(opt_v));
         assert!(!r.codrone_edu && r.enable);
         let direct = SetupArgs {
             no_venv: true,
@@ -753,7 +755,10 @@ mod tests {
         assert_eq!(w.blocker(), None);
         let r = w.request();
         assert_eq!(r.python, Some(PathBuf::from("/usr/bin/python3")));
-        assert_eq!(r.env, EnvChoice::Venv("/tmp/v".into()));
+        assert_eq!(
+            r.env,
+            EnvChoice::Venv(std::path::absolute("/tmp/v").unwrap())
+        );
         w.selected = Some(0);
         assert!(w.blocker().unwrap().contains("too old"));
     }

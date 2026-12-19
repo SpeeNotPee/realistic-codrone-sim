@@ -318,6 +318,8 @@ mod tests {
         assert!(wheel_source(None, None, empty).is_err());
     }
 
+    // linux paths throughout: on windows Path::join writes '\'
+    #[cfg(unix)]
     #[test]
     fn linux_default_makes_a_venv_and_installs_everything_into_it() {
         let target = Target::Venv {
@@ -374,6 +376,8 @@ mod tests {
         );
     }
 
+    // linux paths throughout: on windows Path::join writes '\'
+    #[cfg(unix)]
     #[test]
     fn a_working_venv_is_reused_and_a_broken_one_cleared() {
         let wheel = WheelSource::Source("/repo/python".into());

@@ -218,7 +218,7 @@ Started 2026-12-18.
 - [x] AppImage smoke on `ubuntu:24.04`: passes since `install::clean_child_env` (it failed before because AppRun's `PYTHONHOME` reached the setup's Python)
 - [x] AppImage smoke on 22.04: passes when built on ubuntu-22.04 (release workflow, 2026-12-18); a Debian 13 build bundles a libudev and libcap that are too new for it
 - [x] First run of the release workflow on GitHub (2026-12-18): Linux packages on ubuntu-22.04, the Windows installer, all eight Linux smokes passed
-- [ ] Windows smoke on CI: install, Python setup and `hello.py` on `codrone-sim-headless` passed; the uninstaller left empty folders (fixed in `packaging/windows/installer.nsi`, re-run pending); the GUI check on the runner's software adapter wrote no screenshot (optional)
+- [x] Windows smoke on CI (release run 50437384506, 2026-12-18): per-user install, Start menu shortcut, Python setup, `hello.py` on `codrone-sim-headless`, clean uninstall all pass. The GUI check on the runner's software adapter (Microsoft Basic Render Driver) writes no screenshot, so the app window on Windows is only checked on a real PC
 - [ ] Windows PC check by the owner (`docs/smoke-tests.md`, manual checklist) and the five Windows TODOs in the user guide
 - [ ] A new teammate installs and flies within 15 minutes using only the guide (needs a person)
 
